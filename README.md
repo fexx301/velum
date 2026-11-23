@@ -20,11 +20,14 @@ Linux guest (planner)                    QNX host
   refusal direction, cart state
 ```
 - **Safety rule.** For each circular keep-out zone and each arena wall, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the exact Euclidean projection of the request onto {n·u ≥ −α·h for every constraint, |u| ≤ v_max}. If the gate is unreachable, the vdev answers "stop".
+- **Operator arm (latched).** The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate latches DISARMED: every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
 - **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
 ## Results so far (2026-11-23, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
+| Boot-to-demo image (SLM) | From a cold boot, QNX's System Launch Monitor starts the gate (DISARMED) and the Linux guest, and nothing moves until the operator arms. Linux crashed mid-route: the cart stops in 22.0 mm beside the zone and the gate latches. Linux reboots and SLM relaunches it; the cart stays held until the operator re-arms, then continues to the bay. The gate is killed: SLM restarts it, and it restores the held cart, DISARMED | `step6-boot-demo-slm-stateless` |
+| Gate killed mid-route | velum fails closed (GATE_DOWN, stop) and reconnects; the restarted gate restores the cart and comes up DISARMED until re-armed | `step6-gate-kill` |
 | AI drives | The neural-network planner reaches the bay in 7.91 guest-s (the hand-written rule: 7.85), with 1 zone refusal and 54.7 mm clearance. Linux is then crashed: the cart brakes and holds | `step4-scenario-ai` |
 | Faults injected | Over a serial side channel the QNX operator corrupts the goal (to the zone's centre), freezes the planner, and orders an attack (into the boundary at 2× speed). QNX refuses the corrupted approach. On the freeze at 148.5 mm/s beside the zone it brakes to a stop in 22.0 mm and resumes. It caps and projects the attack (and in another run stops an attack 25.7 mm short of the arena wall). The cart never entered the zone | `step4-faults-final`, `step4-faults-rerun-attack-wall`, `step4-faults-corrupted-goal` |
 | Crash mid-route | Linux is killed while the cart slides past the zone at 148.8 mm/s, 71.7 mm from its edge. MRM comes 150.5 ms after the last command; the cart stops in 22.1 mm (v²/2a) and holds 74.7 mm clear | `step3b-scenario-crash` |
@@ -66,8 +69,8 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
-- `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|deliver|nofeedback|crash`), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
-- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 5). `step3-*` is superseded by `step3b-*`.
+- `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 6). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
@@ -85,11 +88,15 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 2. Build a busybox initramfs containing the two Linux programs and `run/linux-initramfs-init.sh` as `/init`. Use a stock x86-64 kernel (here Ubuntu 6.8).
 3. `run/run-scenario.sh <scenario> [seconds] [fault schedule]` copies the binaries, sets the scenario, starts `velum-safetyd`, boots the guest under qvm with `run/linux-velum.qvmconf`, writes any scheduled faults to `/dev/ttyp1`, and saves both outputs. For example: `run/run-scenario.sh faults 80 run/faults.txt`.
 
+## Boot-to-demo image
+`run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
+
 ## Known limits
 - At this nesting depth (AWS Nitro → KVM → QNX qvm → guest), stock qvm crashes when a guest starts networking, with or without velum. Guests run without networking (`pci=off`, plus the clock options in the qvm config).
 - The vdev uses `0xc0000000`, because `0xe0000000` is taken in the x86 guest layout. The kernel and initrd load from `/dev/shmem`, because the host image's data partition is small.
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
-- If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code). A gate crashing and restarting mid-run is untested.
+- If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code).
+- While the gate is down, the simulated cart simply holds its last position (restored with v = 0). A real actuator would need its own brake-on-lost-heartbeat for that.
 - The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain. There's no visual cockpit yet.
 - The comparison table is host simulation on the same core (1 ms plant, 10 ms planner, fixed timing); the QNX runs are single runs in a noisy VM.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
