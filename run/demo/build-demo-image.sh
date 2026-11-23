@@ -6,7 +6,7 @@
 # Usage: run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>
 #   e.g. run/demo/build-demo-image.sh ~/vm/demo ~/velum/x86_64 ~/linuxguest
 set -euo pipefail
-IMG=${1:?image dir}; BIN=${2:?dir with velum-safetyd and vdev-velum.so}; LG=${3:?dir with bzImage and initrd.cpio.gz}
+IMG=${1:?image dir}; BIN=${2:?dir with velum-safetyd, velum-telemetry and vdev-velum.so}; LG=${3:?dir with bzImage and initrd.cpio.gz}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$IMG"; cd "$IMG"
 set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -u
@@ -14,12 +14,13 @@ set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -
 [ -d local ] || mkqnximage --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --noprompt \
     --ssh-ident="${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}" --ram=4G --cpu=2 >/dev/null
 STAGE=$IMG/velum-files; mkdir -p "$STAGE"
-cp "$BIN/velum-safetyd" "$BIN/vdev-velum.so" "$LG/bzImage" "$LG/initrd.cpio.gz" "$HERE/linux-velum.qvmconf" "$STAGE/"
+cp "$BIN/velum-safetyd" "$BIN/velum-telemetry" "$BIN/vdev-velum.so" "$LG/bzImage" "$LG/initrd.cpio.gz" "$HERE/linux-velum.qvmconf" "$STAGE/"
 cp "$HERE/slm.custom" local/snippets/slm.custom
 cat > local/snippets/data_files.custom <<DATA
 # VELUM files, baked into the data partition (/data/velum)
 [uid=0 gid=0 dperms=755 type=dir] velum
 [perms=755] velum/velum-safetyd=$STAGE/velum-safetyd
+[perms=755] velum/velum-telemetry=$STAGE/velum-telemetry
 [perms=644] velum/bzImage=$STAGE/bzImage
 [perms=644] velum/initrd.cpio.gz=$STAGE/initrd.cpio.gz
 [perms=644] velum/linux-velum.qvmconf=$STAGE/linux-velum.qvmconf
