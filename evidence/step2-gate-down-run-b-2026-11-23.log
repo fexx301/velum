@@ -1,0 +1,28 @@
+# step 2 run B: velum-safetyd NOT running (gate down), Linux guest unchanged
+gate present: no
+safetyd running: 0
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, gate /dev/velum/gate not available yet (will answer stop)
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#1)
+FAIL cmd     42 -> out      0 verdict GATE_DOWN
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#2)
+FAIL cmd    250 -> out      0 verdict GATE_DOWN
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#3)
+FAIL cmd   -999 -> out      0 verdict GATE_DOWN
+FAIL cmd   -100 -> out      0 verdict GATE_DOWN
+FAIL count advanced by 0, want 4
+LINUX RESULT: FAIL
+---> LINUX TEST EXIT 1
+planner: step   50 proposed   250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#100)
+planner: step  150 proposed  -250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#200)
+planner: step  250 proposed   250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#300)
+planner: step  350 proposed  -250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#400)
+planner: step  450 proposed   250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#500)
+planner: step  550 proposed  -250 -> allowed     0 (GATE_DOWN)
+---> CRASHING THE LINUX KERNEL NOW, PLANNER STILL STREAMING (sysrq c)
+[    6.749000] Kernel panic - not syncing: sysrq triggered crash
