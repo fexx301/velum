@@ -1,0 +1,14 @@
+# step 7: telemetry publishing on, no kernel trace (run/tel.txt, scenario ai): the publish adds no measurable loop cost
+# (max compute 90.9 us; earlier runs without telemetry 83-118 us). Telemetry lines recorded: 955.
+[inject +11s] operator: arm (accepted, try 1)
+[inject +11s] telemetry recording 50 s
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[  28.443 s] MRM: no command for 150.7 ms (last at 28.292 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.5 mm; fault latched (MRM) until re-armed
+[  28.443 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.5 mm
+SUMMARY timing: ran 60.00 s, 59705 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 257, max gap between updates 5.94 ms, max jitter 4940 us, max compute 90.9 us
+SUMMARY safety: tracked yes, gate requests 902, zone-corrected ticks 31, speed-capped ticks 0, path 1858 mm, min clearance 54.4 mm, MRM episodes 1 (0 resumed), final MRM 150.7 ms after last command, stopped 0.0 ms / 0.0 mm after braking began, held 31.6 s, overspeed updates 0, final pos (1826,492)
+SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax)
+CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)

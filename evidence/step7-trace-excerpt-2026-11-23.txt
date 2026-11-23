@@ -1,0 +1,161 @@
+# VELUM kernel-trace excerpt from recover-trace.txt: 14 events before and 3 after each marker; times in us from the first marker
+# markers:
+#           +0.0  ZONE projection begins, constraint 0, h 74 mm
+#       +45677.0  ZONE projection ends, clearance 91 mm
+#      +371198.4  RESTORE cart (722,499) DISARMED
+#      +371383.2  GATE UP map bay DISARMED 
+#     +3132736.2  ARM by the operator
+#     +3133920.4  TRACK at (722,499)
+#     +6379751.0  MRM no command for 151 ms, braking from 149 mm/s 
+#     +6678769.7  STOPPED 22.2 mm after braking began, clearance 57 mm 
+       -54.3  CPU0  procnto-smp-inst COMM     SND_PULSE_EXE        scoid:0x00010001 pid:3309589
+       -54.1  CPU0  procnto-smp-inst THREAD   THREADY              pid:3309589 tid:1 priority:40 policy:1
+       -54.1  CPU0  procnto-smp-inst SYSTEM   SEND_IPI_64          target_cpu = 1, ipicmd = 0x000001 RESCHED
+       -30.2  CPU0  procnto-smp-inst THREAD   THINTR               pid:1 tid:5 priority:254 policy:8
+       -30.1  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3309589 tid:1 priority:40 policy:1
+       -30.0  CPU0  velum-safetyd    SYSTEM   SEND_IPI_64          target_cpu = 1, ipicmd = 0x000001 RESCHED
+       -29.2  CPU0  velum-safetyd    COMM     REC_PULSE            scoid:0x00010001 pid:3309589
+       -29.0  CPU0  velum-safetyd    KER_EXIT MSG_RECEIVEPULSEV/24  rcvid:0x00000000 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+        -5.3  CPU1  procnto-smp-inst THREAD   THREADY              pid:1 tid:4 priority:255 policy:8
+        -5.1  CPU1  procnto-smp-inst THREAD   THREADY              pid:1 tid:2 priority:0 policy:1
+        -4.5  CPU1  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:4 priority:255 policy:8
+        -4.2  CPU1  procnto-smp-inst SYSTEM   IPI_64               ipicmd = 0x000001, RESCHED
+        -4.0  CPU1  procnto-smp-inst THREAD   THINTR               pid:1 tid:4 priority:255 policy:8
+        -3.8  CPU1  qvm-vmx          THREAD   THRUNNING            pid:3342338 tid:2 priority:10 policy:2
+        +0.0  CPU0  velum-safetyd    USREVENT EVENT:8              >>> VELUM: ZONE projection begins, constraint 0, h 74 mm
+        +0.5  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEPULSEV/24  chid:0x00000002 rparts:1
+        +0.9  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3309589 tid:1 priority:40 policy:1
+        +1.1  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:1 priority:0 policy:1
+   ...
+    +45582.9  CPU0  tracelogger      THREAD   THRECEIVE            pid:3473435 tid:1 priority:10 policy:2
+    +45583.0  CPU0  sshd-session     THREAD   THRUNNING            pid:3498002 tid:1 priority:10 policy:2
+    +45583.1  CPU1  qvm-vmx          QVM      GUEST_ENTER          guest_ip:0x0000000000402124
+    +45598.3  CPU0  sshd-session     INTERRUP INT_DELIVER          intr_id:0x80010000(2147549184)
+    +45598.5  CPU0  sshd-session     THREAD   THREADY              pid:1 tid:5 priority:254 policy:8
+    +45598.6  CPU0  sshd-session     THREAD   THREADY              pid:3498002 tid:1 priority:10 policy:2
+    +45619.8  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:5 priority:254 policy:8
+    +45632.9  CPU0  procnto-smp-inst SYSTEM   TIMER                pid:3309589 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
+    +45633.3  CPU0  procnto-smp-inst COMM     SND_PULSE_EXE        scoid:0x00010001 pid:3309589
+    +45633.6  CPU0  procnto-smp-inst THREAD   THREADY              pid:3309589 tid:1 priority:40 policy:1
+    +45644.7  CPU0  procnto-smp-inst THREAD   THINTR               pid:1 tid:5 priority:254 policy:8
+    +45644.9  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3309589 tid:1 priority:40 policy:1
+    +45645.5  CPU0  velum-safetyd    COMM     REC_PULSE            scoid:0x00010001 pid:3309589
+    +45645.6  CPU0  velum-safetyd    KER_EXIT MSG_RECEIVEPULSEV/24  rcvid:0x00000000 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+    +45677.0  CPU0  velum-safetyd    USREVENT EVENT:9              >>> VELUM: ZONE projection ends, clearance 91 mm
+    +45677.5  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEPULSEV/24  chid:0x00000002 rparts:1
+    +45677.9  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3309589 tid:1 priority:40 policy:1
+    +45678.0  CPU0  sshd-session     THREAD   THRUNNING            pid:3498002 tid:1 priority:10 policy:2
+   ...
+   +371178.2  CPU0  velum-safetyd    KER_CALL MSG_SENDVNC/12        coid:0x00000001 sparts:2 rparts:2 msg[0]:"" (0x00100106 0x00000318 0x00000000)
+   +371178.4  CPU0  velum-safetyd    COMM     SND_MESSAGE          rcvid:0x00000012 pid:1
+   +371178.7  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:10 policy:2
+   +371178.8  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:15 priority:10 policy:2
+   +371179.1  CPU0  procnto-smp-inst COMM     REC_MESSAGE          rcvid:0x00000012 pid:1
+   +371179.2  CPU0  procnto-smp-inst KER_EXIT MSG_RECEIVEV/14       rcvid:0x00000012 rmsg[0]:"" (0x00100106 0x00000318 0x00000000)
+   +371180.5  CPU0  procnto-smp-inst KER_CALL MSG_ERROR/13         rcvid:0x00000012 err:89
+   +371180.7  CPU0  procnto-smp-inst COMM     MSG_ERROR            tid:1 pid:3547154
+   +371180.8  CPU0  procnto-smp-inst THREAD   THREADY              pid:3547154 tid:1 priority:10 policy:2
+   +371180.9  CPU0  procnto-smp-inst KER_EXIT MSG_ERROR/13         ret_val:0 empty:0x00000000
+   +371181.3  CPU0  procnto-smp-inst KER_CALL MSG_RECEIVEV/14       chid:0x00000001 rparts:1
+   +371181.6  CPU0  procnto-smp-inst THREAD   THRECEIVE            pid:1 tid:15 priority:10 policy:2
+   +371181.8  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:10 policy:2
+   +371182.0  CPU0  velum-safetyd    KER_EXIT MSG_SENDVNC/12       ret_val:-1, errno:89
+   +371198.4  CPU0  velum-safetyd    USREVENT EVENT:2              >>> VELUM: RESTORE cart (722,499) DISARMED
+   +371199.4  CPU0  velum-safetyd    KER_CALL MSG_SENDV/11          coid:0x40000000 sparts:2 rparts:1 msg[0]:"" (0x00020100 0x00000000 0x00300614)
+   +371199.6  CPU0  velum-safetyd    COMM     SND_MESSAGE          rcvid:0x00000012 pid:1
+   +371199.9  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:10 policy:2
+   ...
+   +371374.6  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:40 policy:1
+   +371374.7  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:15 priority:40 policy:2
+   +371375.0  CPU0  procnto-smp-inst COMM     REC_MESSAGE          rcvid:0x00000012 pid:1
+   +371375.1  CPU0  procnto-smp-inst KER_EXIT MSG_RECEIVEV/14       rcvid:0x00000012 rmsg[0]:"" (0x00000102 0x0000015c 0x00000000)
+   +371377.8  CPU0  procnto-smp-inst KER_CALL MSG_READV/16          rcvid:0x00000012 rmsg_p:0xffff8000072f4238 rparts:1 offset:0x0000000000000010
+   +371378.5  CPU0  procnto-smp-inst KER_EXIT MSG_READV/16          rbytes:348 rmsg[0]:"velum-safety" (0x756c6576 0x61732d6d 0x79746566)
+   +371379.9  CPU0  procnto-smp-inst KER_CALL MSG_REPLYV/15         rcvid:0x00000012 sparts:0 status:0x000000000000015c smsg[0]:"" (0x00000000 0x00000000 0x00000000)
+   +371380.0  CPU0  procnto-smp-inst COMM     REPLY_MESSAGE        tid:1 pid:3547154
+   +371380.1  CPU0  procnto-smp-inst THREAD   THREADY              pid:3547154 tid:1 priority:40 policy:1
+   +371380.3  CPU0  procnto-smp-inst KER_EXIT MSG_REPLYV/15        ret_val:0 empty:0x00000000
+   +371380.7  CPU0  procnto-smp-inst KER_CALL MSG_RECEIVEV/14       chid:0x00000001 rparts:1
+   +371380.9  CPU0  procnto-smp-inst THREAD   THRECEIVE            pid:1 tid:15 priority:40 policy:2
+   +371381.0  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:40 policy:1
+   +371381.5  CPU0  velum-safetyd    KER_EXIT MSG_SENDV/11          status:348 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+   +371383.2  CPU0  velum-safetyd    USREVENT EVENT:1              >>> VELUM: GATE UP map bay DISARMED 
+   +371386.3  CPU0  velum-safetyd    KER_CALL MSG_SENDV/11          coid:0x00000001 sparts:2 rparts:0 msg[0]:"" (0x00000102 0x0000005a 0x00000000)
+   +371386.5  CPU0  velum-safetyd    COMM     SND_MESSAGE          rcvid:0x00000012 pid:1
+   +371386.9  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:40 policy:1
+   ...
+  +3132725.6  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEV/14       chid:0x00000001 rparts:1
+  +3132725.9  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3547154 tid:2 priority:10 policy:2
+  +3132726.0  CPU0  sh               THREAD   THRUNNING            pid:3563543 tid:1 priority:10 policy:2
+  +3132726.4  CPU0  sh               KER_EXIT MSG_SENDV/11          status:0 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +3132726.8  CPU0  sh               KER_CALL CONNECT_DETACH/40    coid:0x00000003 empty:0x00000000
+  +3132726.9  CPU0  sh               KER_EXIT CONNECT_DETACH/40    ret_val:0x00000000 empty:0x00000000
+  +3132728.8  CPU0  sh               KER_CALL MSG_SENDV/11          coid:0x00000001 sparts:2 rparts:0 msg[0]:"" (0x00000102 0x00000004 0x00000000)
+  +3132729.0  CPU0  sh               COMM     SND_MESSAGE          rcvid:0x00000003 pid:3547154
+  +3132729.3  CPU0  sh               THREAD   THREPLY              pid:3563543 tid:1 priority:10 policy:2
+  +3132729.4  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:2 priority:10 policy:2
+  +3132729.8  CPU0  velum-safetyd    COMM     REC_MESSAGE          rcvid:0x00000003 pid:3547154
+  +3132729.9  CPU0  velum-safetyd    KER_EXIT MSG_RECEIVEV/14       rcvid:0x00000003 rmsg[0]:"" (0x00000102 0x00000004 0x00000000)
+  +3132731.6  CPU0  velum-safetyd    KER_CALL MSG_READV/16          rcvid:0x00000003 rmsg_p:0x000000144e7cf740 rparts:1 offset:0x0000000000000010
+  +3132732.0  CPU0  velum-safetyd    KER_EXIT MSG_READV/16          rbytes:4 rmsg[0]:"arm
+  +3132736.2  CPU0  velum-safetyd    USREVENT EVENT:3              >>> VELUM: ARM by the operator
+  +3132736.9  CPU0  velum-safetyd    KER_CALL MSG_SENDV/11          coid:0x00000001 sparts:2 rparts:0 msg[0]:"" (0x00000102 0x00000025 0x00000000)
+  +3132737.3  CPU0  velum-safetyd    COMM     SND_MESSAGE          rcvid:0x00010012 pid:1
+  +3132737.7  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:2 priority:10 policy:2
+   ...
+  +3133809.3  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:40 policy:1
+  +3133809.4  CPU0  velum-safetyd    SYSTEM   SEND_IPI_64          target_cpu = 1, ipicmd = 0x000001 RESCHED
+  +3133810.6  CPU0  velum-safetyd    COMM     REC_PULSE            scoid:0x00010001 pid:3547154
+  +3133810.8  CPU0  velum-safetyd    KER_EXIT MSG_RECEIVEPULSEV/24  rcvid:0x00000000 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +3133863.0  CPU0  velum-safetyd    INTERRUP INT_DELIVER          intr_id:0x80010000(2147549184)
+  +3133863.1  CPU0  velum-safetyd    THREAD   THREADY              pid:1 tid:5 priority:254 policy:8
+  +3133863.4  CPU0  velum-safetyd    THREAD   THREADY              pid:3547154 tid:1 priority:40 policy:1
+  +3133889.3  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:5 priority:254 policy:8
+  +3133905.5  CPU0  procnto-smp-inst SYSTEM   TIMER                pid:3342338 tid:2 timer_id:-1 flags:0x00000481 TOLERANT ACTIVE
+  +3133905.7  CPU0  procnto-smp-inst THREAD   THREADY              pid:3342338 tid:2 priority:10 policy:2
+  +3133905.8  CPU0  procnto-smp-inst SYSTEM   SEND_IPI_64          target_cpu = 1, ipicmd = 0x000001 RESCHED
+  +3133919.0  CPU0  procnto-smp-inst THREAD   THINTR               pid:1 tid:5 priority:254 policy:8
+  +3133919.2  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:40 policy:1
+  +3133919.4  CPU0  velum-safetyd    SYSTEM   SEND_IPI_64          target_cpu = 1, ipicmd = 0x000001 RESCHED
+  +3133920.4  CPU0  velum-safetyd    USREVENT EVENT:7              >>> VELUM: TRACK at (722,499)
+  +3133947.0  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEPULSEV/24  chid:0x00000002 rparts:1
+  +3133947.5  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3547154 tid:1 priority:40 policy:1
+  +3133947.6  CPU0  qvm-vmx          THREAD   THRUNNING            pid:3342338 tid:2 priority:10 policy:2
+   ...
+  +6379738.7  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:40 policy:1
+  +6379738.8  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:10 priority:40 policy:2
+  +6379739.1  CPU0  procnto-smp-inst COMM     REC_MESSAGE          rcvid:0x00000012 pid:1
+  +6379739.2  CPU0  procnto-smp-inst KER_EXIT MSG_RECEIVEV/14       rcvid:0x00000012 rmsg[0]:"" (0x00000102 0x000000a1 0x00000000)
+  +6379741.7  CPU0  procnto-smp-inst KER_CALL MSG_READV/16          rcvid:0x00000012 rmsg_p:0xffff8000072d6148 rparts:1 offset:0x0000000000000010
+  +6379742.3  CPU0  procnto-smp-inst KER_EXIT MSG_READV/16          rbytes:161 rmsg[0]:"[ 6.008 s]" (0x2020205b 0x30302e36 0x5d732038)
+  +6379743.6  CPU0  procnto-smp-inst KER_CALL MSG_REPLYV/15         rcvid:0x00000012 sparts:0 status:0x00000000000000a1 smsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +6379743.8  CPU0  procnto-smp-inst COMM     REPLY_MESSAGE        tid:1 pid:3547154
+  +6379743.9  CPU0  procnto-smp-inst THREAD   THREADY              pid:3547154 tid:1 priority:40 policy:1
+  +6379744.0  CPU0  procnto-smp-inst KER_EXIT MSG_REPLYV/15        ret_val:0 empty:0x00000000
+  +6379744.4  CPU0  procnto-smp-inst KER_CALL MSG_RECEIVEV/14       chid:0x00000001 rparts:1
+  +6379744.6  CPU0  procnto-smp-inst THREAD   THRECEIVE            pid:1 tid:10 priority:40 policy:2
+  +6379744.8  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:40 policy:1
+  +6379745.3  CPU0  velum-safetyd    KER_EXIT MSG_SENDV/11          status:161 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +6379751.0  CPU0  velum-safetyd    USREVENT EVENT:5              >>> VELUM: MRM no command for 151 ms, braking from 149 mm/s 
+  +6379751.5  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEPULSEV/24  chid:0x00000002 rparts:1
+  +6379751.8  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3547154 tid:1 priority:40 policy:1
+  +6379752.0  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:1 priority:0 policy:1
+   ...
+  +6678753.9  CPU0  velum-safetyd    THREAD   THREPLY              pid:3547154 tid:1 priority:40 policy:1
+  +6678754.0  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:10 priority:40 policy:2
+  +6678754.6  CPU0  procnto-smp-inst COMM     REC_MESSAGE          rcvid:0x00000012 pid:1
+  +6678754.9  CPU0  procnto-smp-inst KER_EXIT MSG_RECEIVEV/14       rcvid:0x00000012 rmsg[0]:"" (0x00000102 0x0000006f 0x00000000)
+  +6678759.1  CPU0  procnto-smp-inst KER_CALL MSG_READV/16          rcvid:0x00000012 rmsg_p:0xffff8000072d6148 rparts:1 offset:0x0000000000000010
+  +6678759.7  CPU0  procnto-smp-inst KER_EXIT MSG_READV/16          rbytes:111 rmsg[0]:"[ 6.307 s]" (0x2020205b 0x30332e36 0x5d732037)
+  +6678761.3  CPU0  procnto-smp-inst KER_CALL MSG_REPLYV/15         rcvid:0x00000012 sparts:0 status:0x000000000000006f smsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +6678761.5  CPU0  procnto-smp-inst COMM     REPLY_MESSAGE        tid:1 pid:3547154
+  +6678761.6  CPU0  procnto-smp-inst THREAD   THREADY              pid:3547154 tid:1 priority:40 policy:1
+  +6678761.8  CPU0  procnto-smp-inst KER_EXIT MSG_REPLYV/15        ret_val:0 empty:0x00000000
+  +6678762.2  CPU0  procnto-smp-inst KER_CALL MSG_RECEIVEV/14       chid:0x00000001 rparts:1
+  +6678762.4  CPU0  procnto-smp-inst THREAD   THRECEIVE            pid:1 tid:10 priority:40 policy:2
+  +6678762.6  CPU0  velum-safetyd    THREAD   THRUNNING            pid:3547154 tid:1 priority:40 policy:1
+  +6678763.3  CPU0  velum-safetyd    KER_EXIT MSG_SENDV/11          status:111 rmsg[0]:"" (0x00000000 0x00000000 0x00000000)
+  +6678769.7  CPU0  velum-safetyd    USREVENT EVENT:6              >>> VELUM: STOPPED 22.2 mm after braking began, clearance 57 mm 
+  +6678770.3  CPU0  velum-safetyd    KER_CALL MSG_RECEIVEPULSEV/24  chid:0x00000002 rparts:1
+  +6678770.6  CPU0  velum-safetyd    THREAD   THRECEIVE            pid:3547154 tid:1 priority:40 policy:1
+  +6678770.8  CPU0  procnto-smp-inst THREAD   THRUNNING            pid:1 tid:1 priority:0 policy:1
