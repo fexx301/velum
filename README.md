@@ -34,7 +34,7 @@ Linux guest (planner)                    QNX host
 
 **The small AI.** A neural network with 11 inputs, two hidden layers of 16 and 2 outputs (498 weights), trained in C by imitation with DAgger on simulated runs through the same safety filter (`train_policy.c`, about 10 s). On 200 held-out random maps it reaches 198/200 bays at the expert's speed. It makes about 8× more moves that QNX has to refuse (2.3% of commands, against 0.3% for the expert and 26% with no feedback), and QNX catches every one. It's untrusted by design.
 
-Timing in the nested VM: about 10 to 60 missed 1 ms updates per 70 s, a max gap of 3.2 ms in these runs (6.4 ms seen earlier), and max compute of 88 µs per tick. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
+Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap > 1.5 ms) range from 10 to 59 per 70 s in the step 3 and 4 scenario runs, but reached 719 in the 80 s faults run (with ssh injections running alongside). The max gap between updates was 2.2 to 5.5 ms in these runs (6.4 ms earlier). Max compute per tick is usually 25 to 90 µs, with one 1,074 µs tick in the faults run, likely VM preemption. None of this is a hardware claim. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
 
 The earlier `step3-scenario-*` logs are superseded. A rounding bug made the planner take speed caps for zone refusals, which caused an early detour and inflated the no-feedback correction counts. The filter also wasn't an exact projection at the speed limit. Both are fixed, and the old logs are kept as history.
 
@@ -46,7 +46,7 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|deliver|nofeedback|crash`), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
-- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 3).
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 4). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
