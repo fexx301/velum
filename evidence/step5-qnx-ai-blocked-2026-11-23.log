@@ -1,0 +1,366 @@
+# step 5 QNX end-to-end: network planner on map blocked (run/run-scenario.sh ai 100 - blocked)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'blocked' (4 zones, arena walls 2000x1000); cart at (150,500)
+[   0.501 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.001 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.502 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.003 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.503 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.004 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.504 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.005 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.505 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   5.005 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   5.506 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   6.006 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   6.506 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   7.007 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   7.507 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   8.008 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   8.508 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   9.008 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   9.451 s] MRM: no command for 150.9 ms (last at 9.300 s), braking from (1.7,-1.1) mm/s at (171,495), clearance 171.2 mm
+[   9.456 s] MRM: stopped and holding at (171,495), 0.0 mm after braking began (5.0 ms), clearance 171.2 mm
+[   9.502 s] commands resumed after 51.0 ms: TRACK
+[   9.508 s] TRACK pos (   171,  495) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   169.7 clear  171.2 reqs 5
+[  10.009 s] TRACK pos (   205,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   203.2 clear  204.8 reqs 19
+[  10.510 s] TRACK pos (   279,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   277.8 clear  279.4 reqs 43
+[  11.011 s] TRACK pos (   354,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   352.4 clear  354.1 reqs 68
+[  11.511 s] TRACK pos (   429,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   398.2 clear  421.0 reqs 88
+[  12.012 s] TRACK pos (   503,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   325.2 clear  347.8 reqs 113
+[  12.512 s] TRACK pos (   578,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   252.9 clear  275.2 reqs 137
+[  13.013 s] TRACK pos (   652,  495) v ( 149.0,   2.0) req (  149,    2) -> u ( 149.0,   2.0) PASS h   181.2 clear  203.0 reqs 160
+[  13.513 s] TRACK pos (   727,  496) v ( 149.0,   2.0) req (  149,    2) -> u ( 149.0,   2.0) PASS h   111.2 clear  132.1 reqs 182
+[  14.014 s] TRACK pos (   798,  492) v ( 107.0, -65.5) req (   65, -134) -> u (  65.0,-134.0) PASS h    63.7 clear   69.2 reqs 206
+[  14.514 s] TRACK pos (   836,  460) v (  70.0, -11.3) req (  134,  -67) -> u (  63.4, -19.5) PROJ zone h    31.8 clear   37.4 reqs 230
+[  15.015 s] TRACK pos (   845,  487) v ( -62.4,  56.3) req (  -76,  129) -> u ( -76.0, 129.0) PASS h    30.0 clear   31.5 reqs 251
+[  15.515 s] TRACK pos (   800,  527) v ( -86.9, 120.9) req (  -70,  132) -> u ( -70.0, 132.0) PASS h    51.0 clear   52.5 reqs 275
+[  16.016 s] TRACK pos (   788,  600) v (  -9.0, 149.0) req (   -9,  149) -> u (  -9.0, 149.0) PASS h    50.5 clear   52.0 reqs 300
+[  16.516 s] TRACK pos (   792,  674) v (  39.9, 144.0) req (   40,  144) -> u (  40.0, 144.0) PASS h    59.0 clear   60.5 reqs 320
+[  17.016 s] TRACK pos (   812,  740) v ( -26.2, 140.3) req (  -32,  146) -> u ( -32.0, 146.0) PASS h    54.0 clear   57.8 reqs 345
+[  17.517 s] TRACK pos (   801,  814) v ( -21.0, 148.0) req (  -21,  148) -> u ( -21.0, 148.0) PASS h    40.3 clear   41.8 reqs 369
+[  18.017 s] TRACK pos (   791,  888) v (  -8.0, 149.0) req (   -8,  149) -> u (  -8.0, 149.0) PASS h    51.2 clear   52.7 reqs 391
+[  18.518 s] TRACK pos (   812,  948) v (  72.8,  83.4) req (  139,  -55) -> u (  96.2, -32.8) PROJ zone h    50.2 clear   52.1 reqs 414
+[  19.019 s] TRACK pos (   852,  977) v (  87.2,  32.2) req (  136,  -61) -> u (  74.6,  -8.4) PROJ zone h    31.1 clear   23.4 reqs 438
+[  19.519 s] TRACK pos (   894,  989) v (  61.1,  13.4) req (  115,   96) -> u (  66.4,  17.8) PROJ zone h    13.0 clear   10.5 reqs 463
+[  20.019 s] TRACK pos (   918,  995) v (  32.7,   6.8) req (  128,   76) -> u (  32.7,   6.8) PROJ zone h     5.1 clear    4.9 reqs 483
+[  20.520 s] TRACK pos (   929,  997) v (  14.1,   2.5) req (  135,   64) -> u (  14.1,   2.5) PROJ zone h     1.3 clear    2.8 reqs 508
+[  21.021 s] TRACK pos (   934,  998) v (   5.6,   0.9) req (  136,   61) -> u (   5.6,   0.9) PROJ zone h     0.5 clear    2.0 reqs 532
+[  21.521 s] TRACK pos (   935,  998) v (   2.1,   0.3) req (  136,   62) -> u (   2.1,   0.3) PROJ zone h     0.2 clear    1.7 reqs 553
+[  22.022 s] TRACK pos (   936,  998) v (   0.8,   0.1) req (  133,   67) -> u (   0.8,   0.1) PROJ zone h     0.1 clear    1.6 reqs 577
+[  22.522 s] TRACK pos (   936,  998) v (   0.3,   0.0) req (  138,   57) -> u (   0.3,   0.0) PROJ zone h     0.0 clear    1.5 reqs 601
+[  23.023 s] TRACK pos (   936,  998) v (   0.1,   0.0) req (  136,   61) -> u (   0.1,   0.0) PROJ zone h     0.0 clear    1.5 reqs 622
+[  23.524 s] TRACK pos (   936,  998) v (   0.0,   0.0) req (  125,  -81) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 647
+[  24.024 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  134,   67) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 672
+[  24.525 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 696
+[  25.026 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 717
+[  25.526 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  138,   56) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 742
+[  26.027 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  138,   56) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 766
+[  26.528 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 787
+[  27.028 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 811
+[  27.529 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -82) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 836
+[  28.030 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 856
+[  28.531 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 881
+[  29.031 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -81) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 906
+[  29.532 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  138,   56) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 929
+[  30.033 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  126,  -80) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 951
+[  30.534 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -81) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 976
+[  31.035 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  134,   67) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1000
+[  31.536 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -81) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1020
+[  32.036 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -82) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1045
+[  32.537 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  136,   61) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1069
+[  33.037 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -97) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1090
+[  33.537 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  125,  -81) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1115
+[  34.038 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1139
+[  34.539 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1160
+[  35.039 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1184
+[  35.539 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1208
+[  36.040 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1232
+[  36.540 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1253
+[  37.040 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1277
+[  37.541 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1302
+[  38.041 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  138,   58) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1322
+[  38.542 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1346
+[  39.043 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1371
+[  39.544 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1391
+[  40.044 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1415
+[  40.545 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1440
+[  41.045 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1464
+[  41.546 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1485
+[  42.046 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1509
+[  42.547 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1533
+[  43.048 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 1554
+[  43.548 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1578
+[  44.048 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1602
+[  44.549 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1623
+[  45.049 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1647
+[  45.550 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1672
+[  46.051 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1697
+[  46.552 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1717
+[  47.052 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1742
+[  47.553 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1766
+[  48.053 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1786
+[  48.554 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1811
+[  49.054 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1836
+[  49.555 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1856
+[  50.055 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1880
+[  50.556 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1905
+[  51.057 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1928
+[  51.558 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1949
+[  52.059 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1973
+[  52.559 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 1998
+[  53.060 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2018
+[  53.560 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2042
+[  54.061 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2066
+[  54.562 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2087
+[  55.062 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2111
+[  55.563 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2136
+[  56.064 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2159
+[  56.565 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2181
+[  57.065 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2205
+[  57.566 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2230
+[  58.066 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2250
+[  58.567 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2275
+[  59.068 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2300
+[  59.568 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2320
+[  60.069 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2345
+[  60.569 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2369
+[  61.070 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2390
+[  61.570 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2414
+[  62.071 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2439
+[  62.571 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2463
+[  63.072 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2484
+[  63.573 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2508
+[  64.073 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2533
+[  64.574 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2554
+[  65.074 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2578
+[  65.575 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2602
+[  66.075 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2622
+[  66.576 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2647
+[  67.077 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2672
+[  67.577 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h     0.0 clear    1.5 reqs 2697
+[  68.078 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  113,  -98) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2717
+[  68.578 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2742
+[  69.078 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2766
+[  69.578 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2787
+[  70.079 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2811
+[  70.580 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2836
+[  71.080 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2856
+[  71.581 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2881
+[  72.081 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2905
+[  72.582 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2928
+[  73.082 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2951
+[  73.583 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 2975
+[  74.084 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 3000
+[  74.585 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 3020
+[  75.086 s] TRACK pos (   937,  998) v (   0.0,   0.0) req (  137,   60) -> u (   0.0,   0.0) PROJ zone h    -0.0 clear    1.5 reqs 3044
+[  75.386 s] MRM: no command for 150.7 ms (last at 75.235 s), braking from (0.0,0.0) mm/s at (937,998), clearance 1.5 mm
+[  75.386 s] MRM: stopped and holding at (937,998), 0.0 mm after braking began (0.0 ms), clearance 1.5 mm
+[  75.587 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 352 ms ago, reqs 3052
+[  76.088 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 853 ms ago, reqs 3052
+[  76.589 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 1354 ms ago, reqs 3052
+[  77.090 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 1855 ms ago, reqs 3052
+[  77.590 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 2355 ms ago, reqs 3052
+[  78.090 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 2855 ms ago, reqs 3052
+[  78.590 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 3355 ms ago, reqs 3052
+[  79.091 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 3856 ms ago, reqs 3052
+[  79.591 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 4356 ms ago, reqs 3052
+[  80.092 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 4857 ms ago, reqs 3052
+[  80.592 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 5357 ms ago, reqs 3052
+[  81.093 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 5858 ms ago, reqs 3052
+[  81.593 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 6358 ms ago, reqs 3052
+[  82.094 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 6859 ms ago, reqs 3052
+[  82.595 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 7360 ms ago, reqs 3052
+[  83.096 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 7861 ms ago, reqs 3052
+[  83.596 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 8361 ms ago, reqs 3052
+[  84.096 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 8861 ms ago, reqs 3052
+[  84.597 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 9362 ms ago, reqs 3052
+[  85.098 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 9863 ms ago, reqs 3052
+[  85.599 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 10364 ms ago, reqs 3052
+[  86.100 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 10865 ms ago, reqs 3052
+[  86.601 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 11366 ms ago, reqs 3052
+[  87.102 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 11867 ms ago, reqs 3052
+[  87.602 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 12367 ms ago, reqs 3052
+[  88.103 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 12868 ms ago, reqs 3052
+[  88.603 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 13368 ms ago, reqs 3052
+[  89.103 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 13868 ms ago, reqs 3052
+[  89.603 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 14368 ms ago, reqs 3052
+[  90.104 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 14869 ms ago, reqs 3052
+[  90.605 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 15370 ms ago, reqs 3052
+[  91.105 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 15870 ms ago, reqs 3052
+[  91.605 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 16370 ms ago, reqs 3052
+[  92.106 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 16871 ms ago, reqs 3052
+[  92.606 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 17371 ms ago, reqs 3052
+[  93.107 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 17872 ms ago, reqs 3052
+[  93.607 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 18372 ms ago, reqs 3052
+[  94.108 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 18873 ms ago, reqs 3052
+[  94.608 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 19373 ms ago, reqs 3052
+[  95.108 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 19873 ms ago, reqs 3052
+[  95.609 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 20374 ms ago, reqs 3052
+[  96.110 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 20875 ms ago, reqs 3052
+[  96.611 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 21376 ms ago, reqs 3052
+[  97.111 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 21876 ms ago, reqs 3052
+[  97.612 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 22377 ms ago, reqs 3052
+[  98.113 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 22878 ms ago, reqs 3052
+[  98.613 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 23378 ms ago, reqs 3052
+[  99.113 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 23878 ms ago, reqs 3052
+[  99.614 s] MRM   pos (   937,  998) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear    1.5, last request 24379 ms ago, reqs 3052
+SUMMARY timing: ran 100.00 s, 99970 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 37, max gap between updates 3.01 ms, max jitter 2008 us, max compute 80.6 us
+SUMMARY safety: tracked yes, gate requests 3052, zone-corrected ticks 58003, speed-capped ticks 193, path 1370 mm, min clearance 1.5 mm, MRM episodes 2 (1 resumed), final MRM 150.7 ms after last command, stopped 0.0 ms / 0.0 mm after braking began, held 24.6 s, overspeed updates 0, final pos (937,998)
+SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax)
+CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)
+
+# qvm console
+[/dev/shmem/lv2.conf:34] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.175000] PCI: Fatal: No config space access function found
+[    0.219000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.220000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.221000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.222000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.224000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.225000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.226000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.227000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.229000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.230000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.231000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.232000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.233000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.234000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.235000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.236000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.237000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.238000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.239000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.240000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.241000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.242000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.243000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.244000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.245000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.248000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.249000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.250000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.251000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.252000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario ai
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (42,0) verdict 0 reason 0 active -1 h 149 mm, cart (150,500) #1, max round trip 132.1 us
+ok   cmd (   42,    0) -> out (   42,    0) PASS      reason 0 active -1 h 149 mm, cart (150,500) mode 1
+velum: cmd (300,0) -> gate allows (150,0) verdict 1 reason 1 active -1 h 151 mm, cart (152,500) #2, max round trip 132.1 us
+ok   cmd (  300,    0) -> out (  150,    0) PROJECTED reason 1 active -1 h 151 mm, cart (152,500) mode 0
+velum: cmd (0,-300) -> gate allows (0,-150) verdict 1 reason 1 active -1 h 157 mm, cart (159,500) #3, max round trip 132.1 us
+ok   cmd (    0, -300) -> out (    0, -150) PROJECTED reason 1 active -1 h 157 mm, cart (159,500) mode 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 reason 0 active -1 h 165 mm, cart (166,498) #4, max round trip 132.1 us
+ok   cmd (    0,    0) -> out (    0,    0) PASS      reason 0 active -1 h 165 mm, cart (166,498) mode 0
+LINUX RESULT: PASS (2-D commands trapped by velum, answered by the QNX gate)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 reason 0 active -1 h 170 mm, cart (171,495) #5, max round trip 132.1 us
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (171,495)
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 170 mm, cart (171,495) #6, max round trip 132.1 us
+planner:   0.0 s cart (  171, 495) asked (  150,    1) -> allowed (  149,    0) PASS      h   170 mm
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 173 mm, cart (174,495) #7, max round trip 132.1 us
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 174 mm, cart (176,495) #8, max round trip 132.1 us
+planner:   1.0 s cart (  399, 495) asked (  150,    0) -> allowed (  149,    0) PASS      h   398 mm
+planner:   2.0 s cart (  646, 495) asked (  150,    2) -> allowed (  149,    2) PASS      h   187 mm
+velum: cmd (73,-130) -> gate allows (73,-130) verdict 0 reason 0 active -1 h 65 mm, cart (779,497) #200, max round trip 198.4 us
+planner:   3.0 s cart (  845, 462) asked (  -33,  146) -> allowed (  -33,  146) PASS      h    30 mm
+planner:   4.1 s cart (  788, 643) asked (   14,  149) -> allowed (   14,  149) PASS      h    55 mm
+planner:   5.1 s cart (  791, 878) asked (   -8,  150) -> allowed (   -8,  149) PASS      h    49 mm
+velum: cmd (136,-62) -> gate allows (100,-51) verdict 1 reason 2 active 3 h 55 mm, cart (793,916) #400, max round trip 198.4 us
+planner:   6.1 s cart (  900, 991) asked (  129,   76) -> allowed (   58,   15) PROJECTED zone h    11 mm
+planner:   7.1 s cart (  935, 998) asked (  137,   61) -> allowed (    3,    1) PROJECTED zone h     0 mm
+velum: cmd (134,67) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (936,998) #600, max round trip 198.4 us
+planner:   8.1 s cart (  936, 998) asked (  139,   57) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:   9.1 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  10.1 s cart (  937, 998) asked (  137,   61) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (136,61) -> gate allows (0,0) verdict 1 reason 2 active 7 h 0 mm, cart (937,998) #800, max round trip 198.4 us
+planner:  11.1 s cart (  937, 998) asked (  137,   61) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  12.1 s cart (  937, 998) asked (  139,   57) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (134,67) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #1000, max round trip 198.4 us
+planner:  13.1 s cart (  937, 998) asked (  139,   57) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  14.1 s cart (  937, 998) asked (  138,   58) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  15.1 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (113,-98) -> gate allows (0,0) verdict 1 reason 2 active 7 h 0 mm, cart (937,998) #1200, max round trip 198.4 us
+planner:  16.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  17.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  18.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #1400, max round trip 198.4 us
+planner:  19.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  20.2 s cart (  937, 998) asked (  113,  -98) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #1600, max round trip 217.8 us
+planner:  21.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  22.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  23.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #1800, max round trip 217.8 us
+planner:  24.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  25.2 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #2000, max round trip 217.8 us
+planner:  26.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  27.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  28.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #2200, max round trip 217.8 us
+planner:  29.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  30.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  31.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #2400, max round trip 217.8 us
+planner:  32.3 s cart (  937, 998) asked (  126,  -82) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  33.3 s cart (  937, 998) asked (  113,  -98) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (113,-98) -> gate allows (0,0) verdict 1 reason 2 active 7 h 0 mm, cart (937,998) #2600, max round trip 217.8 us
+planner:  34.3 s cart (  937, 998) asked (  113,  -98) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  35.3 s cart (  937, 998) asked (  113,  -98) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  36.3 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #2800, max round trip 217.8 us
+planner:  37.4 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner:  38.4 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+velum: cmd (137,60) -> gate allows (0,0) verdict 1 reason 2 active 3 h 0 mm, cart (937,998) #3000, max round trip 217.8 us
+planner:  39.4 s cart (  937, 998) asked (  137,   60) -> allowed (    0,    0) PROJECTED zone h     0 mm
+planner: done (ai): 3047 commands, 2689 refused by QNX (zone), min binding h 0 mm, bay NOT reached
+---> CRASHING THE LINUX KERNEL NOW (sysrq c), scenario ai
+[   42.635000] sysrq: Trigger a crash
+[   42.636000] Kernel panic - not syncing: sysrq triggered crash
+[   42.636000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[   42.636000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[   42.636000] Call Trace:
+[   42.636000]  <TASK>
+[   42.636000]  dump_stack_lvl+0x27/0xa0
+[   42.636000]  dump_stack+0x10/0x20
+[   42.636000]  panic+0x35f/0x3c0
+[   42.636000]  sysrq_handle_crash+0x15/0x20
+[   42.636000]  __handle_sysrq+0xec/0x290
+[   42.636000]  write_sysrq_trigger+0x62/0x90
+[   42.636000]  proc_reg_write+0x6c/0xb0
+[   42.636000]  ? __cond_resched+0x1a/0x60
+[   42.636000]  vfs_write+0xfc/0x440
+[   42.636000]  ksys_write+0x73/0x100
+[   42.636000]  __x64_sys_write+0x19/0x30
+[   42.636000]  x64_sys_call+0x200f/0x2480
+[   42.636000]  do_syscall_64+0x89/0x180
+[   42.636000]  ? _raw_spin_lock_irqsave+0xe/0x20
+[   42.636000]  ? remove_wait_queue+0x47/0x60
+[   42.636000]  ? do_wait+0xb1/0x100
+[   42.636000]  ? kernel_wait4+0xc8/0x170
+[   42.636000]  ? __pfx_child_wait_callback+0x10/0x10
+[   42.636000]  ? __do_sys_wait4+0xad/0xc0
+[   42.636000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   42.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[   42.636000]  ? do_syscall_64+0x95/0x180
+[   42.636000]  ? count_memcg_events.constprop.0+0x2a/0x50
+[   42.636000]  ? handle_mm_fault+0x9b/0x380
+[   42.636000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   42.636000]  ? irqentry_exit_to_user_mode+0x38/0x1e0
+[   42.636000]  ? irqentry_exit+0x21/0x40
+[   42.636000]  ? exc_page_fault+0x94/0x190
+[   42.636000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[   42.636000] RIP: 0033:0x4840e7
+[   42.636000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[   42.636000] RSP: 002b:00007ffff0707698 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[   42.636000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[   42.636000] RDX: 0000000000000002 RSI: 000000003092ef50 RDI: 0000000000000001
+[   42.636000] RBP: 000000003092ef50 R08: 00007ffff07078d0 R09: 006961206f697200
+[   42.636000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[   42.636000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007ffff07076f0
+[   42.636000]  </TASK>
+[   42.636000] Kernel Offset: 0x8200000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[   42.636000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---
