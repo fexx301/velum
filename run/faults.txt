@@ -4,3 +4,5 @@
 17 goal 1850 500
 23 attack
 26 resume
+30 freeze
+33 resume
