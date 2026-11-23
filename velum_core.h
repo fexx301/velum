@@ -53,7 +53,7 @@ struct velum_plant2 { double x, y, vx, vy; enum velum_mode mode; };
 
 #define VELUM_HOLD 3u  /* constraints can't all be met: commanded the safest available action */
 #define VELUM_R_SPEED 1u /* reason bit: the request was over vmax */
-#define VELUM_R_ZONE  2u /* reason bit: the request violated a keep-out constraint */
+#define VELUM_R_ZONE  2u /* reason bit: a keep-out zone or wall shaped the answer (binding, or HOLD) */
 struct velum_filter_out {
     double ux, uy;      /* allowed velocity command */
     uint32_t verdict;   /* VELUM_PASS / VELUM_PROJECTED / VELUM_HOLD */
@@ -104,7 +104,6 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
     }
     const double eps = 1e-6, V = k->vmax, rs = sqrt(rx * rx + ry * ry);
     if (rs > V + eps) o.reason |= VELUM_R_SPEED;
-    for (int i = 0; i < n; i++) if (an[i][0] * rx + an[i][1] * ry < b[i] - eps) o.reason |= VELUM_R_ZONE;
 
     double cand[2 + 3 * VELUM_MAX_CONS + VELUM_MAX_CONS * VELUM_MAX_CONS][2];
     int nc = 0;
@@ -151,6 +150,9 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
         double slack = an[i][0] * o.ux + an[i][1] * o.uy - b[i];
         if (slack < 1e-6 && slack < tight) { tight = slack; o.active = i; }
     }
+    /* ZONE only if a zone or wall actually shaped the answer (it binds there, or nothing
+     * feasible existed); a request that the speed cap alone made safe is SPEED only. */
+    if ((o.active >= 0 && o.verdict == VELUM_PROJECTED) || o.verdict == VELUM_HOLD) o.reason |= VELUM_R_ZONE;
     int rep = o.active >= 0 ? o.active : nearest;
     if (rep >= 0) { o.h = h[rep]; o.gx = an[rep][0]; o.gy = an[rep][1]; }
     return o;

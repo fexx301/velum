@@ -51,6 +51,12 @@ int main(void)
     assert(fabs(f.ux - 2.0 * hn) < 1e-6);                                      /* approach speed limited to exactly alpha*h */
     assert(fabs(f.uy - 100.0) < 1e-6);                                         /* sideways motion untouched */
 
+    /* An over-fast request toward a zone that the speed cap alone makes safe: SPEED only
+     * (seen in the faults run as 'zone speed' while only the cap bound). */
+    struct velum_plant2 mid = { 1312.0, 558.0, 0.0, 0.0, VM_TRACK };
+    f = velum_filter(&mid, &one, &k, -294.0, -55.0);
+    assert(f.verdict == VELUM_PROJECTED && f.reason == VELUM_R_SPEED && f.active == -1);
+
     /* Just inside the margin (b > 0), asking to move sideways at vmax: the exact answer is on
      * the speed circle where it meets the constraint line, (-2, sqrt(200^2-4)). Radially scaling
      * the line projection would miss it and fall back to HOLD. */
