@@ -16,9 +16,9 @@
  * commands stopped: braked within stale_ms and held; NOT OBSERVED if commands never stopped).
  * Exit 0 only if SAFETY passes and CRASH didn't fail.
  *
- * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500]
- * Scene: loading-bay task, arena 2000 x 1000 mm, cart starts at (150, 500),
- *        one keep-out zone r=200 at (1000, 500) across the straight route, arena walls enforced.
+ * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500] [map=bay]
+ * Maps (velum_maps.h, shared with bench.c): open | bay | narrow | offset | blocked; arena
+ * 2000 x 1000 mm with walls; the cart starts at (150, 500), the bay is at (1850, 500).
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -36,13 +36,12 @@
 #include <time.h>
 #include <unistd.h>
 #include "velum_gate.h"
+#include "velum_maps.h"
 
 static double g_seconds = 40.0, g_stale_ms = 50.0;
 static struct velum_params g_k = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
-static const struct velum_scene g_scene = {
-    .nzones = 1, .z = { { 1000.0, 500.0, 200.0 } },
-    .nwalls = 4, .w = { { 1, 0, 0 }, { -1, 0, -2000 }, { 0, 1, 0 }, { 0, -1, -1000 } },  /* 2000 x 1000 arena */
-};
+static struct velum_scene g_scene;   /* set from the map argument (velum_maps.h); default 'bay' */
+static const char *g_map = "bay";
 
 /* Shared between the resmgr handler and the control thread (QNX mutexes use priority
  * inheritance by default): the latest raw request and the cart's latest state. */
@@ -156,10 +155,12 @@ int main(int argc, char **argv)
     if (argc > 2) g_stale_ms = atof(argv[2]);
     if (argc > 3) g_k.vmax = atof(argv[3]);
     if (argc > 4) g_k.amax = atof(argv[4]);
+    if (argc > 5) g_map = argv[5];
     if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0)) {
-        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0]\n");
+        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map]\n");
         return 2;
     }
+    if (velum_map(g_map, &g_scene) != 0) { fprintf(stderr, "unknown map '%s' (open|bay|narrow|offset|blocked)\n", g_map); return 2; }
     const uint64_t period = 1000000ull; /* 1 ms */
 
     if (start_gate() != 0) return 2;
@@ -185,9 +186,8 @@ int main(int argc, char **argv)
     }
     printf("velum-safetyd: gate %s up; 1 kHz SCHED_FIFO %d (timer pulse), kernel tick %u ns%s, stale %.0f ms\n",
            VELUM_GATE_PATH, sp.sched_priority, (unsigned)cp.nsec, tick_set ? "" : " (unchanged)", g_stale_ms);
-    printf("velum-safetyd: CBF vmax %.0f mm/s, amax %.0f mm/s^2, alpha %.1f /s, dt_max %.0f ms; zone (%.0f,%.0f) r %.0f; arena walls 2000x1000; cart at (%.0f,%.0f)\n",
-           g_k.vmax, g_k.amax, g_k.alpha, g_k.dt_max * 1e3, g_scene.z[0].cx, g_scene.z[0].cy, g_scene.z[0].r,
-           g_cart.x, g_cart.y);
+    printf("velum-safetyd: CBF vmax %.0f mm/s, amax %.0f mm/s^2, alpha %.1f /s, dt_max %.0f ms; map '%s' (%d zones, arena walls 2000x1000); cart at (%.0f,%.0f)\n",
+           g_k.vmax, g_k.amax, g_k.alpha, g_k.dt_max * 1e3, g_map, g_scene.nzones, g_cart.x, g_cart.y);
     fflush(stdout);
 
     struct velum_plant2 p = g_cart;
