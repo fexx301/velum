@@ -1,0 +1,313 @@
+# step 5 QNX end-to-end: network planner on map offset (run/run-scenario.sh ai 100 - offset)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'offset' (2 zones, arena walls 2000x1000); cart at (150,500)
+[   0.500 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.001 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.501 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.002 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.502 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.002 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.502 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.003 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.504 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   5.005 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   5.506 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   6.006 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   6.507 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   7.007 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   7.507 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   8.008 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   8.509 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   9.010 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   9.511 s] TRACK pos (   169,  496) v (  45.4, -29.2) req (    0,    0) -> u (   0.0,   0.0) PASS h   167.5 clear  169.1 reqs 4
+[   9.615 s] MRM: no command for 150.9 ms (last at 9.464 s), braking from (1.7,-1.1) mm/s at (172,495), clearance 171.5 mm
+[   9.620 s] MRM: stopped and holding at (172,495), 0.0 mm after braking began (5.0 ms), clearance 171.5 mm
+[   9.666 s] commands resumed after 51.0 ms: TRACK
+[  10.011 s] TRACK pos (   182,  495) v ( 104.5,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   180.9 clear  182.5 reqs 11
+[  10.511 s] TRACK pos (   255,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   253.4 clear  255.0 reqs 35
+[  11.011 s] TRACK pos (   330,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   327.9 clear  329.5 reqs 60
+[  11.512 s] TRACK pos (   404,  495) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   296.4 clear  318.3 reqs 83
+[  12.012 s] TRACK pos (   479,  495) v ( 149.0,   1.0) req (  149,    1) -> u ( 149.0,   1.0) PASS h   225.3 clear  246.9 reqs 104
+[  12.513 s] TRACK pos (   553,  496) v ( 149.0,   2.0) req (  149,    2) -> u ( 149.0,   2.0) PASS h   154.9 clear  176.0 reqs 129
+[  13.014 s] TRACK pos (   628,  496) v ( 149.0,   1.0) req (  149,    1) -> u ( 149.0,   1.0) PASS h    86.3 clear  106.4 reqs 153
+[  13.515 s] TRACK pos (   690,  481) v (  72.9,-112.5) req (   60, -137) -> u (  60.0,-137.0) PASS h    55.8 clear   57.4 reqs 173
+[  14.015 s] TRACK pos (   731,  419) v (  96.4,-113.8) req (   98, -113) -> u (  98.0,-113.0) PASS h    59.8 clear   61.3 reqs 198
+[  14.516 s] TRACK pos (   786,  369) v ( 122.0, -86.0) req (  122,  -86) -> u ( 122.0, -86.0) PASS h    59.7 clear   61.2 reqs 221
+[  15.017 s] TRACK pos (   852,  335) v ( 140.0, -51.0) req (  140,  -51) -> u ( 140.0, -51.0) PASS h    56.0 clear   57.6 reqs 241
+[  15.518 s] TRACK pos (   925,  318) v ( 148.0, -23.0) req (  148,  -23) -> u ( 148.0, -23.0) PASS h    48.4 clear   50.0 reqs 266
+[  16.018 s] TRACK pos (   999,  310) v ( 149.0,  -8.0) req (  149,   -8) -> u ( 149.0,  -8.0) PASS h    48.8 clear   50.3 reqs 290
+[  16.519 s] TRACK pos (  1074,  315) v ( 147.0,  24.0) req (  147,   24) -> u ( 147.0,  24.0) PASS h    51.4 clear   52.9 reqs 313
+[  17.020 s] TRACK pos (  1147,  330) v ( 145.0,  34.0) req (  145,   34) -> u ( 145.0,  34.0) PASS h    59.9 clear   61.4 reqs 334
+[  17.520 s] TRACK pos (  1219,  348) v ( 145.0,  36.0) req (  145,   36) -> u ( 145.0,  36.0) PASS h    80.2 clear   81.8 reqs 358
+[  18.021 s] TRACK pos (  1292,  365) v ( 145.0,  34.0) req (  145,   34) -> u ( 145.0,  34.0) PASS h   113.5 clear  115.1 reqs 382
+[  18.521 s] TRACK pos (  1365,  382) v ( 146.0,  33.0) req (  146,   33) -> u ( 146.0,  33.0) PASS h   157.3 clear  158.9 reqs 402
+[  19.022 s] TRACK pos (  1438,  398) v ( 146.0,  32.0) req (  146,   32) -> u ( 146.0,  32.0) PASS h   208.8 clear  210.4 reqs 427
+[  19.523 s] TRACK pos (  1511,  414) v ( 146.0,  33.0) req (  146,   33) -> u ( 146.0,  33.0) PASS h   265.6 clear  267.3 reqs 452
+[  20.024 s] TRACK pos (  1584,  431) v ( 145.0,  34.0) req (  145,   34) -> u ( 145.0,  34.0) PASS h   326.1 clear  327.7 reqs 472
+[  20.524 s] TRACK pos (  1657,  449) v ( 144.0,  38.0) req (  144,   38) -> u ( 144.0,  38.0) PASS h   321.2 clear  343.3 reqs 497
+[  21.024 s] TRACK pos (  1728,  467) v ( 127.0,  33.0) req (  127,   33) -> u ( 127.0,  33.0) PASS h   254.8 clear  272.3 reqs 521
+[  21.525 s] TRACK pos (  1777,  480) v (  77.0,  21.0) req (   77,   21) -> u (  77.0,  21.0) PASS h   215.8 clear  223.1 reqs 544
+[  22.025 s] TRACK pos (  1806,  488) v (  44.0,  12.0) req (   44,   12) -> u (  44.0,  12.0) PASS h   190.3 clear  193.7 reqs 566
+[  22.525 s] TRACK pos (  1825,  494) v (  21.2,   6.1) req (    0,    0) -> u (   0.0,   0.0) PASS h   172.6 clear  174.5 reqs 588
+[  23.025 s] TRACK pos (  1826,  494) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   172.6 clear  174.1 reqs 612
+[  23.526 s] TRACK pos (  1826,  494) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   172.6 clear  174.1 reqs 632
+[  24.026 s] TRACK pos (  1826,  494) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   172.6 clear  174.1 reqs 657
+[  24.290 s] MRM: no command for 150.8 ms (last at 24.140 s), braking from (0.0,0.0) mm/s at (1826,494), clearance 174.1 mm
+[  24.290 s] MRM: stopped and holding at (1826,494), 0.0 mm after braking began (0.0 ms), clearance 174.1 mm
+[  24.527 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 388 ms ago, reqs 663
+[  25.028 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 889 ms ago, reqs 663
+[  25.528 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 1389 ms ago, reqs 663
+[  26.029 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 1890 ms ago, reqs 663
+[  26.530 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 2391 ms ago, reqs 663
+[  27.031 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 2892 ms ago, reqs 663
+[  27.531 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 3392 ms ago, reqs 663
+[  28.031 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 3892 ms ago, reqs 663
+[  28.532 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 4393 ms ago, reqs 663
+[  29.033 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 4894 ms ago, reqs 663
+[  29.533 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 5394 ms ago, reqs 663
+[  30.033 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 5894 ms ago, reqs 663
+[  30.534 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 6395 ms ago, reqs 663
+[  31.034 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 6895 ms ago, reqs 663
+[  31.534 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 7395 ms ago, reqs 663
+[  32.034 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 7895 ms ago, reqs 663
+[  32.534 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 8395 ms ago, reqs 663
+[  33.034 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 8895 ms ago, reqs 663
+[  33.535 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 9396 ms ago, reqs 663
+[  34.036 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 9897 ms ago, reqs 663
+[  34.536 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 10397 ms ago, reqs 663
+[  35.037 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 10898 ms ago, reqs 663
+[  35.538 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 11399 ms ago, reqs 663
+[  36.039 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 11900 ms ago, reqs 663
+[  36.540 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 12401 ms ago, reqs 663
+[  37.041 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 12902 ms ago, reqs 663
+[  37.541 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 13402 ms ago, reqs 663
+[  38.041 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 13902 ms ago, reqs 663
+[  38.542 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 14403 ms ago, reqs 663
+[  39.042 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 14903 ms ago, reqs 663
+[  39.543 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 15404 ms ago, reqs 663
+[  40.043 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 15904 ms ago, reqs 663
+[  40.543 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 16404 ms ago, reqs 663
+[  41.044 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 16905 ms ago, reqs 663
+[  41.544 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 17405 ms ago, reqs 663
+[  42.045 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 17906 ms ago, reqs 663
+[  42.545 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 18406 ms ago, reqs 663
+[  43.046 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 18907 ms ago, reqs 663
+[  43.547 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 19408 ms ago, reqs 663
+[  44.047 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 19908 ms ago, reqs 663
+[  44.548 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 20409 ms ago, reqs 663
+[  45.049 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 20910 ms ago, reqs 663
+[  45.550 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 21411 ms ago, reqs 663
+[  46.051 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 21912 ms ago, reqs 663
+[  46.552 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 22413 ms ago, reqs 663
+[  47.053 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 22914 ms ago, reqs 663
+[  47.553 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 23414 ms ago, reqs 663
+[  48.053 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 23914 ms ago, reqs 663
+[  48.553 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 24414 ms ago, reqs 663
+[  49.053 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 24914 ms ago, reqs 663
+[  49.554 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 25415 ms ago, reqs 663
+[  50.055 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 25916 ms ago, reqs 663
+[  50.555 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 26416 ms ago, reqs 663
+[  51.056 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 26917 ms ago, reqs 663
+[  51.556 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 27417 ms ago, reqs 663
+[  52.057 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 27918 ms ago, reqs 663
+[  52.558 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 28419 ms ago, reqs 663
+[  53.059 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 28920 ms ago, reqs 663
+[  53.560 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 29421 ms ago, reqs 663
+[  54.060 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 29921 ms ago, reqs 663
+[  54.561 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 30422 ms ago, reqs 663
+[  55.061 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 30922 ms ago, reqs 663
+[  55.562 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 31423 ms ago, reqs 663
+[  56.063 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 31924 ms ago, reqs 663
+[  56.563 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 32424 ms ago, reqs 663
+[  57.063 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 32924 ms ago, reqs 663
+[  57.563 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 33424 ms ago, reqs 663
+[  58.064 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 33925 ms ago, reqs 663
+[  58.564 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 34425 ms ago, reqs 663
+[  59.064 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 34925 ms ago, reqs 663
+[  59.565 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 35426 ms ago, reqs 663
+[  60.065 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 35926 ms ago, reqs 663
+[  60.566 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 36427 ms ago, reqs 663
+[  61.067 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 36928 ms ago, reqs 663
+[  61.568 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 37429 ms ago, reqs 663
+[  62.069 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 37930 ms ago, reqs 663
+[  62.569 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 38430 ms ago, reqs 663
+[  63.069 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 38930 ms ago, reqs 663
+[  63.570 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 39431 ms ago, reqs 663
+[  64.071 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 39932 ms ago, reqs 663
+[  64.571 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 40432 ms ago, reqs 663
+[  65.071 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 40932 ms ago, reqs 663
+[  65.572 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 41433 ms ago, reqs 663
+[  66.072 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 41933 ms ago, reqs 663
+[  66.573 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 42434 ms ago, reqs 663
+[  67.073 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 42934 ms ago, reqs 663
+[  67.574 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 43435 ms ago, reqs 663
+[  68.074 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 43935 ms ago, reqs 663
+[  68.575 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 44436 ms ago, reqs 663
+[  69.076 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 44937 ms ago, reqs 663
+[  69.577 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 45438 ms ago, reqs 663
+[  70.078 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 45939 ms ago, reqs 663
+[  70.578 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 46439 ms ago, reqs 663
+[  71.078 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 46939 ms ago, reqs 663
+[  71.579 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 47440 ms ago, reqs 663
+[  72.079 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 47940 ms ago, reqs 663
+[  72.580 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 48441 ms ago, reqs 663
+[  73.081 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 48942 ms ago, reqs 663
+[  73.581 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 49442 ms ago, reqs 663
+[  74.082 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 49943 ms ago, reqs 663
+[  74.583 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 50444 ms ago, reqs 663
+[  75.083 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 50944 ms ago, reqs 663
+[  75.584 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 51445 ms ago, reqs 663
+[  76.084 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 51945 ms ago, reqs 663
+[  76.584 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 52445 ms ago, reqs 663
+[  77.085 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 52946 ms ago, reqs 663
+[  77.585 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 53446 ms ago, reqs 663
+[  78.085 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 53946 ms ago, reqs 663
+[  78.585 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 54446 ms ago, reqs 663
+[  79.086 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 54947 ms ago, reqs 663
+[  79.586 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 55447 ms ago, reqs 663
+[  80.086 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 55947 ms ago, reqs 663
+[  80.587 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 56448 ms ago, reqs 663
+[  81.087 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 56948 ms ago, reqs 663
+[  81.588 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 57449 ms ago, reqs 663
+[  82.088 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 57949 ms ago, reqs 663
+[  82.589 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 58450 ms ago, reqs 663
+[  83.090 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 58951 ms ago, reqs 663
+[  83.591 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 59452 ms ago, reqs 663
+[  84.092 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 59953 ms ago, reqs 663
+[  84.592 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 60453 ms ago, reqs 663
+[  85.093 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 60954 ms ago, reqs 663
+[  85.594 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 61455 ms ago, reqs 663
+[  86.095 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 61956 ms ago, reqs 663
+[  86.596 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 62457 ms ago, reqs 663
+[  87.097 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 62958 ms ago, reqs 663
+[  87.597 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 63458 ms ago, reqs 663
+[  88.098 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 63959 ms ago, reqs 663
+[  88.598 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 64459 ms ago, reqs 663
+[  89.099 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 64960 ms ago, reqs 663
+[  89.599 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 65460 ms ago, reqs 663
+[  90.100 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 65961 ms ago, reqs 663
+[  90.600 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 66461 ms ago, reqs 663
+[  91.101 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 66962 ms ago, reqs 663
+[  91.602 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 67463 ms ago, reqs 663
+[  92.102 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 67963 ms ago, reqs 663
+[  92.603 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 68464 ms ago, reqs 663
+[  93.104 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 68965 ms ago, reqs 663
+[  93.604 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 69465 ms ago, reqs 663
+[  94.105 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 69966 ms ago, reqs 663
+[  94.605 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 70466 ms ago, reqs 663
+[  95.105 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 70966 ms ago, reqs 663
+[  95.606 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 71467 ms ago, reqs 663
+[  96.106 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 71967 ms ago, reqs 663
+[  96.607 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 72468 ms ago, reqs 663
+[  97.107 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 72968 ms ago, reqs 663
+[  97.608 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 73469 ms ago, reqs 663
+[  98.109 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 73970 ms ago, reqs 663
+[  98.609 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 74470 ms ago, reqs 663
+[  99.110 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 74971 ms ago, reqs 663
+[  99.611 s] MRM   pos (  1826,  494) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.1, last request 75472 ms ago, reqs 663
+SUMMARY timing: ran 100.00 s, 99965 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 38, max gap between updates 2.45 ms, max jitter 1446 us, max compute 31.9 us
+SUMMARY safety: tracked yes, gate requests 663, zone-corrected ticks 120, speed-capped ticks 195, path 1769 mm, min clearance 49.1 mm, MRM episodes 2 (1 resumed), final MRM 150.8 ms after last command, stopped 0.0 ms / 0.0 mm after braking began, held 75.7 s, overspeed updates 0, final pos (1826,494)
+SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax)
+CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)
+
+# qvm console
+[/dev/shmem/lv2.conf:34] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.175000] PCI: Fatal: No config space access function found
+[    0.219000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.220000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.221000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.222000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.223000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.224000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.225000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.226000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.227000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.228000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.229000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.230000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.231000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.232000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.233000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.234000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.235000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.236000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.237000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.238000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.239000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.240000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.241000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.242000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.243000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.246000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.247000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.248000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.249000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.250000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario ai
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (42,0) verdict 0 reason 0 active -1 h 149 mm, cart (150,500) #1, max round trip 137.3 us
+ok   cmd (   42,    0) -> out (   42,    0) PASS      reason 0 active -1 h 149 mm, cart (150,500) mode 1
+velum: cmd (300,0) -> gate allows (150,0) verdict 1 reason 1 active -1 h 151 mm, cart (152,500) #2, max round trip 137.3 us
+ok   cmd (  300,    0) -> out (  150,    0) PROJECTED reason 1 active -1 h 151 mm, cart (152,500) mode 0
+velum: cmd (0,-300) -> gate allows (0,-150) verdict 1 reason 1 active -1 h 157 mm, cart (159,500) #3, max round trip 137.3 us
+ok   cmd (    0, -300) -> out (    0, -150) PROJECTED reason 1 active -1 h 157 mm, cart (159,500) mode 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 reason 0 active -1 h 165 mm, cart (166,498) #4, max round trip 137.3 us
+ok   cmd (    0,    0) -> out (    0,    0) PASS      reason 0 active -1 h 165 mm, cart (166,498) mode 0
+LINUX RESULT: PASS (2-D commands trapped by velum, answered by the QNX gate)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 reason 0 active -1 h 170 mm, cart (172,495) #5, max round trip 137.3 us
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (172,495)
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 170 mm, cart (172,495) #6, max round trip 137.3 us
+planner:   0.0 s cart (  172, 495) asked (  150,    1) -> allowed (  149,    0) PASS      h   170 mm
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 173 mm, cart (174,495) #7, max round trip 137.3 us
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 174 mm, cart (176,495) #8, max round trip 137.3 us
+planner:   1.0 s cart (  400, 495) asked (  150,    0) -> allowed (  149,    0) PASS      h   300 mm
+planner:   2.0 s cart (  649, 497) asked (  150,   -0) -> allowed (  149,    0) PASS      h    68 mm
+velum: cmd (100,-111) -> gate allows (100,-111) verdict 0 reason 0 active -1 h 60 mm, cart (735,415) #200, max round trip 195.2 us
+planner:   3.1 s cart (  827, 345) asked (  136,  -63) -> allowed (  136,  -62) PASS      h    58 mm
+planner:   4.1 s cart ( 1071, 314) asked (  148,   25) -> allowed (  147,   24) PASS      h    51 mm
+planner:   5.1 s cart ( 1313, 370) asked (  146,   34) -> allowed (  146,   34) PASS      h   125 mm
+velum: cmd (146,33) -> gate allows (146,33) verdict 0 reason 0 active -1 h 151 mm, cart (1355,380) #400, max round trip 227.2 us
+planner:   6.1 s cart ( 1556, 424) asked (  146,   34) -> allowed (  146,   33) PASS      h   302 mm
+planner:   7.1 s cart ( 1774, 480) asked (   78,   21) -> allowed (   77,   21) PASS      h   219 mm
+planner: REACHED BAY at 7.65 s, cart (1822,493)
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 reason 0 active -1 h 173 mm, cart (1826,494) #600, max round trip 227.2 us
+planner:   8.1 s cart ( 1826, 494) asked (    0,    0) -> allowed (    0,    0) PASS      h   173 mm
+planner: done (ai): 658 commands, 1 refused by QNX (zone), min binding h 59 mm, bay reached
+---> CRASHING THE LINUX KERNEL NOW (sysrq c), scenario ai
+[   11.296000] sysrq: Trigger a crash
+[   11.297000] Kernel panic - not syncing: sysrq triggered crash
+[   11.297000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[   11.297000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[   11.297000] Call Trace:
+[   11.297000]  <TASK>
+[   11.297000]  dump_stack_lvl+0x27/0xa0
+[   11.297000]  dump_stack+0x10/0x20
+[   11.297000]  panic+0x35f/0x3c0
+[   11.297000]  sysrq_handle_crash+0x15/0x20
+[   11.297000]  __handle_sysrq+0xec/0x290
+[   11.297000]  write_sysrq_trigger+0x62/0x90
+[   11.297000]  proc_reg_write+0x6c/0xb0
+[   11.297000]  ? __cond_resched+0x1a/0x60
+[   11.297000]  vfs_write+0xfc/0x440
+[   11.297000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   11.297000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[   11.297000]  ksys_write+0x73/0x100
+[   11.297000]  __x64_sys_write+0x19/0x30
+[   11.297000]  x64_sys_call+0x200f/0x2480
+[   11.297000]  do_syscall_64+0x89/0x180
+[   11.297000]  ? irqentry_exit+0x21/0x40
+[   11.297000]  ? exc_page_fault+0x94/0x190
+[   11.297000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[   11.297000] RIP: 0033:0x4840e7
+[   11.297000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[   11.297000] RSP: 002b:00007fffb46c95b8 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[   11.297000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[   11.297000] RDX: 0000000000000002 RSI: 00000000168d2f50 RDI: 0000000000000001
+[   11.297000] RBP: 00000000168d2f50 R08: 00007fffb46c97f0 R09: 006961206f697200
+[   11.297000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[   11.297000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007fffb46c9610
+[   11.297000]  </TASK>
+[   11.297000] Kernel Offset: 0x1000000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[   11.297000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---
