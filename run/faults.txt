@@ -1,7 +1,7 @@
 # Fault schedule for the 'faults' scenario: <seconds after the guest starts> <command>
 # (the planner starts ~7.5 s after the guest; the nested guest's clock runs slow, these are real seconds)
 # The freeze latches the gate DISARMED; the operator re-arms after the planner resumes.
-9 op arm
+11 op arm
 10 goal 1000 500
 16 goal 1850 500
 19 freeze

@@ -1,2 +1,3 @@
-# Default schedule: arm the gate once the planner is sending (it starts ~7.5 s after the guest)
-9 op arm
+# Default schedule: arm the gate once the planner is streaming (it starts ~7.5 s after the guest; arming
+# earlier can land during the self-test and then latch off in the gap before the planner starts)
+11 op arm
