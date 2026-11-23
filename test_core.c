@@ -44,7 +44,7 @@ int main(void)
     double hn = 40.0 - 200.0 * 0.010;                                          /* 38 mm (cart at rest) */
     assert(f.verdict == VELUM_PROJECTED && f.active == 0 && fabs(f.h - hn) < 1e-6);
     assert(fabs(f.gx + 1.0) < 1e-9 && fabs(f.gy) < 1e-9);                      /* refusal points away from the zone */
-    assert(fabs(-f.ux - (-2.0 * hn)) < 1e-6 || -f.ux <= 2.0 * hn + 1e-6);      /* approach speed <= alpha*h */
+    assert(fabs(f.ux - 2.0 * hn) < 1e-6);                                      /* approach speed limited to exactly alpha*h */
     assert(fabs(f.uy - 100.0) < 1e-6);                                         /* sideways motion untouched */
 
     /* Inside the margin: the cart must move away. */
