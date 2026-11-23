@@ -1,5 +1,7 @@
 #!/bin/busybox sh
-# Linux-guest init. Scenario from the kernel command line: velum_scenario=ai|faults|deliver|nofeedback|crash
+# Linux-guest init. Scenario from the kernel command line: velum_scenario=ai|faults|recover|deliver|nofeedback|crash
+#   recover    : network planner, then idle (no crash). With panic=1 the kernel reboots after an injected crash and
+#                runs this again; QNX keeps the gate DISARMED (latched) until the operator re-arms
 #   faults     : network planner while the QNX operator injects faults over ttyS1 (see run/faults.txt); crash at the end
 #   ai         : the small neural-network planner drives to the bay; 2 s after it finishes, crash the kernel
 #   deliver    : hand-written feedback planner drives to the bay; 2 s after it finishes, crash the kernel
@@ -15,6 +17,7 @@ echo 1 > /proc/sys/kernel/sysrq
 case "$SCN" in
   ai)         /bin/velum-linux-planner ai 40; sleep 2 ;;
   faults)     /bin/velum-linux-planner ai 80; sleep 2 ;;
+  recover)    /bin/velum-linux-planner ai 80; echo "---> planner finished; idling"; while :; do sleep 3600; done ;;
   nofeedback) /bin/velum-linux-planner nofeedback 25 ;;
   crash)      /bin/velum-linux-planner feedback 40 & usleep 3500000 ;;
   *)          /bin/velum-linux-planner feedback 40; sleep 2 ;;

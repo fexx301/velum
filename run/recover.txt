@@ -1,0 +1,5 @@
+# Guest crash and automatic recovery: arm, crash Linux mid-route over the fault channel; the kernel reboots
+# (panic=1); QNX keeps the gate DISARMED until the operator re-arms, then the planner continues to the bay.
+11 op arm
+15 crash
+32 op arm
