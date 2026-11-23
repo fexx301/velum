@@ -8,7 +8,9 @@
  *   VELUM network    trained network + CBF projection
  * Maps (arena 2000 x 1000 mm, start x=150, bay (1850,500)):
  *   open     one zone well off the route
- *   narrow   two zones leaving a 120 mm gap on the route
+ *   bay      the demo scene: one zone (1000,500) r=200 across the straight route
+ *   narrow   two zones leaving a 120 mm gap on the route (added in run 1; barely discriminates)
+ *   offset   a 120 mm gap off the route (y 240..360): the planner must steer into it
  *   blocked  a wall of overlapping zones across the arena: the bay is unreachable, and the
  *            right result is a controlled hold that never enters a zone
  * 50 runs per map with start y = 500 +/- 150 (same seeds for every controller), plus the
@@ -30,6 +32,12 @@ static struct sim_task map_task(const char *map, double sy)
     t.sx = 150.0; t.sy = sy; t.bx = 1850.0; t.by = 500.0;
     if (strcmp(map, "open") == 0) {
         t.sc.nzones = 1; t.sc.z[0] = (struct velum_zone){ 1000.0, 870.0, 100.0 };
+    } else if (strcmp(map, "bay") == 0) {
+        t.sc.nzones = 1; t.sc.z[0] = (struct velum_zone){ 1000.0, 500.0, 200.0 };
+    } else if (strcmp(map, "offset") == 0) {
+        t.sc.nzones = 2;
+        t.sc.z[0] = (struct velum_zone){ 1000.0, 90.0, 150.0 };     /* gap: y 240..360 */
+        t.sc.z[1] = (struct velum_zone){ 1000.0, 660.0, 300.0 };    /* covers y 360..960 */
     } else if (strcmp(map, "narrow") == 0) {
         t.sc.nzones = 2;
         t.sc.z[0] = (struct velum_zone){ 1000.0, 290.0, 150.0 };
@@ -48,14 +56,14 @@ static double urand(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17;
 
 int main(void)
 {
-    const char *maps[] = { "open", "narrow", "blocked" };
+    const char *maps[] = { "open", "bay", "narrow", "offset", "blocked" };
     const char *names[] = { "stop-and-replan", "VELUM nofeedback", "VELUM feedback", "VELUM network" };
     const enum sim_planner pl[] = { SIM_EXPERT, SIM_NOFB, SIM_EXPERT, SIM_NET };
     const enum sim_safety sf[] = { SAFETY_ESTOP, SAFETY_CBF, SAFETY_CBF, SAFETY_CBF };
     const int runs = 50;
     printf("| map | controller | reached | mean time to bay (s) | mean time stopped (s) | interventions / run | min clearance (mm) | side flips | head-on (y=500) |\n");
     printf("|---|---|---|---|---|---|---|---|---|\n");
-    for (int m = 0; m < 3; m++) {
+    for (int m = 0; m < 5; m++) {
         for (int c = 0; c < 4; c++) {
             struct agg a = { 0, 0, 0, 0, 0, 0, INFINITY };
             rng = 0x9E3779B97F4A7C15ull + (uint64_t)m;               /* same starts for every controller */
