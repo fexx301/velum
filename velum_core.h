@@ -3,15 +3,6 @@
 #define VELUM_CORE_H
 #include <stdint.h>
 
-/* Clamp a proposed action to [-limit, +limit]; *verdict = 0 PASS, 1 PROJECTED. */
-static inline int32_t velum_clamp(int32_t cmd, int32_t limit, uint32_t *verdict)
-{
-    if (cmd > limit)  { *verdict = 1u; return limit; }
-    if (cmd < -limit) { *verdict = 1u; return -limit; }
-    *verdict = 0u;
-    return cmd;
-}
-
 /* One request through the gate (2-D): the vdev sends cmd_v*, velum-safetyd fills in the rest. */
 #define VELUM_PASS       0u
 #define VELUM_PROJECTED  1u
@@ -36,22 +27,9 @@ static inline uint64_t velum_age(uint64_t now, uint64_t then)
     return now >= then ? now - then : 0u;
 }
 
-/* Control-loop plant: a cart whose velocity follows the allowed command with an
- * acceleration limit. If commands go stale, it performs a minimum-risk manoeuvre:
- * brake to zero at the same limit and hold. Units: mm, mm/s, mm/s^2, seconds. */
+/* Plant modes: TRACK follows the allowed command; MRM (commands stale) brakes to zero and
+ * holds: the minimum-risk manoeuvre. Units throughout: mm, mm/s, mm/s^2, seconds. */
 enum velum_mode { VM_TRACK = 0, VM_MRM = 1 };
-struct velum_plant { double x, v; enum velum_mode mode; };
-
-static inline void velum_step(struct velum_plant *p, double cmd, int fresh, double amax, double dt)
-{
-    double target = fresh ? cmd : 0.0;
-    p->mode = fresh ? VM_TRACK : VM_MRM;
-    double dv = target - p->v, lim = amax * dt;
-    if (dv > lim) dv = lim;
-    if (dv < -lim) dv = -lim;
-    p->v += dv;
-    p->x += p->v * dt;
-}
 /* ===================== 2-D cart, keep-out zones, CBF safety filter ===================== */
 #include <math.h>
 
