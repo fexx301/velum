@@ -7,17 +7,18 @@
 #define VELUM_PASS       0u
 #define VELUM_PROJECTED  1u
 #define VELUM_GATE_DOWN  2u  /* gate unreachable or timed out: vdev answers out = 0 (stop) */
+#define VELUM_DISARMED   4u  /* gate not armed (startup, or latched after commands stopped): out = 0 until the QNX operator re-arms */
 struct velum_req {
     int32_t  cmd_vx, cmd_vy;    /* proposed velocity from the guest, mm/s */
     int32_t  out_vx, out_vy;    /* velocity the gate allows, mm/s */
-    uint32_t verdict;           /* VELUM_PASS / VELUM_PROJECTED / VELUM_GATE_DOWN / VELUM_HOLD */
+    uint32_t verdict;           /* VELUM_PASS / VELUM_PROJECTED / VELUM_GATE_DOWN / VELUM_HOLD / VELUM_DISARMED */
     uint32_t count;             /* requests the gate has handled */
     int32_t  active;            /* binding constraint (zones, then walls), -1 if none */
     int32_t  h_mm;              /* its barrier value (nearest zone if none binds), mm */
     int32_t  grad_x, grad_y;    /* its outward normal x1000: the refusal direction */
     int32_t  pos_x, pos_y;      /* cart position at the request, mm */
     int32_t  vel_x, vel_y;      /* cart velocity at the request, mm/s */
-    uint32_t mode;              /* 0 TRACK, 1 MRM */
+    uint32_t mode;              /* 0 TRACK, 1 MRM, 2 DISARMED (braking/holding until re-armed) */
     uint32_t reason;            /* VELUM_R_SPEED | VELUM_R_ZONE: why the request was changed */
 };
 
@@ -30,7 +31,7 @@ static inline uint64_t velum_age(uint64_t now, uint64_t then)
 
 /* Plant modes: TRACK follows the allowed command; MRM (commands stale) brakes to zero and
  * holds: the minimum-risk manoeuvre. Units throughout: mm, mm/s, mm/s^2, seconds. */
-enum velum_mode { VM_TRACK = 0, VM_MRM = 1 };
+enum velum_mode { VM_TRACK = 0, VM_MRM = 1, VM_DISARMED = 2 };
 /* ===================== 2-D cart, keep-out zones, CBF safety filter ===================== */
 #include <math.h>
 
