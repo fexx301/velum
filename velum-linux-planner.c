@@ -1,9 +1,9 @@
 /*
  * Linux-guest planner for the loading-bay task. Every 10 ms it sends a velocity through
  * velum and reads the QNX gate's reply, including the cart's real position.
- *   feedback   : heads for the bay; when the gate reports a binding keep-out zone it slides
- *                along the boundary (perpendicular to the refusal direction, on the side
- *                towards the bay) until the way to the bay is clear.
+ *   feedback   : heads for the bay; on a real zone refusal it slides along the boundary
+ *                (perpendicular to the refusal direction, on the side towards the bay) and keeps
+ *                sliding that way until the bay is no longer behind the boundary.
  *   nofeedback : ignores the reply's correction and keeps asking for the straight line.
  * Stops (sends 0,0) once within 30 mm of the bay, and exits after 1 s parked there.
  * Times printed here are guest-clock times (the nested guest's clock can run slow).
@@ -34,6 +34,7 @@ int main(int argc, char **argv)
     struct vg_reply o = vg_send(r, 0, 0);                /* read the starting state */
     double t0 = now_s(), last_print = -1.0, min_h = 1e9, reached_at = -1.0;
     unsigned sent = 0, corrected = 0, sliding = 0;
+    int side = 0;                                        /* sticky slide direction: 0 none, +1/-1 */
     printf("planner (%s): bay (%.0f,%.0f), cruise %.0f mm/s, cart at (%d,%d)\n",
            feedback ? "feedback" : "nofeedback", bx, by, cruise, o.pos_x, o.pos_y);
     while (now_s() - t0 < seconds) {
@@ -44,14 +45,19 @@ int main(int argc, char **argv)
             else if (now_s() - t0 - reached_at > 1.0) break;   /* parked for 1 s: done */
         } else {
             double ux = gx / gd, uy = gy / gd;           /* straight at the bay */
-            if (feedback && (o.reason & VG_R_ZONE) && o.active >= 0) {  /* a real refusal, not a speed cap */
+            if (feedback) {
+                /* The reply's normal is the binding constraint's, or the nearest one's. Start sliding
+                 * on a real refusal; keep sliding the same way while the bay is still behind that
+                 * boundary and the cart is close to it (otherwise a safe slide reply would send it
+                 * straight back into the refusal and it would oscillate). */
                 double nx = o.grad_x / 1000.0, ny = o.grad_y / 1000.0;
-                if (ux * nx + uy * ny < 0.0) {           /* the bay is behind the zone: go round it */
-                    double t1x = -ny, t1y = nx, t2x = ny, t2y = -nx;
-                    int pick1 = (t1x * ux + t1y * uy) >= (t2x * ux + t2y * uy);
-                    ux = pick1 ? t1x : t2x; uy = pick1 ? t1y : t2y;
+                int behind = ux * nx + uy * ny < 0.0;
+                int refused = (o.reason & VG_R_ZONE) && o.active >= 0;
+                if (behind && (refused || (side != 0 && o.h_mm < 100))) {
+                    if (side == 0) side = (-ny * ux + nx * uy) >= 0.0 ? 1 : -1;  /* tangent nearer the bay */
+                    ux = side * -ny; uy = side * nx;
                     sliding++;
-                }
+                } else side = 0;
             }
             double sp = gd < 150.0 ? fmax(40.0, cruise * gd / 150.0) : cruise; /* ease in */
             vx = sp * ux; vy = sp * uy;
