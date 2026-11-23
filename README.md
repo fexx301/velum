@@ -1,71 +1,67 @@
 # VELUM (QNX Global Hackathon 2026)
 
-VELUM keeps an untrusted Linux planner in a QNX Hypervisor 8.0 guest. Every command it sends goes through a custom virtual device to a QNX-side safety authority, which keeps the machine safe, including when Linux crashes. Work in progress, MIT licensed.
+VELUM lets an untrusted Linux planner drive a machine, and keeps it safe.
 
-## vdev-velum: Probe A′
+The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trapped by a custom virtual device (`vdev-velum`) and goes, by QNX message passing, to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine. It corrects unsafe commands with a control barrier function (CBF), tells the planner what it changed and why, and brakes to a safe stop if Linux goes silent or crashes.
 
-A minimal custom QNX Hypervisor 8.0 virtual device. The guest writes a proposed action to a memory-mapped register, and the QNX host-side vdev clamps it to `[-limit, +limit]`. The guest then reads back the allowed value and a verdict (`PASS` / `PROJECTED`).
+Work in progress, MIT licensed. The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
 
-Result on 2026-11-23: **PASS on x86_64**, in nested virtualization on the dev server. See `evidence/probe-a-prime-x86-nested-2026-11-23.log`. Four guest writes were each trapped by the vdev, logged on the host side and answered correctly. This is not yet a run on AWS Graviton bare metal, and it makes no timing claims.
+## How it fits together
+```
+Linux guest (planner)                    QNX host
+  writes CMD_VX, CMD_VY, COMMIT  ──trap──▶  vdev-velum.so (inside qvm)
+                                              │ devctl(DCMD_VELUM_REQUEST), 10 ms TimerTimeout
+                                              ▼
+                                           velum-safetyd  (/dev/velum/gate)
+                                              ├─ CBF filter: nearest safe velocity to the request
+                                              └─ 1 kHz loop (timer pulse, SCHED_FIFO): owns the cart,
+                                                 re-applies the filter every tick, MRM if commands stop
+  reads OUT_V*, VERDICT, ZONE, H, ◀───────── reply latched in the vdev
+  refusal direction, cart state
+```
+- **Safety rule.** For each circular keep-out zone, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the velocity nearest the request with n·u ≥ −α·h for every zone and |u| ≤ v_max. If the gate is unreachable, the vdev answers "stop".
+- **Feedback.** Each reply tells the planner which zone bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
+
+## Results so far (2026-11-23, nested x86 VM on AWS)
+| Run | What happened | Evidence |
+|---|---|---|
+| Deliver | The feedback planner drives round the keep-out zone to the loading bay, with min clearance 16.6 mm and 135/719 commands corrected. After parking, Linux is crashed: the cart brakes and holds | `step3-scenario-deliver` |
+| Crash mid-route | Linux is killed while the cart slides past the zone at 120.6 mm/s, 68.8 mm from its edge. MRM comes 150.8 ms after the last command, and the cart stops in 14.5 mm, 55.7 mm clear | `step3-scenario-crash` |
+| No feedback | A planner that ignores the corrections still reaches the bay (the CBF slides it round), but takes about 40% longer, has 662/971 commands corrected and keeps 1.5 mm clearance. It deadlocks only when exactly head-on (host simulation) | `step3-scenario-nofeedback` |
+| Gate down | With `velum-safetyd` not running, every command is answered "stop" (`GATE_DOWN`) | `step2-gate-down-run-b`, `step2-audit-gate-down-run-b2` |
+| Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at zones), random update gaps up to 10 ms: min clearance 2.5 mm. A mutant without the gap margin breaches it | `test_core.c` |
+
+Timing in the nested VM: about 20 to 30 missed 1 ms updates per minute, a max gap of 6.4 ms and max compute of 53 µs per tick. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
 
 ## Files
-- `vdev-velum.c`: the vdev. As of step 2 it's a thin proxy: it forwards each guest command to the gate via devctl with a 10 ms TimerTimeout, and answers out=0 / `GATE_DOWN` if the gate is unreachable. Logs before step 2 used an in-vdev clamp.
-- `velum_core.h`: the pure clamp logic, shared with the host self-check.
-- `test_clamp.c`: host self-check of the clamp and the plant/MRM logic. Run `cc test_clamp.c -lm && ./a.out`.
-- `velum-guest-test.c`: runs inside the QNX guest and exits 0 only if every case matches.
-- `velum-linux-test.c`: the same check from a Linux guest, through `/dev/mem`.
-- `velum-linux-planner.c`: the Linux-guest planner. It streams velocity proposals every 10 ms, half of them over the limit.
-- `velum-safetyd.c` (step 2, tested): the QNX-host safety authority. It's a resource manager at `/dev/velum/gate` that answers `devctl(DCMD_VELUM_REQUEST)`, plus the 1 kHz SCHED_FIFO loop (paced by a periodic kernel timer pulse) that owns the simulated cart and performs the MRM when commands go stale. It replaces `velum-ctl.c` and the `/velum` shared memory. The step 2 logs (`step2-*`) come from it; the earlier logs came from the previous version.
-- `velum_gate.h`: the gate path and the devctl command.
-- `run/`: QEMU launcher, guest image snippets and the qvm config lines used.
+- `vdev-velum.c`: the virtual device. The guest stages `CMD_VX/CMD_VY` and writes `COMMIT`; the vdev forwards the command to the gate and latches the full reply (register map at the top of the file).
+- `velum-safetyd.c`: the safety authority. It's a resource manager at `/dev/velum/gate` plus the 1 kHz control loop, and it prints separate SAFETY and CRASH verdicts.
+- `velum_core.h`: the shared pure logic (2-D cart, zones, CBF filter, barrier, gate request type). `velum_gate.h` holds the devctl command.
+- `velum_guest.h`, `velum-linux-test.c`, `velum-linux-planner.c`: the Linux-guest side (register map, gate check, loading-bay planner with `feedback` / `nofeedback` modes).
+- `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
+- `run/`: QEMU launcher, guest init (`velum_scenario=deliver|nofeedback|crash`), qvm config, `run-scenario.sh`.
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 3).
 
-## Build (x86-64 Linux host with SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
+## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
 source ~/qnx800-hv/qnxsdp-env.sh
-qcc -Vgcc_ntox86_64    -Wall -Wextra -shared -fPIC -o x86_64/vdev-velum.so    vdev-velum.c
-qcc -Vgcc_ntoaarch64le -Wall -Wextra -shared -fPIC -o aarch64le/vdev-velum.so vdev-velum.c
-qcc -Vgcc_ntox86_64 -Wall -static -o x86_64/velum-guest-test-static velum-guest-test.c
-qcc -Vgcc_ntox86_64    -Wall -Wextra -o x86_64/velum-safetyd    velum-safetyd.c -lm
-qcc -Vgcc_ntoaarch64le -Wall -Wextra -o aarch64le/velum-safetyd velum-safetyd.c -lm
-# Linux guest side (x86-64 Linux host): gcc -O2 -static -o velum-linux-test velum-linux-test.c; same for velum-linux-planner.c (-lm)
+for a in x86_64 aarch64le; do
+  qcc -Vgcc_nto$a -Wall -Wextra -Werror -shared -fPIC -o $a/vdev-velum.so vdev-velum.c
+  qcc -Vgcc_nto$a -Wall -Wextra -Werror -o $a/velum-safetyd velum-safetyd.c -lm
+done
+gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-test velum-linux-test.c
+gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner.c -lm
 ```
 
 ## Run (what produced the evidence)
-1. `mkqnximage --type=qvm --arch=x86_64 --ip=192.168.10.2 ...` builds the guest, with `run/guest-snippets.txt` added to `local/snippets/`. The test runs from the IFS before networking starts.
-2. `mkqnximage --type=qemu --arch=x86_64 --qvm=yes --guest=<guest dir> ...` builds the host. Boot it with `run/run-host.sh`, which uses QEMU/KVM with `-cpu host`; the server needs nested virtualization.
-3. On the QNX host, copy `vdev-velum.so` to `/data/hypervisor/`, append the `vdev velum` block in `run/qvm-config-additions.txt` to the guest config, and start qvm with `LD_LIBRARY_PATH=/data/hypervisor`.
-
-## Linux guest (2026-11-23): PASS, then a deliberate kernel panic
-`evidence/linux-guest-velum-and-panic-2026-11-23.log` comes from the dev server's Ubuntu 6.8 kernel, booted by qvm with a busybox initramfs (`run/linux-initramfs-init.sh`, config `run/linux-velum.qvmconf`).
-- The Linux guest's four writes to velum were each trapped and answered by the QNX host vdev, and the test exited 0.
-- `echo c > /proc/sysrq-trigger` then panicked the Linux kernel. The QNX host stayed up and responsive (`pidin info` taken after the panic).
-- Linux needs `pci=off clocksource=jiffies tsc=unstable no_timer_check nowatchdog nosoftlockup lpj=2000000` at this nesting depth. Without them it soft-locks while switching clocksource.
-- The kernel and initrd are loaded from `/dev/shmem`, because the host image's 228 MB data partition is full.
-
-## Control loop through a Linux panic (2026-11-23): PASS
-`evidence/control-loop-through-linux-panic-2026-11-23.log`: `velum-ctl 40 150 100 500` ran on the QNX host while the Linux guest streamed planner commands, and the kernel was crashed mid-stream (`run/linux-initramfs-init.sh`).
-- Each planner proposal of ±250 was projected to ±100 by velum, and the cart tracked the allowed velocity.
-- The Linux kernel panicked. 150.4 ms after the last command the loop entered MRM, braked from -99.5 mm/s to 0 in 199 ms (the 500 mm/s² limit), and held for the remaining 18 s.
-- 0 overspeed ticks. *Correction:* that run reported "40,000/40,000 steps", but the loop then advanced a fixed 1 ms per pass and caught up after pauses, so the count didn't prove on-time execution. See step 1 below. One earlier, brief MRM (the gap between the self-test and the planner starting) correctly resumed TRACK when commands returned.
-- Timing is measured inside the VM, where the kernel tick stays 1 ms because `ClockPeriod` isn't supported here. Wake-up lateness reached 2.2 ms. These figures describe this VM, not real hardware. The stale threshold is 150 ms because the nested Linux guest's 10 ms pacing sometimes stalls past 50 ms.
-
-## Step 1: bug fixes and honest timing (2026-11-23): PASS
-`evidence/step1-honest-timing-2026-11-23.log`. Fixes from Neon's audit and Astra's review:
-- Age guard: a command published between the clock read and the snapshot no longer underflows into a false MRM.
-- Seqlock with explicit release/acquire fences, which ARM64 needs. The vdev resets `/velum` on open, and the reader checks the magic.
-- The cart advances by the actual time between updates. After a pause the loop re-phases instead of bursting through missed periods.
-- The run reports missed deadlines, max gap between updates, max wake-up lateness, compute time (ClockCycles) and stopping distance.
-
-Result (VM, 1 ms kernel tick): 798 of about 40,000 periods missed (2%), max gap 2.43 ms, max wake-up lateness 2.3 ms, max compute 64 µs, 0 overspeed. A planted stale `/velum` (no magic, odd seq) kept the cart braked until velum reset it, so the loop fails safe. After the Linux crash: MRM 150.9 ms after the last command, stopped in 62 ms / 0.9 mm, held 20.9 s. The host self-check covers the age guard, the seqlock round trip, the dead-writer case and the magic check.
-
-## Step 2: the safety authority as a QNX resource manager (2026-11-23): PASS
-velum is now a thin proxy. Each guest command goes by message passing (`devctl`, with a 10 ms `TimerTimeout`) to `velum-safetyd` at `/dev/velum/gate`, and the reply is what the guest reads back. The shared-memory hand-off is gone.
-- **Run A** (`evidence/step2-gate-run-a-2026-11-23.log`): the Linux test passed through the gate. The devctl round trip reached up to 220 µs in this run, and up to 381 µs in run C (VM). MRM and hold after the crash. This run exposed that sleep-to-deadline pacing ran at 500 Hz under a 1 ms kernel tick.
-- **Run B** (`evidence/step2-gate-down-run-b-2026-11-23.log`): `velum-safetyd` not running. Every guest command, including ±250, was answered out=0 / `GATE_DOWN`. The guest's self-test reports FAIL as intended, because there's no authority to answer.
-- **Run C** (`evidence/step2-gate-pulse-timer-run-c-2026-11-23.log`): the loop is paced by a periodic timer pulse (`timer_create` + `MsgReceivePulse`). Crash at -99.3 mm/s: MRM 151.1 ms after the last command, stopped in 198.8 ms / 9.8 mm (v²/2a = 9.86 mm), 0 overspeed. In the nested VM, 36,317 updates ran in 40 s (91%), with 3,742 gaps over 1.5 ms (max 6.37 ms) and max compute 27.8 µs. The misses occur before any guest load, so they're VM scheduling noise, and no hardware timing claim is made.
+1. Build a QNX host image with the hypervisor (`mkqnximage --type=qemu --arch=x86_64 --qvm=yes`) and boot it with `run/run-host.sh`. That uses QEMU/KVM with `-cpu host`, so the server needs nested virtualization.
+2. Build a busybox initramfs containing the two Linux programs and `run/linux-initramfs-init.sh` as `/init`. Use a stock x86-64 kernel (here Ubuntu 6.8).
+3. `run/run-scenario.sh deliver|nofeedback|crash` copies the binaries, sets the scenario, starts `velum-safetyd`, boots the guest under qvm with `run/linux-velum.qvmconf`, and saves both outputs.
 
 ## Known limits
-- At this nesting depth (AWS Nitro → KVM → QNX qvm → QNX guest), stock qvm crashes with "Memory fault" when the guest starts networking. The crash happens without velum loaded too, so it's an environment issue, not caused by this vdev.
-- `0xe0000000` is already taken in the x86 guest layout, so the vdev uses `0xc0000000`.
-- The aarch64 build compiles but hasn't been run under qvm.
-- The plant is a simulated 1-D cart, not a physical robot. The safety rule is a velocity clamp, not CBF-QP yet. Timing figures are VM-only.
+- At this nesting depth (AWS Nitro → KVM → QNX qvm → guest), stock qvm crashes when a guest starts networking, with or without velum. Guests run without networking (`pci=off`, plus the clock options in the qvm config).
+- The vdev uses `0xc0000000`, because `0xe0000000` is taken in the x86 guest layout. The kernel and initrd load from `/dev/shmem`, because the host image's data partition is small.
+- Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
+- If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code). A gate crashing and restarting mid-run is untested.
+- The planner's steering is a hand-written rule. A small learned policy is the next step. There's no visual cockpit yet.
+- Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
