@@ -32,6 +32,26 @@ Linux guest (planner)                    QNX host
 | Gate down | With `velum-safetyd` not running, every command is answered "stop" (`GATE_DOWN`) | `step2-gate-down-run-b`, `step2-audit-gate-down-run-b2` |
 | Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 3.2 mm. A mutant without the gap margin breaches it | `test_core.c` |
 
+## Comparison (step 5): VELUM vs a conventional stop-and-replan layer
+`bench.c` (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps (`velum_maps.h`), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: `evidence/step5-bench-run2-2026-11-23.md`.
+
+| map | stop-and-replan | VELUM, no feedback | VELUM + feedback rule | VELUM + network |
+|---|---|---|---|---|
+| bay (demo) | 50/50, 13.72 s, 1 stop/run | 50/50, 14.99 s; head-on **deadlocks** | 50/50, 13.16 s, never stops | 50/50, 13.16 s, never stops |
+| offset (tight pass) | **33/50**, 14.7 s stopped/run | 50/50, 13.35 s | 50/50, 15.73 s | 50/50, **12.79 s** |
+| narrow (gap on route) | 50/50, 12.43 s | 50/50, 12.16 s | 50/50, 12.29 s | 50/50, 12.18 s |
+| open | all 50/50, 12.14 s | | | |
+| blocked (unreachable) | holds safely | holds safely | holds safely | holds safely |
+
+What this shows, and what it doesn't:
+- **No controller entered a zone in any of the 1,000 runs, including stop-and-replan.** With the same barrier, a conventional e-stop is also safe. VELUM's advantage is that **the machine keeps moving**: it never stops, it finishes the tight pass that stop-and-replan fails 17/50 times, and it's about 4% faster on the demo map.
+- Feedback matters most head-on, where a planner ignoring corrections deadlocks. On the offset map, though, the hand-written feedback rule is slower than no feedback, while the network is fastest.
+- On `blocked`, VELUM with no feedback or the network holds still at the margin, while the feedback rule and stop-and-replan keep searching. All are safe; neither behaviour is scored as better.
+- Side flips (a slide reversing direction) never happened on these maps.
+- The narrow and offset maps were added after a first run (`step5-bench-run1`, kept) in which the on-route gap barely discriminated. This is one stop-and-replan implementation, and a single-machine simulation.
+
+In QNX, end to end, the network threads the offset pass to the bay (`step5-qnx-ai-offset`: 1 refusal, 49 mm clearance) and holds on the blocked map without entering a zone (`step5-qnx-ai-blocked`).
+
 **The small AI.** A neural network with 11 inputs, two hidden layers of 16 and 2 outputs (498 weights), trained in C by imitation with DAgger on simulated runs through the same safety filter (`train_policy.c`, about 10 s). On 200 held-out random maps it reaches 198/200 bays at the expert's speed. It makes about 8× more moves that QNX has to refuse (2.3% of commands, against 0.3% for the expert and 26% with no feedback), and QNX catches every one. It's untrusted by design.
 
 Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap > 1.5 ms) range from 10 to 59 per 70 s in the step 3 and 4 scenario runs, but reached 719 in the 80 s faults run (with ssh injections running alongside). The max gap between updates was 2.2 to 5.5 ms in these runs (6.4 ms earlier). Max compute per tick is usually 25 to 90 µs, with one 1,074 µs tick in the faults run, likely VM preemption. None of this is a hardware claim. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
@@ -40,13 +60,14 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 
 ## Files
 - `vdev-velum.c`: the virtual device. The guest stages `CMD_VX/CMD_VY` and writes `COMMIT`; the vdev forwards the command to the gate and latches the full reply (register map at the top of the file).
-- `velum-safetyd.c`: the safety authority. It's a resource manager at `/dev/velum/gate` plus the 1 kHz control loop, and it prints separate SAFETY and CRASH verdicts.
+- `velum-safetyd.c`: the safety authority. It's a resource manager at `/dev/velum/gate` plus the 1 kHz control loop; it takes a map argument and prints separate SAFETY and CRASH verdicts.
 - `velum_core.h`: the shared pure logic (2-D cart, zones, CBF filter, barrier, gate request type). `velum_gate.h` holds the devctl command.
 - `velum_guest.h`, `velum-linux-test.c`, `velum-linux-planner.c`: the Linux-guest side (register map, gate check, loading-bay planner with `ai` / `feedback` / `nofeedback` modes and the ttyS1 fault channel).
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
+- `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|deliver|nofeedback|crash`), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
-- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 4). `step3-*` is superseded by `step3b-*`.
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 5). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
@@ -70,5 +91,5 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
 - If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code). A gate crashing and restarting mid-run is untested.
 - The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain. There's no visual cockpit yet.
-- The comparison numbers above come from single runs in a noisy VM. Step 5 measures them over many runs and maps in a host harness using the same core.
+- The comparison table is host simulation on the same core (1 ms plant, 10 ms planner, fixed timing); the QNX runs are single runs in a noisy VM.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
