@@ -7,7 +7,11 @@ Q=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Lo
 "${Q[@]}" 'n=0; while [ $n -lt 60 ] && ! grep -q "planner (ai)" /data/velum/guest-console.log 2>/dev/null; do n=$((n+1)); sleep 2; done'
 "${Q[@]}" 'echo arm > /dev/velum/operator' && echo "[demo] operator armed"; sleep 5
 "${Q[@]}" 'echo crash > /dev/ttyp1' && echo "[demo] Linux crash injected (fault channel)"; sleep 30
-"${Q[@]}" 'n=0; while [ $n -lt 20 ]; do echo arm > /dev/velum/operator 2>/dev/null && break; n=$((n+1)); sleep 1; done' && echo "[demo] operator re-armed after the guest came back"
+if "${Q[@]}" 'n=0; while [ $n -lt 20 ]; do echo arm > /dev/velum/operator 2>/dev/null && exit 0; n=$((n+1)); sleep 1; done; exit 1'; then
+  echo "[demo] operator re-armed after the guest came back"
+else
+  echo "[demo] re-arm REFUSED for 20 s (no fresh commands from the guest)"
+fi
 sleep 25
 "${Q[@]}" 'slay -f velum-safetyd' ; echo "[demo] gate killed (slay velum-safetyd)"; sleep 6
 echo "===== velum-safetyd log"; "${Q[@]}" 'cat /data/velum/velum-safetyd.log'

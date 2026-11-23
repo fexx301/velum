@@ -20,7 +20,7 @@ Linux guest (planner)                    QNX host
   refusal direction, cart state
 ```
 - **Safety rule.** For each circular keep-out zone and each arena wall, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the exact Euclidean projection of the request onto {n·u ≥ −α·h for every constraint, |u| ≤ v_max}. If the gate is unreachable, the vdev answers "stop".
-- **Operator arm (latched).** The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate latches DISARMED: every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
+- **Operator arm (latched).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate latches DISARMED: every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
 - **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
 ## Results so far (2026-11-23, nested x86 VM on AWS)
@@ -93,7 +93,7 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 
 ## Known limits
 - At this nesting depth (AWS Nitro → KVM → QNX qvm → guest), stock qvm crashes when a guest starts networking, with or without velum. Guests run without networking (`pci=off`, plus the clock options in the qvm config).
-- The vdev uses `0xc0000000`, because `0xe0000000` is taken in the x86 guest layout. The kernel and initrd load from `/dev/shmem`, because the host image's data partition is small.
+- The vdev uses `0xc0000000`, because `0xe0000000` is taken in the x86 guest layout. In the dev-host `run-scenario.sh` setup the kernel and initrd load from `/dev/shmem`, because that host image's data partition is small; the boot-to-demo image loads them from `/data/velum`.
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
 - If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code).
 - While the gate is down, the simulated cart simply holds its last position (restored with v = 0). A real actuator would need its own brake-on-lost-heartbeat for that.

@@ -12,7 +12,7 @@
  *   0x08 COMMIT   W   any value: send the staged command to the gate
  *   0x10 MAGIC    R   0x56454C55 ("VELU")
  *   0x14 COUNT    R   requests the gate has handled
- *   0x18 VERDICT  R   0 PASS, 1 PROJECTED, 2 GATE_DOWN, 3 HOLD
+ *   0x18 VERDICT  R   0 PASS, 1 PROJECTED, 2 GATE_DOWN (other fields are placeholders), 3 HOLD, 4 DISARMED
  *   0x1C ACTIVE   R   binding constraint (zones, then walls), -1 if none
  *   0x20 OUT_VX   R   allowed velocity x, mm/s
  *   0x24 OUT_VY   R   allowed velocity y, mm/s
@@ -23,7 +23,7 @@
  *   0x38 POS_Y    R   cart position y, mm
  *   0x3C VEL_X    R   cart velocity x, mm/s
  *   0x40 VEL_Y    R   cart velocity y, mm/s
- *   0x44 MODE     R   0 TRACK, 1 MRM
+ *   0x44 MODE     R   0 TRACK, 1 MRM (fault-latched: commands stopped while armed; re-arm needed), 2 DISARMED (standby)
  *   0x48 REASON   R   why the request was changed: bit0 SPEED, bit1 ZONE (or wall)
  *
  * qvm config:
