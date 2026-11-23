@@ -9,13 +9,13 @@ A minimal custom QNX Hypervisor 8.0 virtual device. The guest writes a proposed 
 Result on 2026-11-23: **PASS on x86_64**, in nested virtualization on the dev server. See `evidence/probe-a-prime-x86-nested-2026-11-23.log`. Four guest writes were each trapped by the vdev, logged on the host side and answered correctly. This is not yet a run on AWS Graviton bare metal, and it makes no timing claims.
 
 ## Files
-- `vdev-velum.c`: the vdev. As of step 2 it's a thin proxy: it forwards each guest command to the gate via devctl with a 10 ms TimerTimeout, and answers out=0 / `GATE_DOWN` if the gate is unreachable. The evidence logs predate this and used an in-vdev clamp.
+- `vdev-velum.c`: the vdev. As of step 2 it's a thin proxy: it forwards each guest command to the gate via devctl with a 10 ms TimerTimeout, and answers out=0 / `GATE_DOWN` if the gate is unreachable. Logs before step 2 used an in-vdev clamp.
 - `velum_core.h`: the pure clamp logic, shared with the host self-check.
 - `test_clamp.c`: host self-check of the clamp and the plant/MRM logic. Run `cc test_clamp.c -lm && ./a.out`.
 - `velum-guest-test.c`: runs inside the QNX guest and exits 0 only if every case matches.
 - `velum-linux-test.c`: the same check from a Linux guest, through `/dev/mem`.
 - `velum-linux-planner.c`: the Linux-guest planner. It streams velocity proposals every 10 ms, half of them over the limit.
-- `velum-safetyd.c` (step 2, tested): the QNX-host safety authority. It's a resource manager at `/dev/velum/gate` that answers `devctl(DCMD_VELUM_REQUEST)`, plus the 1 kHz SCHED_FIFO loop (paced by a periodic kernel timer pulse) that owns the simulated cart and performs the MRM when commands go stale. It replaces `velum-ctl.c` and the `/velum` shared memory; the evidence logs below came from that earlier version.
+- `velum-safetyd.c` (step 2, tested): the QNX-host safety authority. It's a resource manager at `/dev/velum/gate` that answers `devctl(DCMD_VELUM_REQUEST)`, plus the 1 kHz SCHED_FIFO loop (paced by a periodic kernel timer pulse) that owns the simulated cart and performs the MRM when commands go stale. It replaces `velum-ctl.c` and the `/velum` shared memory. The step 2 logs (`step2-*`) come from it; the earlier logs came from the previous version.
 - `velum_gate.h`: the gate path and the devctl command.
 - `run/`: QEMU launcher, guest image snippets and the qvm config lines used.
 
@@ -25,6 +25,9 @@ source ~/qnx800-hv/qnxsdp-env.sh
 qcc -Vgcc_ntox86_64    -Wall -Wextra -shared -fPIC -o x86_64/vdev-velum.so    vdev-velum.c
 qcc -Vgcc_ntoaarch64le -Wall -Wextra -shared -fPIC -o aarch64le/vdev-velum.so vdev-velum.c
 qcc -Vgcc_ntox86_64 -Wall -static -o x86_64/velum-guest-test-static velum-guest-test.c
+qcc -Vgcc_ntox86_64    -Wall -Wextra -o x86_64/velum-safetyd    velum-safetyd.c -lm
+qcc -Vgcc_ntoaarch64le -Wall -Wextra -o aarch64le/velum-safetyd velum-safetyd.c -lm
+# Linux guest side (x86-64 Linux host): gcc -O2 -static -o velum-linux-test velum-linux-test.c; same for velum-linux-planner.c (-lm)
 ```
 
 ## Run (what produced the evidence)
@@ -57,7 +60,7 @@ Result (VM, 1 ms kernel tick): 798 of about 40,000 periods missed (2%), max gap 
 
 ## Step 2: the safety authority as a QNX resource manager (2026-11-23): PASS
 velum is now a thin proxy. Each guest command goes by message passing (`devctl`, with a 10 ms `TimerTimeout`) to `velum-safetyd` at `/dev/velum/gate`, and the reply is what the guest reads back. The shared-memory hand-off is gone.
-- **Run A** (`evidence/step2-gate-run-a-2026-11-23.log`): the Linux test passed through the gate, with a round trip of 76 to 220 µs in the VM. MRM and hold after the crash. This run exposed that sleep-to-deadline pacing ran at 500 Hz under a 1 ms kernel tick.
+- **Run A** (`evidence/step2-gate-run-a-2026-11-23.log`): the Linux test passed through the gate. The devctl round trip reached up to 220 µs in this run, and up to 381 µs in run C (VM). MRM and hold after the crash. This run exposed that sleep-to-deadline pacing ran at 500 Hz under a 1 ms kernel tick.
 - **Run B** (`evidence/step2-gate-down-run-b-2026-11-23.log`): `velum-safetyd` not running. Every guest command, including ±250, was answered out=0 / `GATE_DOWN`. The guest's self-test reports FAIL as intended, because there's no authority to answer.
 - **Run C** (`evidence/step2-gate-pulse-timer-run-c-2026-11-23.log`): the loop is paced by a periodic timer pulse (`timer_create` + `MsgReceivePulse`). Crash at -99.3 mm/s: MRM 151.1 ms after the last command, stopped in 198.8 ms / 9.8 mm (v²/2a = 9.86 mm), 0 overspeed. In the nested VM, 36,317 updates ran in 40 s (91%), with 3,742 gaps over 1.5 ms (max 6.37 ms) and max compute 27.8 µs. The misses occur before any guest load, so they're VM scheduling noise, and no hardware timing claim is made.
 

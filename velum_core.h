@@ -1,4 +1,4 @@
-/* Pure logic and the shared-memory layout used by the vdev, the QNX control loop and the self-check. */
+/* Pure safety logic and the gate request type, shared by the vdev, velum-safetyd and the host self-check. */
 #ifndef VELUM_CORE_H
 #define VELUM_CORE_H
 #include <stdint.h>
