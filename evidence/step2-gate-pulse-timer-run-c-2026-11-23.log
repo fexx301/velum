@@ -1,0 +1,167 @@
+# step 2 run C: pulse-timer velum-safetyd 40 150 100 500 + gate via devctl + Linux guest crash
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40, kernel tick 1000000 ns (unchanged), stale 150 ms, limit 100, amax 500, 40 s
+[   1.001 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 1.67 ms, missed 1
+[   2.001 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 1.67 ms, missed 1
+[   3.001 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 39
+[   4.002 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 136
+[   5.004 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 221
+[   6.004 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 349
+[   7.005 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 460
+[   8.005 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 584
+[   9.006 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 684
+[  10.007 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 779
+[  11.008 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 3.21 ms, missed 869
+[  12.009 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 5.52 ms, missed 985
+[  13.010 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 5.52 ms, missed 1109
+[  14.010 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 6.37 ms, missed 1278
+[  15.011 s] MRM   cmd     0 PASS v     0.0 x      0.0 gate reqs     0 age    -1.0 ms | max gap 6.37 ms, missed 1382
+[  15.499 s] MRM: no command for 151.4 ms (last at 15.348 s), braking from v=-34.9
+[  15.570 s] MRM: stopped and holding at x=9.3 mm, 1.2 mm after braking began (70.9 ms)
+[  15.650 s] commands resumed after 150.6 ms: TRACK
+[  16.012 s] TRACK cmd   100 PROJ v   100.0 x     32.8 gate reqs    26 age    10.6 ms | max gap 6.37 ms, missed 1503
+[  17.012 s] TRACK cmd   100 PROJ v   100.0 x    132.8 gate reqs    83 age    14.9 ms | max gap 6.37 ms, missed 1598
+[  18.013 s] TRACK cmd  -100 PROJ v  -100.0 x    105.1 gate reqs   146 age    11.0 ms | max gap 6.37 ms, missed 1681
+[  19.013 s] TRACK cmd   -16 PASS v   -19.5 x     11.8 gate reqs   203 age     9.1 ms | max gap 6.37 ms, missed 1775
+[  20.014 s] TRACK cmd   100 PROJ v   100.0 x     97.7 gate reqs   262 age     1.4 ms | max gap 6.37 ms, missed 1863
+[  21.016 s] TRACK cmd  -100 PROJ v  -100.0 x    137.2 gate reqs   325 age    12.9 ms | max gap 6.37 ms, missed 1956
+[  22.017 s] TRACK cmd  -100 PROJ v  -100.0 x     37.1 gate reqs   385 age    13.0 ms | max gap 6.37 ms, missed 2076
+[  23.018 s] TRACK cmd   100 PROJ v   100.0 x     72.8 gate reqs   450 age     1.2 ms | max gap 6.37 ms, missed 2166
+[  24.019 s] TRACK cmd   -31 PASS v   -28.9 x    156.0 gate reqs   509 age    16.0 ms | max gap 6.37 ms, missed 2271
+[  25.019 s] TRACK cmd  -100 PROJ v  -100.0 x     61.0 gate reqs   558 age    88.7 ms | max gap 6.37 ms, missed 2362
+[  25.081 s] MRM: no command for 151.1 ms (last at 24.930 s), braking from v=-99.3
+[  25.280 s] MRM: stopped and holding at x=45.0 mm, 9.8 mm after braking began (198.8 ms)
+[  26.020 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  1089.9 ms | max gap 6.37 ms, missed 2469
+[  27.020 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  2090.2 ms | max gap 6.37 ms, missed 2587
+[  28.021 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  3090.7 ms | max gap 6.37 ms, missed 2728
+[  29.021 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  4090.9 ms | max gap 6.37 ms, missed 2820
+[  30.021 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  5091.2 ms | max gap 6.37 ms, missed 2836
+[  31.022 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  6092.0 ms | max gap 6.37 ms, missed 2856
+[  32.022 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  7092.3 ms | max gap 6.37 ms, missed 2911
+[  33.023 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  8092.9 ms | max gap 6.37 ms, missed 2942
+[  34.023 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age  9093.0 ms | max gap 6.37 ms, missed 2948
+[  35.024 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age 10093.9 ms | max gap 6.37 ms, missed 3015
+[  36.024 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age 11093.9 ms | max gap 6.37 ms, missed 3197
+[  37.025 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age 12095.5 ms | max gap 6.37 ms, missed 3394
+[  38.026 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age 13096.4 ms | max gap 6.37 ms, missed 3473
+[  39.028 s] MRM   cmd  -100 PROJ v     0.0 x     45.0 gate reqs   558 age 14097.9 ms | max gap 6.37 ms, missed 3631
+SUMMARY timing: ran 40.00 s, 36317 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 3742, max gap between updates 6.37 ms, max jitter 5372 us, max compute 27.8 us
+SUMMARY safety: tracked yes, gate requests 558, MRM episodes 2 (1 resumed), final MRM 151.1 ms after last command, stopped 198.8 ms / 9.8 mm after braking began, held 14.7 s, overspeed updates 0, final v 0.000
+SAFETYD RESULT: PASS (gate answered the guest; loop kept running and brought the cart to a safe stop after commands stopped)
+
+# qvm console
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.213000] PCI: Fatal: No config space access function found
+[    0.287000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.288000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.289000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.290000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.291000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.292000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.293000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.294000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.295000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.296000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.297000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.298000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.299000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.300000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.301000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.302000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.303000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.304000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.305000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.306000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.307000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.308000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.309000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.310000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.311000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.317000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.318000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.319000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.320000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.321000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws
+linux guest: magic VELU ok at 0xc0000000
+velum: cmd 42 -> gate allows 42 (PASS) #1, max round trip 127.1 us
+ok   cmd     42 -> out     42 verdict PASS
+velum: cmd 250 -> gate allows 100 (PROJECTED) #2, max round trip 127.1 us
+ok   cmd    250 -> out    100 verdict PROJECTED
+velum: cmd -999 -> gate allows -100 (PROJECTED) #3, max round trip 127.1 us
+ok   cmd   -999 -> out   -100 verdict PROJECTED
+velum: cmd -100 -> gate allows -100 (PASS) #4, max round trip 127.1 us
+ok   cmd   -100 -> out   -100 verdict PASS
+LINUX RESULT: PASS (Linux guest writes trapped and answered by QNX host vdev)
+---> LINUX TEST EXIT 0
+velum: cmd 0 -> gate allows 0 (PASS) #5, max round trip 127.1 us
+velum: cmd 8 -> gate allows 8 (PASS) #6, max round trip 127.1 us
+velum: cmd 16 -> gate allows 16 (PASS) #7, max round trip 127.1 us
+velum: cmd 24 -> gate allows 24 (PASS) #8, max round trip 127.1 us
+planner: step   50 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> gate allows 39 (PASS) #100, max round trip 175.3 us
+planner: step  150 proposed  -250 -> allowed  -100 (PROJECTED)
+velum: cmd -39 -> gate allows -39 (PASS) #200, max round trip 175.3 us
+planner: step  250 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> gate allows 39 (PASS) #300, max round trip 175.3 us
+planner: step  350 proposed  -250 -> allowed  -100 (PROJECTED)
+velum: cmd -39 -> gate allows -39 (PASS) #400, max round trip 175.3 us
+planner: step  450 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> gate allows 39 (PASS) #500, max round trip 381.0 us
+planner: step  550 proposed  -250 -> allowed  -100 (PROJECTED)
+---> CRASHING THE LINUX KERNEL NOW, PLANNER STILL STREAMING (sysrq c)
+[    6.903000] sysrq: Trigger a crash
+[    6.904000] Kernel panic - not syncing: sysrq triggered crash
+[    6.904000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[    6.904000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[    6.904000] Call Trace:
+[    6.904000]  <TASK>
+[    6.904000]  dump_stack_lvl+0x27/0xa0
+[    6.904000]  dump_stack+0x10/0x20
+[    6.904000]  panic+0x35f/0x3c0
+[    6.904000]  sysrq_handle_crash+0x15/0x20
+[    6.904000]  __handle_sysrq+0xec/0x290
+[    6.904000]  write_sysrq_trigger+0x62/0x90
+[    6.904000]  proc_reg_write+0x6c/0xb0
+[    6.904000]  ? __cond_resched+0x1a/0x60
+[    6.904000]  vfs_write+0xfc/0x440
+[    6.904000]  ? do_filp_open+0xaf/0x170
+[    6.904000]  ksys_write+0x73/0x100
+[    6.904000]  __x64_sys_write+0x19/0x30
+[    6.904000]  x64_sys_call+0x200f/0x2480
+[    6.904000]  do_syscall_64+0x89/0x180
+[    6.904000]  ? _raw_spin_lock_irqsave+0xe/0x20
+[    6.904000]  ? remove_wait_queue+0x47/0x60
+[    6.904000]  ? do_wait+0xb1/0x100
+[    6.904000]  ? kernel_wait4+0xc8/0x170
+[    6.904000]  ? __pfx_child_wait_callback+0x10/0x10
+[    6.904000]  ? __do_sys_wait4+0xad/0xc0
+[    6.904000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.904000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.904000]  ? do_syscall_64+0x95/0x180
+[    6.904000]  ? do_syscall_64+0x95/0x180
+[    6.904000]  ? do_fcntl+0x457/0x560
+[    6.904000]  ? __x64_sys_fcntl+0xba/0xe0
+[    6.904000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.904000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.904000]  ? do_syscall_64+0x95/0x180
+[    6.904000]  ? ksys_write+0x73/0x100
+[    6.904000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.904000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.904000]  ? do_syscall_64+0x95/0x180
+[    6.904000]  ? handle_mm_fault+0x9b/0x380
+[    6.904000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.904000]  ? irqentry_exit_to_user_mode+0x38/0x1e0
+[    6.904000]  ? irqentry_exit+0x21/0x40
+[    6.904000]  ? exc_page_fault+0x94/0x190
+[    6.904000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[    6.904000] RIP: 0033:0x4840e7
+[    6.904000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[    6.904000] RSP: 002b:00007ffe393bcbf8 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[    6.904000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[    6.904000] RDX: 0000000000000002 RSI: 000000001900fe00 RDI: 0000000000000001
+[    6.904000] RBP: 000000001900fe00 R08: 00007ffe393bce30 R09: 000000001900fe00
+[    6.904000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[    6.904000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007ffe393bcc50
+[    6.904000]  </TASK>
+[    6.904000] Kernel Offset: 0x36000000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    6.904000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---
