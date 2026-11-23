@@ -69,8 +69,9 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
+- `velum_telemetry.h`, `velum-telemetry.c`: telemetry block (seqlock) and its JSON-lines reader. `tools/trace-excerpt.py`: kernel-trace excerpt around VELUM's markers.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
-- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 6). `step3-*` is superseded by `step3b-*`.
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 7). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
@@ -87,6 +88,10 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 1. Build a QNX host image with the hypervisor (`mkqnximage --type=qemu --arch=x86_64 --qvm=yes`) and boot it with `run/run-host.sh`. That uses QEMU/KVM with `-cpu host`, so the server needs nested virtualization.
 2. Build a busybox initramfs containing the two Linux programs and `run/linux-initramfs-init.sh` as `/init`. Use a stock x86-64 kernel (here Ubuntu 6.8).
 3. `run/run-scenario.sh <scenario> [seconds] [fault schedule]` copies the binaries, sets the scenario, starts `velum-safetyd`, boots the guest under qvm with `run/linux-velum.qvmconf`, writes any scheduled faults to `/dev/ttyp1`, and saves both outputs. For example: `run/run-scenario.sh faults 80 run/faults.txt`.
+
+## Telemetry and kernel trace
+- **Telemetry.** Every tick, `velum-safetyd` publishes the cart, the planner's request, what the cart follows, mode, verdict, reason, h, normal, clearance, arm and fault, and the map's zones. They go into `/dev/shmem/velum-telemetry` (`velum_telemetry.h`). It's a seqlock over a memory-mapped block, so the 1 kHz loop does plain stores and no system calls: max compute was 90.9 µs with it on (`step7-telemetry-only`). `velum-telemetry [hz] [seconds]` prints it as JSON lines for the cockpit, which reads it over ssh. The file is world-readable for display; control stays on the owner-only operator node.
+- **Kernel trace markers.** On state transitions only, never per tick, `velum-safetyd` emits `TraceEvent()` user events: gate up, restore, arm, disarm, TRACK, zone projection begins and ends, MRM, stopped. `tracelogger` records them alongside the kernel's own events, and `tools/trace-excerpt.py` turns a `traceprinter` dump into one time-ordered timeline. For example, the operator's `echo arm` is a `MsgSend` from `sh`, the gate's resource manager receives it and reads `"arm"`, then the ARM marker fires, all within 10 µs; and the MRM marker follows a timer pulse to the 1 kHz loop (`step7-trace-excerpt`). Tracing itself costs loop time (instrumented-kernel logging: max compute 283.6 µs in the traced run), so it stays off outside of evidence runs.
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
