@@ -251,7 +251,7 @@ int main(int argc, char **argv)
                    p.vx, p.vy, p.x, p.y, cl);
             fflush(stdout);
         }
-        if (mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) {
+        if (p.mode == VM_MRM && mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) { /* only while braking */
             stop_t = t;
             stop_dist = hypot(p.x - x_at_mrm, p.y - y_at_mrm);
             printf("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
