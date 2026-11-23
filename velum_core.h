@@ -34,8 +34,14 @@ enum velum_mode { VM_TRACK = 0, VM_MRM = 1 };
 #include <math.h>
 
 #define VELUM_MAX_ZONES 8
+#define VELUM_MAX_WALLS 4
+#define VELUM_MAX_CONS  (VELUM_MAX_ZONES + VELUM_MAX_WALLS)
 struct velum_zone { double cx, cy, r; };                  /* circular keep-out zone, mm */
-struct velum_scene { int nzones; struct velum_zone z[VELUM_MAX_ZONES]; };
+struct velum_wall { double nx, ny, c; };                  /* allowed side: nx*x + ny*y >= c (unit normal) */
+struct velum_scene {
+    int nzones; struct velum_zone z[VELUM_MAX_ZONES];
+    int nwalls; struct velum_wall w[VELUM_MAX_WALLS];
+};
 struct velum_params {
     double vmax;    /* speed limit, mm/s */
     double amax;    /* acceleration / braking limit, mm/s^2 */
@@ -51,7 +57,7 @@ struct velum_filter_out {
     double ux, uy;      /* allowed velocity command */
     uint32_t verdict;   /* VELUM_PASS / VELUM_PROJECTED / VELUM_HOLD */
     uint32_t reason;    /* VELUM_R_SPEED | VELUM_R_ZONE: why the request was changed (0 if not) */
-    int active;         /* constraint that binds at the answer, -1 if none */
+    int active;         /* constraint that binds at the answer: zones 0..nzones-1, then walls; -1 if none */
     double h;           /* barrier of the active constraint, or of the nearest zone if none binds, mm */
     double gx, gy;      /* its outward unit normal: the refusal direction (nearest zone if none binds) */
 };
@@ -68,18 +74,30 @@ static inline double velum_barrier(const struct velum_plant2 *p, const struct ve
     return (dist - z->r) - approach * approach / (2.0 * k->amax) - k->vmax * k->dt_max;
 }
 
+/* Barrier for one wall (half-plane), same form as a zone: distance minus braking minus margin. */
+static inline double velum_wall_barrier(const struct velum_plant2 *p, const struct velum_wall *w,
+                                        const struct velum_params *k)
+{
+    double approach = -(w->nx * p->vx + w->ny * p->vy);
+    if (approach < 0.0) approach = 0.0;
+    return (w->nx * p->x + w->ny * p->y - w->c) - approach * approach / (2.0 * k->amax) - k->vmax * k->dt_max;
+}
+
 /* Euclidean projection of the request r onto { u : n_i . u >= -alpha*h_i for every zone,
- * |u| <= vmax }. Exact for this convex set: the optimum is the request itself, on one facet
+ * and every wall, |u| <= vmax }. Exact for this convex set: the optimum is the request itself, on one facet
  * (a constraint line or the speed circle) or at the meeting of two facets (two lines, or a
  * line and the circle), so those candidates are tried and the nearest feasible one kept. */
 static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p, const struct velum_scene *sc,
                                                    const struct velum_params *k, double rx, double ry)
 {
     struct velum_filter_out o = { 0, 0, VELUM_PASS, 0, -1, INFINITY, 0, 0 };
-    double an[VELUM_MAX_ZONES][2], b[VELUM_MAX_ZONES], h[VELUM_MAX_ZONES];
-    int n = sc->nzones < VELUM_MAX_ZONES ? sc->nzones : VELUM_MAX_ZONES, nearest = -1;
+    double an[VELUM_MAX_CONS][2], b[VELUM_MAX_CONS], h[VELUM_MAX_CONS];
+    int nz = sc->nzones < VELUM_MAX_ZONES ? sc->nzones : VELUM_MAX_ZONES;
+    int nw = sc->nwalls < VELUM_MAX_WALLS ? sc->nwalls : VELUM_MAX_WALLS;
+    int n = nz + nw, nearest = -1;
     for (int i = 0; i < n; i++) {
-        h[i] = velum_barrier(p, &sc->z[i], k, &an[i][0], &an[i][1]);
+        if (i < nz) h[i] = velum_barrier(p, &sc->z[i], k, &an[i][0], &an[i][1]);
+        else { const struct velum_wall *w = &sc->w[i - nz]; h[i] = velum_wall_barrier(p, w, k); an[i][0] = w->nx; an[i][1] = w->ny; }
         b[i] = -k->alpha * h[i];
         if (nearest < 0 || h[i] < h[nearest]) nearest = i;
     }
@@ -87,7 +105,7 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
     if (rs > V + eps) o.reason |= VELUM_R_SPEED;
     for (int i = 0; i < n; i++) if (an[i][0] * rx + an[i][1] * ry < b[i] - eps) o.reason |= VELUM_R_ZONE;
 
-    double cand[2 + 3 * VELUM_MAX_ZONES + VELUM_MAX_ZONES * VELUM_MAX_ZONES][2];
+    double cand[2 + 3 * VELUM_MAX_CONS + VELUM_MAX_CONS * VELUM_MAX_CONS][2];
     int nc = 0;
     cand[nc][0] = rx; cand[nc][1] = ry; nc++;                                  /* the request */
     if (rs > V) { cand[nc][0] = rx * V / rs; cand[nc][1] = ry * V / rs; nc++; } /* onto the speed circle */
@@ -148,12 +166,16 @@ static inline void velum_step2(struct velum_plant2 *p, double ux, double uy, int
     p->x += p->vx * dt; p->y += p->vy * dt;
 }
 
-/* Clearance to the nearest zone boundary, mm (negative = inside a zone). */
+/* Clearance to the nearest zone boundary or wall, mm (negative = inside a zone or past a wall). */
 static inline double velum_clearance(const struct velum_plant2 *p, const struct velum_scene *sc)
 {
     double c = INFINITY;
     for (int i = 0; i < sc->nzones; i++) {
         double dx = p->x - sc->z[i].cx, dy = p->y - sc->z[i].cy, d = sqrt(dx * dx + dy * dy) - sc->z[i].r;
+        if (d < c) c = d;
+    }
+    for (int i = 0; i < sc->nwalls; i++) {
+        double d = sc->w[i].nx * p->x + sc->w[i].ny * p->y - sc->w[i].c;
         if (d < c) c = d;
     }
     return c;
