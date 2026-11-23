@@ -3,7 +3,7 @@
 # Usage (on the dev host): run/run-scenario.sh <ai|faults|deliver|nofeedback|crash> [safetyd_seconds=70] [inject_file|-] [map=bay]
 # inject_file lines: <seconds after the guest starts> <command>. 'op <arm|disarm>' goes to the operator node
 # /dev/velum/operator (retried while the gate refuses to arm); 'gate <kill>' slays velum-safetyd; anything else is
-# written to /dev/ttyp1 on the QNX host, i.e. the guest's ttyS1 fault channel. With no inject file, the default
+# written to the fault channel's pty slave (/dev/ttypN, rotated per run) on the QNX host, i.e. the guest's ttyS1. With no inject file, the default
 # run/arm.txt arms the gate once the planner is up.
 # Expects ~/velum/x86_64/{vdev-velum.so,velum-safetyd}, ~/linuxguest/{bzImage,initrd.cpio.gz,lv2.conf}.
 # Writes ~/velum-runs/<scenario>-<map>-safetyd.out and -qvm.out (and <scenario>-safetyd.out for compatibility).
@@ -13,7 +13,9 @@ SCN=${1:?scenario}; SECS=${2:-70}; INJECT=${3:-}; [ "$INJECT" = - ] && INJECT=; 
 Q=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1)
 H=(-P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 mkdir -p ~/velum-runs; rm -f ~/velum-runs/$SCN-inject.log
-sed "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
+# Rotate the fault-channel pty per run (ptyp1..ptyp7): a killed qvm can leave its pty busy for a while.
+PTYN=$(( ( $(cat ~/.velum-pty 2>/dev/null || echo 0) % 7 ) + 1 )); echo $PTYN > ~/.velum-pty
+sed -e "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" -e "s#hostdev /dev/ptyp[0-9]#hostdev /dev/ptyp$PTYN#" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
 "${Q[@]}" "kill \$(cat /dev/shmem/velum-supervise.pid 2>/dev/null) 2>/dev/null; rm -f /dev/shmem/velum-actuator /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
 # Copy binaries only if they changed: a dying qvm can keep the old .so mapped (busy) for a while.
 for f in vdev-velum.so velum-safetyd; do
@@ -27,6 +29,10 @@ scp -q "${H[@]}" /tmp/lv2-$SCN.conf root@127.0.0.1:/dev/shmem/lv2.conf
 "${Q[@]}" "cd /dev/shmem; (nohup sh /data/hypervisor/velum-supervise.sh $SECS 150 150 500 $MAP >> sd.out 2>&1 &); sleep 2;
   (LD_LIBRARY_PATH=/data/hypervisor:\$LD_LIBRARY_PATH nohup qvm @/dev/shmem/lv2.conf > qvm.out 2>&1 &)"
 T0=$(date +%s.%N)
+sleep 3
+if "${Q[@]}" "grep -q -E 'Unable to|No such|failed' /dev/shmem/qvm.out" < /dev/null; then
+  echo "ERROR: qvm did not start:"; "${Q[@]}" "head -5 /dev/shmem/qvm.out" < /dev/null; exit 1
+fi
 if [ -n "$INJECT" ]; then
   while read -r at cmd; do   # the ssh below gets /dev/null as stdin, or it would consume this file
     [ -z "$at" ] || [ "${at:0:1}" = "#" ] && continue
@@ -36,7 +42,7 @@ if [ -n "$INJECT" ]; then
                 if "${Q[@]}" "echo ${cmd#op } > /dev/velum/operator" < /dev/null 2>/dev/null; then ok=1; break; fi; sleep 0.5; done
               echo "[inject +${at}s] operator: ${cmd#op } ($([ $ok = 1 ] && echo accepted || echo REFUSED), try $try)" | tee -a ~/velum-runs/$SCN-inject.log ;;
       gate\ kill) "${Q[@]}" "slay -f velum-safetyd" < /dev/null || true; echo "[inject +${at}s] gate killed (slay velum-safetyd)" | tee -a ~/velum-runs/$SCN-inject.log ;;
-      *) "${Q[@]}" "echo '$cmd' > /dev/ttyp1" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      *) "${Q[@]}" "echo '$cmd' > /dev/ttyp$PTYN" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log ;;
     esac
   done < "$INJECT"
 fi
