@@ -1,0 +1,333 @@
+# step 6 boot-to-demo image (SLM), cold boot then: arm, crash Linux mid-route, SLM relaunches the guest (held DISARMED),
+# re-arm, bay reached, gate killed, SLM restarts it (cart restored, DISARMED). Commands as in run/demo/demo-sequence.sh.
+===== velum-safetyd log
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[  36.850 s] MRM: no command for 150.9 ms (last at 36.699 s), braking from (81.7,-123.6) mm/s at (784,337), clearance 70.8 mm; latched DISARMED until re-armed
+[  37.147 s] MRM: stopped and holding at (796,319), 21.9 mm after braking began (297.0 ms), clearance 73.0 mm
+velum-safetyd: ARMED by the operator
+[  67.020 s] armed and commanded again after 30170.0 ms: TRACK
+[  77.037 s] MRM: no command for 150.8 ms (last at 76.886 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.2 mm; latched DISARMED until re-armed
+[  77.037 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.2 mm
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: restored cart from the actuator register at (1826,492), held (v = 0)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+(periodic status lines omitted)
+===== guest console (both boots)
+[linux-velum.qvmconf:34] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.176000] PCI: Fatal: No config space access function found
+[    0.219000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.220000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.221000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.222000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.224000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.225000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.226000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.228000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.229000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.230000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.231000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.232000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.234000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.235000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.236000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.237000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.238000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.239000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.240000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.241000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.242000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.243000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.244000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.245000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.246000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.249000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.250000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.251000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.252000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.253000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #1, max round trip 146.0 us
+ok   cmd (   42,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (300,0) -> gate allows (0,0) verdict 4 reason 1 active -1 h 149 mm, cart (150,500) #2, max round trip 146.0 us
+ok   cmd (  300,    0) -> out (    0,    0) DISARMED  reason 1 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (0,-300) -> gate allows (0,0) verdict 4 reason 1 active -1 h 149 mm, cart (150,500) #3, max round trip 146.0 us
+ok   cmd (    0, -300) -> out (    0,    0) DISARMED  reason 1 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #4, max round trip 146.0 us
+ok   cmd (    0,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 149 mm, cart (150,500) mode 2
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #5, max round trip 146.0 us
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (150,500)
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #6, max round trip 146.0 us
+planner:   0.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #7, max round trip 146.0 us
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #8, max round trip 146.0 us
+planner:   1.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   2.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #200, max round trip 219.8 us
+planner:   3.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   4.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   5.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #400, max round trip 219.8 us
+planner:   6.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   7.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #600, max round trip 219.8 us
+planner:   8.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   9.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:  10.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #800, max round trip 219.8 us
+planner:  11.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:  12.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #1000, max round trip 219.8 us
+planner:  13.1 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:  14.1 s cart (  208, 500) asked (  150,   -0) -> allowed (  149,    0) PASS      h   207 mm
+planner:  15.1 s cart (  456, 500) asked (  150,   -0) -> allowed (  149,    0) PASS      h   320 mm
+velum: cmd (149,1) -> gate allows (149,1) verdict 0 reason 0 active -1 h 170 mm, cart (607,500) #1200, max round trip 219.8 us
+planner:  16.1 s cart (  707, 501) asked (    5, -150) -> allowed (    4, -149) PASS      h    71 mm
+planner:  16.9 s FAULT INJECTED: crash
+[   17.497000] sysrq: Trigger a crash
+[   17.498000] Kernel panic - not syncing: sysrq triggered crash
+[   17.498000] CPU: 0 PID: 84 Comm: velum-linux-pla Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[   17.498000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[   17.498000] Call Trace:
+[   17.498000]  <TASK>
+[   17.498000]  dump_stack_lvl+0x27/0xa0
+[   17.498000]  dump_stack+0x10/0x20
+[   17.498000]  panic+0x35f/0x3c0
+[   17.498000]  sysrq_handle_crash+0x15/0x20
+[   17.498000]  __handle_sysrq+0xec/0x290
+[   17.498000]  write_sysrq_trigger+0x62/0x90
+[   17.498000]  proc_reg_write+0x6c/0xb0
+[   17.498000]  ? __cond_resched+0x1a/0x60
+[   17.498000]  vfs_write+0xfc/0x440
+[   17.498000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   17.498000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[   17.498000]  ksys_write+0x73/0x100
+[   17.498000]  __x64_sys_write+0x19/0x30
+[   17.498000]  x64_sys_call+0x200f/0x2480
+[   17.498000]  do_syscall_64+0x89/0x180
+[   17.498000]  ? update_process_times+0x8e/0xb0
+[   17.498000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   17.498000]  ? irqentry_exit_to_user_mode+0x38/0x1e0
+[   17.498000]  ? irqentry_exit+0x21/0x40
+[   17.498000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[   17.498000] RIP: 0033:0x45ead7
+[   17.498000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[   17.498000] RSP: 002b:00007ffc40eb27c8 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[   17.498000] RAX: ffffffffffffffda RBX: 0000774be7639000 RCX: 000000000045ead7
+[   17.498000] RDX: 0000000000000001 RSI: 00000000004bf183 RDI: 0000000000000004
+[   17.498000] RBP: 00007ffc40eb28a7 R08: 0000000000000004 R09: 0000000000000001
+[   17.498000] R10: 0000000000000000 R11: 0000000000000246 R12: 00007ffc40eb28b0
+[   17.498000] R13: 00000000004b90d7 R14: 00000000004b9210 R15: 00007ffc40eb2a44
+[   17.498000]  </TASK>
+[   17.498000] Kernel Offset: 0x16800000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[   17.498000] Rebooting in 1 seconds..
+Guest linux-velum has been shut down
+[linux-velum.qvmconf:34] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.174000] PCI: Fatal: No config space access function found
+[    0.215000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.217000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.219000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.221000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.222000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.223000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.224000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.225000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.226000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.227000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.228000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.229000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.230000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.231000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.232000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.233000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.234000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.235000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.236000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.237000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.238000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.239000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.240000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.241000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.243000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.246000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.247000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.248000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.249000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.250000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+linux guest: velum ready at 0xc0000000
+ok   cmd (   42,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 71 mm, cart (796,319) mode 2
+ok   cmd (  300,    0) -> out (    0,    0) DISARMED  reason 1 active -1 h 71 mm, cart (796,319) mode 2
+ok   cmd (    0, -300) -> out (    0,    0) DISARMED  reason 1 active -1 h 71 mm, cart (796,319) mode 2
+ok   cmd (    0,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 71 mm, cart (796,319) mode 2
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+---> LINUX TEST EXIT 0
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (796,319)
+planner:   0.0 s cart (  796, 319) asked (  147,   29) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   1.0 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+velum: cmd (146,29) -> gate allows (0,0) verdict 4 reason 0 active -1 h 71 mm, cart (796,319) #1400, max round trip 182.6 us
+planner:   2.0 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   3.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+velum: cmd (146,29) -> gate allows (0,0) verdict 4 reason 0 active -1 h 71 mm, cart (796,319) #1600, max round trip 182.6 us
+planner:   4.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   5.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   6.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+velum: cmd (146,29) -> gate allows (0,0) verdict 4 reason 0 active -1 h 71 mm, cart (796,319) #1800, max round trip 196.5 us
+planner:   7.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   8.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:   9.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+velum: cmd (146,29) -> gate allows (0,0) verdict 4 reason 0 active -1 h 71 mm, cart (796,319) #2000, max round trip 196.5 us
+planner:  10.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:  11.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+velum: cmd (146,29) -> gate allows (0,0) verdict 4 reason 0 active -1 h 71 mm, cart (796,319) #2200, max round trip 196.5 us
+planner:  12.1 s cart (  796, 319) asked (  147,   30) -> allowed (    0,    0) DISARMED  h    71 mm
+planner:  13.1 s cart (  941, 252) asked (  147,  -30) -> allowed (  146,  -30) PASS      h    54 mm
+planner:  14.1 s cart ( 1182, 289) asked (  143,   46) -> allowed (  142,   46) PASS      h    77 mm
+velum: cmd (143,44) -> gate allows (143,44) verdict 0 reason 0 active -1 h 142 mm, cart (1295,324) #2400, max round trip 200.1 us
+planner:  15.1 s cart ( 1420, 362) asked (  144,   43) -> allowed (  143,   43) PASS      h   241 mm
+planner:  16.1 s cart ( 1656, 435) asked (  142,   48) -> allowed (  142,   47) PASS      h   322 mm
+planner:  17.1 s cart ( 1812, 487) asked (   39,   13) -> allowed (   38,   13) PASS      h   185 mm
+velum: cmd (37,12) -> gate allows (37,12) verdict 0 reason 0 active -1 h 180 mm, cart (1817,489) #2600, max round trip 200.1 us
+planner: REACHED BAY at 17.29 s, cart (1822,491)
+planner:  18.1 s cart ( 1826, 492) asked (    0,    0) -> allowed (    0,    0) PASS      h   173 mm
+planner: done (ai): 1390 commands, 1 refused by QNX (zone), min binding h 62 mm, bay reached
+---> planner finished; idling
+[linux-velum.qvmconf:34] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.176000] PCI: Fatal: No config space access function found
+[    0.221000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.222000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.223000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.224000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.225000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.226000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.227000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.228000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.229000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.230000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.231000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.232000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.233000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.234000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.235000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.236000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.237000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.238000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.239000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.240000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.241000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.242000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.243000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.244000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.245000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.248000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.249000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.250000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.251000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.252000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #1, max round trip 79.6 us
+ok   cmd (   42,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 173 mm, cart (1826,492) mode 2
+velum: cmd (300,0) -> gate allows (0,0) verdict 4 reason 1 active -1 h 173 mm, cart (1826,492) #2, max round trip 79.6 us
+ok   cmd (  300,    0) -> out (    0,    0) DISARMED  reason 1 active -1 h 173 mm, cart (1826,492) mode 2
+velum: cmd (0,-300) -> gate allows (0,0) verdict 4 reason 1 active -1 h 173 mm, cart (1826,492) #3, max round trip 79.6 us
+ok   cmd (    0, -300) -> out (    0,    0) DISARMED  reason 1 active -1 h 173 mm, cart (1826,492) mode 2
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #4, max round trip 79.6 us
+ok   cmd (    0,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 173 mm, cart (1826,492) mode 2
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #5, max round trip 79.6 us
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (1826,492)
+planner: REACHED BAY at 0.02 s, cart (1826,492)
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #6, max round trip 79.6 us
+planner:   0.0 s cart ( 1826, 492) asked (    0,    0) -> allowed (    0,    0) DISARMED  h   173 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #7, max round trip 79.7 us
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 173 mm, cart (1826,492) #8, max round trip 79.7 us
+planner: done (ai): 76 commands, 0 refused by QNX (zone), min binding h 1000000000 mm, bay reached
+---> planner finished; idling
+===== SLM (slog2)
+Nov 23 20:34:27.501                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'starting'
+Nov 23 20:34:27.616                      slm.16386                  low      0  slm: [START] Component 'velum-safetyd'
+Nov 23 20:34:27.622                      slm.16386                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 81933
+Nov 23 20:34:27.622                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'waiting'
+Nov 23 20:34:27.633                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 23 20:34:27.633                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry waitfor action
+Nov 23 20:34:27.740                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 23 20:34:27.741                      slm.16386                  low      0  slm: Component 'velum-safetyd': waitfor path '/dev/velum/gate' done
+Nov 23 20:34:27.741                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'initialized'
+Nov 23 20:34:27.741                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'starting'
+Nov 23 20:34:27.741                      slm.16386                  low      0  slm: [START] Component 'velum-guest'
+Nov 23 20:34:27.749                      slm.16386                  low      0  slm: Component 'velum-guest': Spawned process with pid 86035
+Nov 23 20:34:27.749                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'initialized'
+Nov 23 20:35:06.649                      slm.16386                  low      0  slm: Component 'velum-guest' (pid 86035) died
+Nov 23 20:35:06.649                      slm.16386                  low      0  slm: [DEATH] Component 'velum-guest'
+Nov 23 20:35:06.649                      slm.16386                 high*     0  slm: Component 'velum-guest' (pid 86035) terminated unexpectedly
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: Component 'velum-guest': repair restart
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'stopping'
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'dead'
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'starting'
+Nov 23 20:35:06.655                      slm.16386                  low      0  slm: [START] Component 'velum-guest'
+Nov 23 20:35:06.657                      slm.16386                  low      0  slm: Component 'velum-guest': Spawned process with pid 626707
+Nov 23 20:35:06.657                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'initialized'
+Nov 23 20:35:59.987                      slm.16386                  low      0  slm: Component 'velum-safetyd' (pid 81933) died
+Nov 23 20:35:59.987                      slm.16386                  low      0  slm: [DEATH] Component 'velum-safetyd'
+Nov 23 20:35:59.987                      slm.16386                 high      0  slm: Component 'velum-safetyd' (pid 81933) terminated by uncaught signal 15
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Component 'velum-safetyd': repair restart
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'stopping'
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Cannot stop component 'velum-safetyd' (component 'velum-guest' is not dead)
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'stopping'
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry stop action
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Component 'velum-guest': Send signal 15 to pid 626707
+Nov 23 20:35:59.994                      slm.16386                  low      0  slm: Component 'velum-guest': Retry stop action
+Nov 23 20:36:00.094                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:36:00.094                      slm.16386                  low      0  slm: Cannot stop component 'velum-safetyd' (component 'velum-guest' is not dead)
+Nov 23 20:36:00.094                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry stop action
+Nov 23 20:36:00.094                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:36:00.094                      slm.16386                  low      0  slm: Component 'velum-guest': Retry stop action
+Nov 23 20:36:00.196                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:36:00.196                      slm.16386                  low      0  slm: Cannot stop component 'velum-safetyd' (component 'velum-guest' is not dead)
+Nov 23 20:36:00.196                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry stop action
+Nov 23 20:36:00.196                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:36:00.196                      slm.16386                  low      0  slm: Component 'velum-guest': Retry stop action
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: Cannot stop component 'velum-safetyd' (component 'velum-guest' is not dead)
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry stop action
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: Component 'velum-guest': Send signal 15 to pid 626707
+Nov 23 20:36:00.244                      slm.16386                  low      0  slm: Component 'velum-guest': Retry stop action
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Component 'velum-guest' (pid 626707) died
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Cannot stop component 'velum-safetyd' (component 'velum-guest' is not dead)
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry stop action
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Component 'velum-guest': Retry stop action
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: [DEATH] Component 'velum-guest'
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Component 'velum-guest' (pid 626707) terminated by SLM
+Nov 23 20:36:00.249                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'dead'
+Nov 23 20:36:00.350                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 23 20:36:00.350                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'dead'
+Nov 23 20:36:00.350                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'starting'
+Nov 23 20:36:00.350                      slm.16386                  low      0  slm: [START] Component 'velum-safetyd'
+Nov 23 20:36:00.352                      slm.16386                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 839693
+Nov 23 20:36:00.352                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'waiting'
+Nov 23 20:36:00.352                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 23 20:36:00.352                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry waitfor action
+Nov 23 20:36:00.452                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 23 20:36:00.453                      slm.16386                  low      0  slm: Component 'velum-safetyd': waitfor path '/dev/velum/gate' done
+Nov 23 20:36:00.453                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'initialized'
+Nov 23 20:36:00.453                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'starting'
+Nov 23 20:36:00.453                      slm.16386                  low      0  slm: [START] Component 'velum-guest'
+Nov 23 20:36:00.455                      slm.16386                  low      0  slm: Component 'velum-guest': Spawned process with pid 839699
+Nov 23 20:36:00.455                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'initialized'
