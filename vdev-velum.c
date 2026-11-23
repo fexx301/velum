@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/neutrino.h>
 #include <sys/syspage.h>
+#include <time.h>
 #include <unistd.h>
 #include <qvm/vdev-core.h>
 #include <qvm/guest.h>
@@ -38,7 +39,8 @@
 #define REG_MAGIC       0x10u
 #define VELUM_MAGIC     0x56454C55u
 
-#define GATE_TIMEOUT_NS 10000000ull /* 10 ms */
+#define GATE_TIMEOUT_NS 10000000ull  /* 10 ms */
+#define GATE_RETRY_NS   100000000ull /* reconnect at most every 100 ms */
 
 struct velum_state {
     int      gate_fd;
@@ -46,6 +48,8 @@ struct velum_state {
     uint32_t verdict;
     uint32_t count;
     uint32_t down;     /* requests answered GATE_DOWN */
+    uint32_t open_tries;
+    uint64_t next_open_ns;
     uint64_t max_rtt_cycles;
 };
 
@@ -54,7 +58,19 @@ static const char *const velum_options[] = { NULL };
 /* Forward one request to velum-safetyd; on any failure answer "stop". */
 static void velum_forward(vdev_t *vdp, struct velum_state *st, int32_t cmd)
 {
-    if (st->gate_fd < 0) st->gate_fd = open(VELUM_GATE_PATH, O_RDWR); /* gate may start later */
+    if (st->gate_fd < 0) {
+        /* The gate may start later or restart. Throttle reconnects: this runs in the vCPU
+         * trap path. shortcut: open() itself is unbounded if a hung gate accepts the
+         * connect; move reconnects to a vdev thread if that case matters. */
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        uint64_t now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+        if (now >= st->next_open_ns) {
+            st->open_tries++;
+            st->gate_fd = open(VELUM_GATE_PATH, O_RDWR);
+            if (st->gate_fd < 0) st->next_open_ns = now + GATE_RETRY_NS;
+        }
+    }
     struct velum_req r = { .cmd = cmd };
     int rc = ENOENT;
     if (st->gate_fd >= 0) {
@@ -70,8 +86,8 @@ static void velum_forward(vdev_t *vdp, struct velum_state *st, int32_t cmd)
     } else {
         st->out = 0; st->verdict = VELUM_GATE_DOWN; st->down++;
         if (st->down <= 3u || st->down % 100u == 0u)
-            vdev_logf(QL_QVM_WARN, vdp, "velum: gate %s unavailable (%s): answering stop (#%u)",
-                      VELUM_GATE_PATH, strerror(rc), st->down);
+            vdev_logf(QL_QVM_WARN, vdp, "velum: gate %s unavailable (%s): answering stop (#%u, %u reconnect attempts)",
+                      VELUM_GATE_PATH, strerror(rc), st->down, st->open_tries);
     }
 }
 
@@ -82,6 +98,7 @@ static int velum_control(vdev_t *vdp, vdev_ctrl_options_t ctrl, const char *arg)
 
     switch (ctrl) {
     case VDEV_CTRL_OPTIONS_START:
+        memset(st, 0, sizeof *st); /* extra_space isn't guaranteed zeroed */
         st->gate_fd = -1;
         vdp->v_block.length = VELUM_SIZE;
         break;
