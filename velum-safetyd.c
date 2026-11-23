@@ -33,6 +33,7 @@
 #include <math.h>
 #include <pthread.h>
 #include <sched.h>
+#include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,12 +44,25 @@
 #include <sys/syspage.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
+#include <sys/trace.h>
 #include <time.h>
 #include <unistd.h>
 #include "velum_gate.h"
 #include "velum_maps.h"
+#include "velum_telemetry.h"
 
 static double g_seconds = 40.0, g_stale_ms = 50.0;
+/* Kernel-trace user events (tracelogger/traceprinter), on state transitions only: never per tick. */
+enum { VT_GATE_UP = 1, VT_RESTORE, VT_ARM, VT_DISARM, VT_MRM, VT_STOPPED, VT_TRACK, VT_ZONE_ON, VT_ZONE_OFF };
+static void vtrace(int code, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+static void vtrace(int code, const char *fmt, ...)
+{
+    char buf[128];
+    va_list ap; va_start(ap, fmt); int n = vsnprintf(buf, sizeof buf - 1, fmt, ap); va_end(ap);
+    if (n > 0 && n < (int)sizeof buf - 2 && n % 4 == 0) { buf[n] = ' '; buf[n + 1] = 0; } /* traceprinter drops STR when len % 4 == 0 */
+    TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, _NTO_TRACE_USERFIRST + code, buf); /* no-op cost when nothing is logging */
+}
+
 static struct velum_params g_k = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
 static struct velum_scene g_scene;   /* set from the map argument (velum_maps.h); default 'bay' */
 static const char *g_map = "bay";
@@ -139,10 +153,10 @@ static int io_write_operator(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_
     pthread_mutex_lock(&g_mtx);
     uint64_t age = g_req_t ? velum_age(now_ns(), g_req_t) : UINT64_MAX;
     if (strcmp(buf, "arm") == 0) {
-        if (age <= (uint64_t)(g_stale_ms * 1e6)) { g_armed = 1; g_fault = 0; printf("velum-safetyd: ARMED by the operator\n"); }
+        if (age <= (uint64_t)(g_stale_ms * 1e6)) { g_armed = 1; g_fault = 0; printf("velum-safetyd: ARMED by the operator\n"); vtrace(VT_ARM, "ARM by the operator"); }
         else { rc = EAGAIN; printf("velum-safetyd: arm refused: no fresh commands from the planner\n"); }
     } else if (strcmp(buf, "disarm") == 0) {
-        g_armed = 0; g_fault = 0; g_disarm_why = "operator"; printf("velum-safetyd: DISARMED by the operator\n");
+        g_armed = 0; g_fault = 0; g_disarm_why = "operator"; printf("velum-safetyd: DISARMED by the operator\n"); vtrace(VT_DISARM, "DISARM by the operator");
     } else rc = EINVAL;
     pthread_mutex_unlock(&g_mtx);
     fflush(stdout);
@@ -231,6 +245,22 @@ int main(int argc, char **argv)
     if (act && __atomic_load_n(&act->magic, __ATOMIC_ACQUIRE) == 0x41435455u && isfinite(act->x) && isfinite(act->y)) { /* "ACTU": a real saved position */
         g_cart.x = act->x; g_cart.y = act->y;
         printf("velum-safetyd: restored cart from the actuator register at (%.0f,%.0f), held (v = 0)\n", g_cart.x, g_cart.y);
+        vtrace(VT_RESTORE, "RESTORE cart (%.0f,%.0f) DISARMED", g_cart.x, g_cart.y);
+    }
+    /* Telemetry for the cockpit: mapped once, then plain stores under a seqlock in the loop (no syscalls). */
+    struct velum_telemetry *tel = NULL, tl;
+    memset(&tl, 0, sizeof tl);
+    int tel_fd = open(VELUM_TELEMETRY_PATH, O_RDWR | O_CREAT, 0644);   /* readable by anyone: display only, no control */
+    if (tel_fd >= 0) {
+        if (ftruncate(tel_fd, sizeof *tel) != 0) perror("ftruncate telemetry");
+        void *m = mmap(NULL, sizeof *tel, PROT_READ | PROT_WRITE, MAP_SHARED, tel_fd, 0);
+        if (m != MAP_FAILED) tel = m; else perror("mmap telemetry");
+        close(tel_fd);
+    }
+    snprintf(tl.map, sizeof tl.map, "%s", g_map);
+    tl.nzones = (uint32_t)(g_scene.nzones < 8 ? g_scene.nzones : 8);
+    for (uint32_t i = 0; i < tl.nzones; i++) {
+        tl.zones[i][0] = (float)g_scene.z[i].cx; tl.zones[i][1] = (float)g_scene.z[i].cy; tl.zones[i][2] = (float)g_scene.z[i].r;
     }
     if (start_gate() != 0) return 2;
 
@@ -258,6 +288,7 @@ int main(int argc, char **argv)
     printf("velum-safetyd: CBF vmax %.0f mm/s, amax %.0f mm/s^2, alpha %.1f /s, dt_max %.0f ms; map '%s' (%d zones, arena walls 2000x1000); cart at (%.0f,%.0f)\n",
            g_k.vmax, g_k.amax, g_k.alpha, g_k.dt_max * 1e3, g_map, g_scene.nzones, g_cart.x, g_cart.y);
     fflush(stdout);
+    vtrace(VT_GATE_UP, "GATE UP map %s DISARMED", g_map);
 
     printf("velum-safetyd: DISARMED (%s); the operator arms with: echo arm > %s\n", g_disarm_why, VELUM_OPERATOR_PATH);
     fflush(stdout);
@@ -269,7 +300,7 @@ int main(int argc, char **argv)
     double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
     unsigned mrm_episodes = 0, resumed = 0, zone_ticks = 0, speed_ticks = 0;
     uint32_t count = 0;
-    int tracked = 0, overspeed = 0;
+    int tracked = 0, overspeed = 0, zone_on = 0;
     enum velum_mode prev = VM_MRM;
     struct velum_filter_out f = { .verdict = VELUM_PASS, .active = -1, .h = INFINITY };
 
@@ -310,6 +341,15 @@ int main(int argc, char **argv)
         pthread_mutex_lock(&g_mtx);
         g_cart = p;
         pthread_mutex_unlock(&g_mtx);
+        if (tel) {
+            tl.t_ns = t; tl.x = p.x; tl.y = p.y; tl.vx = p.vx; tl.vy = p.vy; tl.req_x = rx; tl.req_y = ry;
+            tl.out_x = drive ? f.ux : 0.0; tl.out_y = drive ? f.uy : 0.0;
+            tl.h = isfinite(f.h) ? f.h : 1e9; tl.nx = f.gx; tl.ny = f.gy; tl.clear = cl; tl.min_clear = min_clear;
+            tl.mode = (uint32_t)p.mode; tl.verdict = armed ? (uint32_t)f.verdict : VELUM_DISARMED; tl.reason = f.reason;
+            tl.active = f.active; tl.armed = (uint32_t)armed; tl.fault = (uint32_t)fault; tl.requests = count;
+            tl.updates = (uint32_t)updates; tl.missed = (uint32_t)missed;
+            velum_telemetry_publish(tel, &tl);
+        }
         double compute_us = (double)(ClockCycles() - c0) * 1e6 / cps;
         if (compute_us > max_compute_us) max_compute_us = compute_us;
 
@@ -317,6 +357,13 @@ int main(int argc, char **argv)
         if (prev != VM_TRACK && p.mode == VM_TRACK && mrm_entry) {
             resumed++;
             printf("[%8.3f s] armed and commanded again after %.1f ms: TRACK\n", (t - start) / 1e9, (t - mrm_entry) / 1e6);
+        }
+        if (prev != VM_TRACK && p.mode == VM_TRACK) vtrace(VT_TRACK, "TRACK at (%.0f,%.0f)", p.x, p.y);
+        int zone_now = drive && (f.reason & VELUM_R_ZONE);
+        if (zone_now != zone_on) {
+            zone_on = zone_now;
+            if (zone_now) vtrace(VT_ZONE_ON, "ZONE projection begins, constraint %d, h %.0f mm", f.active, f.h);
+            else vtrace(VT_ZONE_OFF, "ZONE projection ends, clearance %.0f mm", cl);
         }
         if (prev == VM_TRACK && p.mode == VM_DISARMED) /* the operator disarmed: not a fault */
             printf("[%8.3f s] DISARMED by the operator: braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm\n",
@@ -331,6 +378,7 @@ int main(int argc, char **argv)
                        (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
                        p.vx, p.vy, p.x, p.y, cl);
             fflush(stdout);
+            vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, hypot(p.vx, p.vy));
         }
         if (p.mode == VM_MRM && mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) { /* only after a fault */
             stop_t = t;
@@ -338,6 +386,7 @@ int main(int argc, char **argv)
             printf("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
                    (t - start) / 1e9, p.x, p.y, stop_dist, (t - mrm_entry) / 1e6, cl);
             fflush(stdout);
+            vtrace(VT_STOPPED, "STOPPED %.1f mm after braking began, clearance %.0f mm", stop_dist, cl);
         }
         prev = p.mode;
 
