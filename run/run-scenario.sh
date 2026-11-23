@@ -35,7 +35,7 @@ if [ -n "$INJECT" ]; then
       op\ *) ok=0; for try in $(seq 1 20); do
                 if "${Q[@]}" "echo ${cmd#op } > /dev/velum/operator" < /dev/null 2>/dev/null; then ok=1; break; fi; sleep 0.5; done
               echo "[inject +${at}s] operator: ${cmd#op } ($([ $ok = 1 ] && echo accepted || echo REFUSED), try $try)" | tee -a ~/velum-runs/$SCN-inject.log ;;
-      gate\ kill) "${Q[@]}" "slay -f velum-safetyd" < /dev/null; echo "[inject +${at}s] gate killed (slay velum-safetyd)" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      gate\ kill) "${Q[@]}" "slay -f velum-safetyd" < /dev/null || true; echo "[inject +${at}s] gate killed (slay velum-safetyd)" | tee -a ~/velum-runs/$SCN-inject.log ;;
       *) "${Q[@]}" "echo '$cmd' > /dev/ttyp1" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log ;;
     esac
   done < "$INJECT"
