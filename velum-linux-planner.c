@@ -44,7 +44,7 @@ int main(int argc, char **argv)
             else if (now_s() - t0 - reached_at > 1.0) break;   /* parked for 1 s: done */
         } else {
             double ux = gx / gd, uy = gy / gd;           /* straight at the bay */
-            if (feedback && o.verdict == 1 && o.active >= 0) {
+            if (feedback && (o.reason & VG_R_ZONE) && o.active >= 0) {  /* a real refusal, not a speed cap */
                 double nx = o.grad_x / 1000.0, ny = o.grad_y / 1000.0;
                 if (ux * nx + uy * ny < 0.0) {           /* the bay is behind the zone: go round it */
                     double t1x = -ny, t1y = nx, t2x = ny, t2y = -nx;
@@ -56,9 +56,10 @@ int main(int argc, char **argv)
             double sp = gd < 150.0 ? fmax(40.0, cruise * gd / 150.0) : cruise; /* ease in */
             vx = sp * ux; vy = sp * uy;
         }
-        o = vg_send(r, (int32_t)lround(vx), (int32_t)lround(vy));
+        /* Truncate toward zero so a cruise command never exceeds the speed limit by rounding. */
+        o = vg_send(r, (int32_t)vx, (int32_t)vy);
         sent++;
-        if (o.verdict != 0) corrected++;
+        if (o.reason & VG_R_ZONE) corrected++;
         if (o.active >= 0 && o.h_mm < min_h) min_h = o.h_mm;
         double t = now_s() - t0;
         if (t - last_print >= 1.0) {
@@ -69,7 +70,7 @@ int main(int argc, char **argv)
         }
         usleep(10000);
     }
-    printf("planner: done (%s): %u commands, %u corrected by QNX, %u sliding steps, min h %.0f mm, %s\n",
+    printf("planner: done (%s): %u commands, %u zone-corrected by QNX, %u sliding steps, min h %.0f mm, %s\n",
            feedback ? "feedback" : "nofeedback", sent, corrected, sliding, min_h,
            reached_at >= 0 ? "bay reached" : "bay NOT reached");
     return reached_at >= 0 ? 0 : 1;

@@ -24,12 +24,15 @@
 #define VG_VEL_X    (0x3C / 4)
 #define VG_VEL_Y    (0x40 / 4)
 #define VG_MODE     (0x44 / 4)
+#define VG_REASON   (0x48 / 4)   /* bit0 SPEED, bit1 ZONE (or wall) */
+#define VG_R_SPEED  1u
+#define VG_R_ZONE   2u
 #define VG_MAGIC_VALUE 0x56454C55u
 
 struct vg_reply {
     uint32_t count, verdict;
     int32_t active, out_vx, out_vy, h_mm, grad_x, grad_y, pos_x, pos_y, vel_x, vel_y;
-    uint32_t mode;
+    uint32_t mode, reason;
 };
 
 static inline const char *vg_verdict_name(uint32_t v)
@@ -58,7 +61,7 @@ static inline struct vg_reply vg_send(volatile uint32_t *r, int32_t vx, int32_t 
     struct vg_reply o = {
         r[VG_COUNT], r[VG_VERDICT], (int32_t)r[VG_ACTIVE], (int32_t)r[VG_OUT_VX], (int32_t)r[VG_OUT_VY],
         (int32_t)r[VG_H_MM], (int32_t)r[VG_GRAD_X], (int32_t)r[VG_GRAD_Y], (int32_t)r[VG_POS_X],
-        (int32_t)r[VG_POS_Y], (int32_t)r[VG_VEL_X], (int32_t)r[VG_VEL_Y], r[VG_MODE],
+        (int32_t)r[VG_POS_Y], (int32_t)r[VG_VEL_X], (int32_t)r[VG_VEL_Y], r[VG_MODE], r[VG_REASON],
     };
     return o;
 }

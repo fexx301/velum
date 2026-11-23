@@ -14,21 +14,21 @@ int main(int argc, char **argv)
     if (r == NULL) return 2;
     printf("linux guest: velum ready at 0x%llx\n", (unsigned long long)base);
 
-    struct { int32_t vx, vy, want_vx, want_vy; uint32_t verdict; } c[] = {
-        { 42, 0, 42, 0, 0 },              /* allowed as is */
-        { 300, 0, vmax, 0, 1 },           /* over the speed limit: capped */
-        { 0, -999, 0, -vmax, 1 },         /* over the speed limit, other axis */
-        { 0, 0, 0, 0, 0 },                /* stop */
+    struct { int32_t vx, vy, want_vx, want_vy; uint32_t verdict, reason; } c[] = {
+        { 42, 0, 42, 0, 0, 0 },                   /* allowed as is */
+        { 300, 0, vmax, 0, 1, VG_R_SPEED },       /* over the speed limit: capped, not a zone refusal */
+        { 0, -999, 0, -vmax, 1, VG_R_SPEED },     /* over the speed limit, other axis */
+        { 0, 0, 0, 0, 0, 0 },                     /* stop */
     };
     int fails = 0;
     uint32_t count0 = 0;
     for (unsigned i = 0; i < sizeof c / sizeof c[0]; i++) {
         struct vg_reply o = vg_send(r, c[i].vx, c[i].vy);
         if (i == 0) count0 = o.count - 1;
-        int ok = abs(o.out_vx - c[i].want_vx) <= 1 && abs(o.out_vy - c[i].want_vy) <= 1 && o.verdict == c[i].verdict;
+        int ok = abs(o.out_vx - c[i].want_vx) <= 1 && abs(o.out_vy - c[i].want_vy) <= 1 && o.verdict == c[i].verdict && o.reason == c[i].reason && o.active == -1;
         fails += !ok;
-        printf("%s cmd (%5d,%5d) -> out (%5d,%5d) %-9s zone %d h %d mm, cart (%d,%d) mode %u\n", ok ? "ok  " : "FAIL",
-               c[i].vx, c[i].vy, o.out_vx, o.out_vy, vg_verdict_name(o.verdict), o.active, o.h_mm, o.pos_x, o.pos_y, o.mode);
+        printf("%s cmd (%5d,%5d) -> out (%5d,%5d) %-9s reason %u active %d h %d mm, cart (%d,%d) mode %u\n", ok ? "ok  " : "FAIL",
+               c[i].vx, c[i].vy, o.out_vx, o.out_vy, vg_verdict_name(o.verdict), o.reason, o.active, o.h_mm, o.pos_x, o.pos_y, o.mode);
         if (i == sizeof c / sizeof c[0] - 1 && o.count - count0 != 4) { printf("FAIL count advanced by %u, want 4\n", o.count - count0); fails++; }
     }
     printf(fails ? "LINUX RESULT: FAIL\n" : "LINUX RESULT: PASS (2-D commands trapped by velum, answered by the QNX gate)\n");
