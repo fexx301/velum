@@ -104,6 +104,9 @@ static struct result rollout(enum kind k, const struct vp_net *net, const struct
 /* ---- training: Adam on mean squared error of the raw outputs ---- */
 static struct vp_net net, m, v;
 #define NP ((int)(sizeof(struct vp_net) / sizeof(float)))
+/* The trainer treats the net as a flat float array; the layout must stay exactly that. */
+_Static_assert(sizeof(struct vp_net) == (VP_H * VP_IN + VP_H + VP_H * VP_H + VP_H + VP_OUT * VP_H + VP_OUT) * sizeof(float),
+               "struct vp_net must be densely packed floats (498 for 11-16-16-2)");
 
 static void init_net(void)
 {
