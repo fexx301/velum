@@ -27,6 +27,7 @@
 #define VG_REASON   (0x48 / 4)   /* bit0 SPEED, bit1 ZONE (or wall) */
 #define VG_R_SPEED  1u
 #define VG_R_ZONE   2u
+#define VG_DISARMED 4u           /* verdict: gate not armed, every command answered stop */
 #define VG_MAGIC_VALUE 0x56454C55u
 
 struct vg_reply {
@@ -37,7 +38,7 @@ struct vg_reply {
 
 static inline const char *vg_verdict_name(uint32_t v)
 {
-    return v == 0 ? "PASS" : v == 1 ? "PROJECTED" : v == 2 ? "GATE_DOWN" : v == 3 ? "HOLD" : "?";
+    return v == 0 ? "PASS" : v == 1 ? "PROJECTED" : v == 2 ? "GATE_DOWN" : v == 3 ? "HOLD" : v == 4 ? "DISARMED" : "?";
 }
 
 /* Map the device; NULL (with a message) if /dev/mem or the magic is wrong. */
