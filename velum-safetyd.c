@@ -1,17 +1,22 @@
 /*
  * velum-safetyd: the QNX-host safety authority for VELUM.
  *  - A resource manager at /dev/velum/gate. vdev-velum (inside qvm) sends each guest
- *    request with devctl(DCMD_VELUM_REQUEST), i.e. QNX message passing; the reply carries
- *    the allowed command. The handler runs at the sender's priority (QNX priority
- *    inheritance on message passing).
- *  - A 1 kHz SCHED_FIFO control thread that owns a simulated cart. It follows the latest
- *    allowed command; if none arrives within stale_ms (e.g. the Linux guest crashed) it
- *    brakes to zero and holds: the minimum-risk manoeuvre (MRM).
- * The cart advances by the actual time between updates, so a pause in the host shows up
- * as distance travelled. The loop is paced by a periodic kernel timer pulse. Timing figures describe whatever runs this QNX instance; in a VM
- * they describe the VM, not real hardware. Exit 0 only if the run passes.
+ *    request with devctl(DCMD_VELUM_REQUEST), i.e. QNX message passing. The reply carries
+ *    the allowed velocity, the verdict, the binding keep-out zone, its barrier value and
+ *    refusal direction, and the cart's state. The handler runs at the sender's priority
+ *    (QNX priority inheritance on message passing).
+ *  - A 1 kHz SCHED_FIFO control thread, paced by a periodic kernel timer pulse, that owns
+ *    a simulated 2-D cart. Every tick it re-applies the CBF filter to the latest request
+ *    against the cart's current state, so safety holds between requests too. If no request
+ *    arrives within stale_ms (e.g. the Linux guest crashed) it brakes to zero and holds:
+ *    the minimum-risk manoeuvre (MRM).
+ * The cart advances by the actual time between updates. Timing figures describe whatever
+ * runs this QNX instance; in a VM they describe the VM, not real hardware.
+ * Exit 0 only if the run passes (cart moved, MRM, stopped, never in a zone, never over vmax).
  *
- * Usage: velum-safetyd [seconds=40] [stale_ms=50] [limit=100] [amax=500]
+ * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500]
+ * Scene: loading-bay task, arena 2000 x 1000 mm, cart starts at (150, 500),
+ *        one keep-out zone r=200 at (1000, 500) across the straight route.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -30,20 +35,31 @@
 #include <unistd.h>
 #include "velum_gate.h"
 
-static double g_seconds = 40.0, g_stale_ms = 50.0, g_limit = 100.0, g_amax = 500.0;
+static double g_seconds = 40.0, g_stale_ms = 50.0;
+static struct velum_params g_k = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
+static const struct velum_scene g_scene = { 1, { { 1000.0, 500.0, 200.0 } } };
 
-/* Latest request handled by the gate; shared by the resmgr handler and the control thread.
- * QNX mutexes use priority inheritance by default. */
+/* Shared between the resmgr handler and the control thread (QNX mutexes use priority
+ * inheritance by default): the latest raw request and the cart's latest state. */
 static pthread_mutex_t g_mtx = PTHREAD_MUTEX_INITIALIZER;
-static int32_t g_out;
-static uint32_t g_verdict, g_count;
-static uint64_t g_cmd_t;
+static double g_req_x, g_req_y;
+static uint32_t g_count;
+static uint64_t g_req_t;
+static struct velum_plant2 g_cart = { 150.0, 500.0, 0.0, 0.0, VM_MRM };
 
 static uint64_t now_ns(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+static int32_t clamp_i32(double v)
+{
+    if (!(v == v)) return 0;               /* NaN */
+    if (v > 2.0e9) return 2000000000;
+    if (v < -2.0e9) return -2000000000;
+    return (int32_t)lround(v);
 }
 
 /* ---- resource manager: /dev/velum/gate ---- */
@@ -58,18 +74,29 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     if (ctp->size < (ssize_t)(sizeof msg->i + sizeof(struct velum_req))) return EBADMSG;
 
     struct velum_req *r = _DEVCTL_DATA(msg->i);
-    uint32_t verdict;
-    int32_t out = velum_clamp(r->cmd, (int32_t)g_limit, &verdict);
-
     pthread_mutex_lock(&g_mtx);
-    g_out = out;
-    g_verdict = verdict;
+    struct velum_plant2 cart = g_cart;
+    g_req_x = r->cmd_vx;
+    g_req_y = r->cmd_vy;
     g_count++;
-    g_cmd_t = now_ns();
-    r->count = g_count;
+    g_req_t = now_ns();
+    uint32_t count = g_count;
     pthread_mutex_unlock(&g_mtx);
-    r->out = out;
-    r->verdict = verdict;
+
+    struct velum_filter_out f = velum_filter(&cart, &g_scene, &g_k, r->cmd_vx, r->cmd_vy);
+    r->out_vx = clamp_i32(f.ux);
+    r->out_vy = clamp_i32(f.uy);
+    r->verdict = f.verdict;
+    r->count = count;
+    r->active = f.active;
+    r->h_mm = clamp_i32(f.h);
+    r->grad_x = clamp_i32(f.gx * 1000.0);
+    r->grad_y = clamp_i32(f.gy * 1000.0);
+    r->pos_x = clamp_i32(cart.x);
+    r->pos_y = clamp_i32(cart.y);
+    r->vel_x = clamp_i32(cart.vx);
+    r->vel_y = clamp_i32(cart.vy);
+    r->mode = (uint32_t)cart.mode;
 
     memset(&msg->o, 0, sizeof msg->o);
     msg->o.nbytes = sizeof *r;
@@ -112,14 +139,19 @@ static int start_gate(void)
 
 /* ---- control loop ---- */
 
+static const char *verdict_name(uint32_t v)
+{
+    return v == VELUM_PASS ? "PASS" : v == VELUM_PROJECTED ? "PROJ" : v == VELUM_HOLD ? "HOLD" : "?";
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) g_seconds = atof(argv[1]);
     if (argc > 2) g_stale_ms = atof(argv[2]);
-    if (argc > 3) g_limit = atof(argv[3]);
-    if (argc > 4) g_amax = atof(argv[4]);
-    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_limit >= 0.0) || !(g_amax > 0.0)) {
-        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [limit>=0] [amax>0]\n");
+    if (argc > 3) g_k.vmax = atof(argv[3]);
+    if (argc > 4) g_k.amax = atof(argv[4]);
+    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0)) {
+        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0]\n");
         return 2;
     }
     const uint64_t period = 1000000ull; /* 1 ms */
@@ -133,15 +165,8 @@ int main(int argc, char **argv)
 
     struct sched_param sp = { .sched_priority = 40 };
     if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) fprintf(stderr, "warning: SCHED_FIFO not set\n");
-    printf("velum-safetyd: gate %s up; 1 kHz SCHED_FIFO %d, kernel tick %u ns%s, stale %.0f ms, limit %.0f, amax %.0f, %.0f s\n",
-           VELUM_GATE_PATH, sp.sched_priority, (unsigned)cp.nsec, tick_set ? "" : " (unchanged)",
-           g_stale_ms, g_limit, g_amax, g_seconds);
-    fflush(stdout);
 
-    struct velum_plant p = { 0, 0, VM_MRM };
-    const double cps = (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec;
-    /* Periodic kernel timer -> pulse every period; the loop blocks in MsgReceivePulse.
-     * One pulse per period, so the loop can't slip a period through sleep phase. */
+    /* Periodic kernel timer -> pulse every period; the loop blocks in MsgReceivePulse. */
     int chid = ChannelCreate(0);
     int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
     struct sigevent ev;
@@ -152,22 +177,32 @@ int main(int argc, char **argv)
         perror("periodic timer");
         return 2;
     }
+    printf("velum-safetyd: gate %s up; 1 kHz SCHED_FIFO %d (timer pulse), kernel tick %u ns%s, stale %.0f ms\n",
+           VELUM_GATE_PATH, sp.sched_priority, (unsigned)cp.nsec, tick_set ? "" : " (unchanged)", g_stale_ms);
+    printf("velum-safetyd: CBF vmax %.0f mm/s, amax %.0f mm/s^2, alpha %.1f /s, dt_max %.0f ms; zone (%.0f,%.0f) r %.0f; cart at (%.0f,%.0f)\n",
+           g_k.vmax, g_k.amax, g_k.alpha, g_k.dt_max * 1e3, g_scene.z[0].cx, g_scene.z[0].cy, g_scene.z[0].r,
+           g_cart.x, g_cart.y);
+    fflush(stdout);
+
+    struct velum_plant2 p = g_cart;
+    const double cps = (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec;
     uint64_t start = now_ns(), end = start + (uint64_t)(g_seconds * 1e9);
     uint64_t prev_t = start, updates = 0, missed = 0, max_jitter = 0, max_gap = 0, last_print = start;
     uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0;
-    double max_compute_us = 0.0, x_at_mrm = 0.0, stop_dist = 0.0;
-    unsigned mrm_episodes = 0, resumed = 0;
-    uint32_t count = 0, verdict = 0;
-    int32_t out = 0;
+    double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
+    unsigned mrm_episodes = 0, resumed = 0, projected_ticks = 0;
+    uint32_t count = 0;
     int tracked = 0, overspeed = 0;
     enum velum_mode prev = VM_MRM;
+    struct velum_filter_out f = { 0, 0, VELUM_PASS, -1, INFINITY, 0, 0 };
 
     for (;;) {
         struct _pulse pulse;
         if (MsgReceivePulse(chid, &pulse, sizeof pulse, NULL) == -1) { if (errno == EINTR) continue; perror("MsgReceivePulse"); break; }
         uint64_t c0 = ClockCycles();
         pthread_mutex_lock(&g_mtx);
-        out = g_out; verdict = g_verdict; count = g_count; last_cmd_t = g_cmd_t;
+        double rx = g_req_x, ry = g_req_y;
+        count = g_count; last_cmd_t = g_req_t;
         pthread_mutex_unlock(&g_mtx);
         uint64_t t = now_ns(); /* after the snapshot; velum_age() also guards the race */
         if (t >= end) break;
@@ -179,8 +214,17 @@ int main(int argc, char **argv)
         updates++;
 
         int fresh = last_cmd_t != 0 && velum_age(t, last_cmd_t) <= (uint64_t)(g_stale_ms * 1e6);
-        velum_step(&p, (double)out, fresh, g_amax, (double)gap / 1e9); /* real elapsed time */
-        if (fabs(p.v) > g_limit + 1e-6) overspeed++;
+        f = velum_filter(&p, &g_scene, &g_k, rx, ry);           /* re-applied every tick */
+        if (fresh && f.verdict != VELUM_PASS) projected_ticks++;
+        double ox = p.x, oy = p.y;
+        velum_step2(&p, f.ux, f.uy, fresh, g_k.amax, (double)gap / 1e9); /* real elapsed time */
+        path += hypot(p.x - ox, p.y - oy);
+        double cl = velum_clearance(&p, &g_scene);
+        if (cl < min_clear) min_clear = cl;
+        if (hypot(p.vx, p.vy) > g_k.vmax + 1e-6) overspeed++;
+        pthread_mutex_lock(&g_mtx);
+        g_cart = p;
+        pthread_mutex_unlock(&g_mtx);
         double compute_us = (double)(ClockCycles() - c0) * 1e6 / cps;
         if (compute_us > max_compute_us) max_compute_us = compute_us;
 
@@ -192,48 +236,49 @@ int main(int argc, char **argv)
         if (prev == VM_TRACK && p.mode == VM_MRM) {
             mrm_entry = t;
             stop_t = 0;
-            x_at_mrm = p.x;
+            x_at_mrm = p.x; y_at_mrm = p.y;
             mrm_episodes++;
-            printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from v=%.1f\n",
-                   (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9, p.v);
+            printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm\n",
+                   (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
+                   p.vx, p.vy, p.x, p.y, cl);
             fflush(stdout);
         }
-        if (mrm_entry && !stop_t && fabs(p.v) < 1e-9) {
+        if (mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) {
             stop_t = t;
-            stop_dist = fabs(p.x - x_at_mrm);
-            printf("[%8.3f s] MRM: stopped and holding at x=%.1f mm, %.1f mm after braking began (%.1f ms)\n",
-                   (t - start) / 1e9, p.x, stop_dist, (t - mrm_entry) / 1e6);
+            stop_dist = hypot(p.x - x_at_mrm, p.y - y_at_mrm);
+            printf("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
+                   (t - start) / 1e9, p.x, p.y, stop_dist, (t - mrm_entry) / 1e6, cl);
             fflush(stdout);
         }
         prev = p.mode;
 
-        if (t - last_print >= 1000000000ull) {
+        if (t - last_print >= 500000000ull) {
             last_print = t;
-            printf("[%8.3f s] %-5s cmd %5d %s v %7.1f x %8.1f gate reqs %5u age %7.1f ms | max gap %.2f ms, missed %llu\n",
-                   (t - start) / 1e9, p.mode == VM_TRACK ? "TRACK" : "MRM", out,
-                   verdict ? "PROJ" : "PASS", p.v, p.x, count,
-                   last_cmd_t ? velum_age(t, last_cmd_t) / 1e6 : -1.0, max_gap / 1e6, (unsigned long long)missed);
+            printf("[%8.3f s] %-5s pos (%6.0f,%5.0f) v (%6.1f,%6.1f) req (%5.0f,%5.0f) -> u (%6.1f,%6.1f) %s h %7.1f clear %6.1f reqs %u\n",
+                   (t - start) / 1e9, p.mode == VM_TRACK ? "TRACK" : "MRM", p.x, p.y, p.vx, p.vy, rx, ry,
+                   f.ux, f.uy, verdict_name(f.verdict), f.h, cl, count);
             fflush(stdout);
         }
     }
 
+    timer_delete(tid);
     if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
     uint64_t done = now_ns();
     double ran = (done - start) / 1e9;
     double mrm_delay = mrm_entry ? velum_age(mrm_entry, last_cmd_t) / 1e6 : -1.0;
     double held_s = stop_t ? (done - stop_t) / 1e9 : 0.0;
-    int pass = tracked && mrm_entry && stop_t && !overspeed && fabs(p.v) < 1e-9
+    int pass = tracked && mrm_entry && stop_t && !overspeed && hypot(p.vx, p.vy) < 1e-9 && min_clear >= 0.0
                && mrm_delay <= g_stale_ms + max_gap / 1e6 + 1.0 && held_s >= 1.0;
-    timer_delete(tid);
     printf("SUMMARY timing: ran %.2f s, %llu updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) %llu, "
            "max gap between updates %.2f ms, max jitter %.0f us, max compute %.1f us\n",
            ran, (unsigned long long)updates, (unsigned long long)missed,
            max_gap / 1e6, max_jitter / 1e3, max_compute_us);
-    printf("SUMMARY safety: tracked %s, gate requests %u, MRM episodes %u (%u resumed), final MRM %.1f ms after last command, "
-           "stopped %.1f ms / %.1f mm after braking began, held %.1f s, overspeed updates %d, final v %.3f\n",
-           tracked ? "yes" : "no", count, mrm_episodes, resumed, mrm_delay,
-           stop_t ? (stop_t - mrm_entry) / 1e6 : -1.0, stop_dist, held_s, overspeed, p.v);
-    printf(pass ? "SAFETYD RESULT: PASS (gate answered the guest; loop kept running and brought the cart to a safe stop after commands stopped)\n"
+    printf("SUMMARY safety: tracked %s, gate requests %u, corrected ticks %u, path %.0f mm, min clearance %.1f mm, "
+           "MRM episodes %u (%u resumed), final MRM %.1f ms after last command, stopped %.1f ms / %.1f mm after braking began, "
+           "held %.1f s, overspeed updates %d, final pos (%.0f,%.0f)\n",
+           tracked ? "yes" : "no", count, projected_ticks, path, min_clear, mrm_episodes, resumed, mrm_delay,
+           stop_t ? (stop_t - mrm_entry) / 1e6 : -1.0, stop_dist, held_s, overspeed, p.x, p.y);
+    printf(pass ? "SAFETYD RESULT: PASS (cart moved under the planner, never entered the keep-out zone, and stopped safely after commands stopped)\n"
                 : "SAFETYD RESULT: FAIL\n");
     return pass ? 0 : 1;
 }

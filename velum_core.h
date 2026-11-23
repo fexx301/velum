@@ -12,15 +12,21 @@ static inline int32_t velum_clamp(int32_t cmd, int32_t limit, uint32_t *verdict)
     return cmd;
 }
 
-/* One request through the gate: the vdev sends cmd, velum-safetyd fills in the rest. */
+/* One request through the gate (2-D): the vdev sends cmd_v*, velum-safetyd fills in the rest. */
 #define VELUM_PASS       0u
 #define VELUM_PROJECTED  1u
 #define VELUM_GATE_DOWN  2u  /* gate unreachable or timed out: vdev answers out = 0 (stop) */
 struct velum_req {
-    int32_t  cmd;      /* proposed velocity from the guest, mm/s */
-    int32_t  out;      /* velocity the gate allows */
-    uint32_t verdict;  /* VELUM_PASS / VELUM_PROJECTED / VELUM_GATE_DOWN */
-    uint32_t count;    /* requests the gate has handled */
+    int32_t  cmd_vx, cmd_vy;    /* proposed velocity from the guest, mm/s */
+    int32_t  out_vx, out_vy;    /* velocity the gate allows, mm/s */
+    uint32_t verdict;           /* VELUM_PASS / VELUM_PROJECTED / VELUM_GATE_DOWN / VELUM_HOLD */
+    uint32_t count;             /* requests the gate has handled */
+    int32_t  active;            /* binding (or tightest) keep-out zone, -1 if none */
+    int32_t  h_mm;              /* its barrier value, mm */
+    int32_t  grad_x, grad_y;    /* its outward normal x1000: the refusal direction */
+    int32_t  pos_x, pos_y;      /* cart position at the request, mm */
+    int32_t  vel_x, vel_y;      /* cart velocity at the request, mm/s */
+    uint32_t mode;              /* 0 TRACK, 1 MRM */
 };
 
 /* Age of a timestamp; 0 if it is newer than 'now' (it can be: another CPU may publish
