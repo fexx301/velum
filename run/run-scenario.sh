@@ -1,17 +1,20 @@
 #!/bin/bash
 # Run one VELUM scenario on the QNX host VM (booted with run-host.sh, ssh on localhost:2222).
 # Usage (on the dev host): run/run-scenario.sh <ai|faults|deliver|nofeedback|crash> [safetyd_seconds=70] [inject_file|-] [map=bay]
-# inject_file lines: <seconds after the guest starts> <command>; each is written to /dev/ttyp1 on the
-# QNX host, i.e. the guest's ttyS1 fault channel.
+# inject_file lines: <seconds after the guest starts> <command>. 'op <arm|disarm>' goes to the operator node
+# /dev/velum/operator (retried while the gate refuses to arm); 'gate <kill>' slays velum-safetyd; anything else is
+# written to /dev/ttyp1 on the QNX host, i.e. the guest's ttyS1 fault channel. With no inject file, the default
+# run/arm.txt arms the gate once the planner is up.
 # Expects ~/velum/x86_64/{vdev-velum.so,velum-safetyd}, ~/linuxguest/{bzImage,initrd.cpio.gz,lv2.conf}.
 # Writes ~/velum-runs/<scenario>-<map>-safetyd.out and -qvm.out (and <scenario>-safetyd.out for compatibility).
 set -euo pipefail
 SCN=${1:?scenario}; SECS=${2:-70}; INJECT=${3:-}; [ "$INJECT" = - ] && INJECT=; MAP=${4:-bay}
+[ -z "$INJECT" ] && INJECT=$(dirname "$0")/arm.txt
 Q=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1)
 H=(-P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 mkdir -p ~/velum-runs; rm -f ~/velum-runs/$SCN-inject.log
 sed "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
-"${Q[@]}" "slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
+"${Q[@]}" "rm -f /dev/shmem/velum-actuator /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
 # Copy binaries only if they changed: a dying qvm can keep the old .so mapped (busy) for a while.
 for f in vdev-velum.so velum-safetyd; do
   if [ "$(cksum < ~/velum/x86_64/$f)" != "$("${Q[@]}" "cksum < /data/hypervisor/$f 2>/dev/null")" ]; then
@@ -19,15 +22,22 @@ for f in vdev-velum.so velum-safetyd; do
   fi
 done
 scp -q "${H[@]}" ~/linuxguest/bzImage ~/linuxguest/initrd.cpio.gz root@127.0.0.1:/dev/shmem/
+scp -q "${H[@]}" "$(dirname "$0")/velum-supervise.sh" root@127.0.0.1:/data/hypervisor/
 scp -q "${H[@]}" /tmp/lv2-$SCN.conf root@127.0.0.1:/dev/shmem/lv2.conf
-"${Q[@]}" "cd /dev/shmem; (nohup /data/hypervisor/velum-safetyd $SECS 150 150 500 $MAP > sd.out 2>&1 &); sleep 2;
+"${Q[@]}" "cd /dev/shmem; (nohup sh /data/hypervisor/velum-supervise.sh $SECS 150 150 500 $MAP >> sd.out 2>&1 &); sleep 2;
   (LD_LIBRARY_PATH=/data/hypervisor:\$LD_LIBRARY_PATH nohup qvm @/dev/shmem/lv2.conf > qvm.out 2>&1 &)"
 T0=$(date +%s.%N)
 if [ -n "$INJECT" ]; then
   while read -r at cmd; do   # the ssh below gets /dev/null as stdin, or it would consume this file
     [ -z "$at" ] || [ "${at:0:1}" = "#" ] && continue
     while [ "$(echo "$(date +%s.%N) - $T0 < $at" | bc)" = 1 ]; do sleep 0.1; done
-    "${Q[@]}" "echo '$cmd' > /dev/ttyp1" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log
+    case "$cmd" in
+      op\ *) ok=0; for try in $(seq 1 20); do
+                if "${Q[@]}" "echo ${cmd#op } > /dev/velum/operator" < /dev/null 2>/dev/null; then ok=1; break; fi; sleep 0.5; done
+              echo "[inject +${at}s] operator: ${cmd#op } ($([ $ok = 1 ] && echo accepted || echo REFUSED), try $try)" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      gate\ kill) "${Q[@]}" "slay -f velum-safetyd" < /dev/null; echo "[inject +${at}s] gate killed (slay velum-safetyd)" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      *) "${Q[@]}" "echo '$cmd' > /dev/ttyp1" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log ;;
+    esac
   done < "$INJECT"
 fi
 "${Q[@]}" "cd /dev/shmem; n=0; while [ \$n -lt $((SECS / 3 + 20)) ] && ! grep -q 'CRASH RESULT' sd.out; do n=\$((n+1)); sleep 3; done; slay -f qvm-vmx 2>/dev/null; true"

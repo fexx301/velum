@@ -1,0 +1,2 @@
+# Default schedule: arm the gate once the planner is sending (it starts ~7.5 s after the guest)
+9 op arm
