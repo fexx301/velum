@@ -15,7 +15,7 @@ Result on 2026-11-23: **PASS on x86_64**, in nested virtualization on the dev se
 - `velum-guest-test.c`: runs inside the QNX guest and exits 0 only if every case matches.
 - `velum-linux-test.c`: the same check from a Linux guest, through `/dev/mem`.
 - `velum-linux-planner.c`: the Linux-guest planner. It streams velocity proposals every 10 ms, half of them over the limit.
-- `velum-safetyd.c` (step 2, compiles, **not yet run**): the QNX-host safety authority. It's a resource manager at `/dev/velum/gate` that answers `devctl(DCMD_VELUM_REQUEST)`, plus the 1 kHz SCHED_FIFO loop that owns the simulated cart and performs the MRM when commands go stale. It replaces `velum-ctl.c` and the `/velum` shared memory; the evidence logs below came from that earlier version.
+- `velum-safetyd.c` (step 2, tested): the QNX-host safety authority. It's a resource manager at `/dev/velum/gate` that answers `devctl(DCMD_VELUM_REQUEST)`, plus the 1 kHz SCHED_FIFO loop (paced by a periodic kernel timer pulse) that owns the simulated cart and performs the MRM when commands go stale. It replaces `velum-ctl.c` and the `/velum` shared memory; the evidence logs below came from that earlier version.
 - `velum_gate.h`: the gate path and the devctl command.
 - `run/`: QEMU launcher, guest image snippets and the qvm config lines used.
 
@@ -54,6 +54,12 @@ qcc -Vgcc_ntox86_64 -Wall -static -o x86_64/velum-guest-test-static velum-guest-
 - The run reports missed deadlines, max gap between updates, max wake-up lateness, compute time (ClockCycles) and stopping distance.
 
 Result (VM, 1 ms kernel tick): 798 of about 40,000 periods missed (2%), max gap 2.43 ms, max wake-up lateness 2.3 ms, max compute 64 µs, 0 overspeed. A planted stale `/velum` (no magic, odd seq) kept the cart braked until velum reset it, so the loop fails safe. After the Linux crash: MRM 150.9 ms after the last command, stopped in 62 ms / 0.9 mm, held 20.9 s. The host self-check covers the age guard, the seqlock round trip, the dead-writer case and the magic check.
+
+## Step 2: the safety authority as a QNX resource manager (2026-11-23): PASS
+velum is now a thin proxy. Each guest command goes by message passing (`devctl`, with a 10 ms `TimerTimeout`) to `velum-safetyd` at `/dev/velum/gate`, and the reply is what the guest reads back. The shared-memory hand-off is gone.
+- **Run A** (`evidence/step2-gate-run-a-2026-11-23.log`): the Linux test passed through the gate, with a round trip of 76 to 220 µs in the VM. MRM and hold after the crash. This run exposed that sleep-to-deadline pacing ran at 500 Hz under a 1 ms kernel tick.
+- **Run B** (`evidence/step2-gate-down-run-b-2026-11-23.log`): `velum-safetyd` not running. Every guest command, including ±250, was answered out=0 / `GATE_DOWN`. The guest's self-test reports FAIL as intended, because there's no authority to answer.
+- **Run C** (`evidence/step2-gate-pulse-timer-run-c-2026-11-23.log`): the loop is paced by a periodic timer pulse (`timer_create` + `MsgReceivePulse`). Crash at -99.3 mm/s: MRM 151.1 ms after the last command, stopped in 198.8 ms / 9.8 mm (v²/2a = 9.86 mm), 0 overspeed. In the nested VM, 36,317 updates ran in 40 s (91%), with 3,742 gaps over 1.5 ms (max 6.37 ms) and max compute 27.8 µs. The misses occur before any guest load, so they're VM scheduling noise, and no hardware timing claim is made.
 
 ## Known limits
 - At this nesting depth (AWS Nitro → KVM → QNX qvm → QNX guest), stock qvm crashes with "Memory fault" when the guest starts networking. The crash happens without velum loaded too, so it's an environment issue, not caused by this vdev.
