@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     struct { int32_t vx, vy, want_vx, want_vy; uint32_t verdict, reason; } c[] = {
         { 42, 0, 42, 0, 0, 0 },                   /* allowed as is */
         { 300, 0, vmax, 0, 1, VG_R_SPEED },       /* over the speed limit: capped, not a zone refusal */
-        { 0, -999, 0, -vmax, 1, VG_R_SPEED },     /* over the speed limit, other axis */
+        { 0, -300, 0, -vmax, 1, VG_R_SPEED },     /* over the speed limit, other axis (and still safe w.r.t. the floor wall) */
         { 0, 0, 0, 0, 0, 0 },                     /* stop */
     };
     int fails = 0;
