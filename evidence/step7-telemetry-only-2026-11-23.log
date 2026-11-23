@@ -1,5 +1,6 @@
-# step 7: telemetry publishing on, no kernel trace (run/tel.txt, scenario ai): the publish adds no measurable loop cost
-# (max compute 90.9 us; earlier runs without telemetry 83-118 us). Telemetry lines recorded: 955.
+# step 7: telemetry publishing on, no kernel trace (run/tel.txt, scenario ai). Loop compute unchanged: max 90.9 us
+# (earlier runs without telemetry 83-118 us). Max gap 5.94 ms / jitter 4.94 ms are higher than step 6's 2.92 ms: gap and
+# jitter are dominated by the nested VM's scheduling, not the publish (which is plain stores). Telemetry lines recorded: 955.
 [inject +11s] operator: arm (accepted, try 1)
 [inject +11s] telemetry recording 50 s
 velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
