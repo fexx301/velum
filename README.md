@@ -19,25 +19,27 @@ Linux guest (planner)                    QNX host
   reads OUT_V*, VERDICT, ZONE, H, ◀───────── reply latched in the vdev
   refusal direction, cart state
 ```
-- **Safety rule.** For each circular keep-out zone, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the velocity nearest the request with n·u ≥ −α·h for every zone and |u| ≤ v_max. If the gate is unreachable, the vdev answers "stop".
-- **Feedback.** Each reply tells the planner which zone bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
+- **Safety rule.** For each circular keep-out zone and each arena wall, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the exact Euclidean projection of the request onto {n·u ≥ −α·h for every constraint, |u| ≤ v_max}. If the gate is unreachable, the vdev answers "stop".
+- **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
 ## Results so far (2026-11-23, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
-| Deliver | The feedback planner drives round the keep-out zone to the loading bay, with min clearance 16.6 mm and 135/719 commands corrected. After parking, Linux is crashed: the cart brakes and holds | `step3-scenario-deliver` |
-| Crash mid-route | Linux is killed while the cart slides past the zone at 120.6 mm/s, 68.8 mm from its edge. MRM comes 150.8 ms after the last command, and the cart stops in 14.5 mm, 55.7 mm clear | `step3-scenario-crash` |
-| No feedback | A planner that ignores the corrections still reaches the bay (the CBF slides it round), but takes about 40% longer, has 662/971 commands corrected and keeps 1.5 mm clearance. It deadlocks only when exactly head-on (host simulation) | `step3-scenario-nofeedback` |
+| Deliver | The feedback planner reaches the loading bay round the keep-out zone with 1 zone refusal (34 corrected ticks) and min clearance 65.3 mm. After parking, Linux is crashed: the cart brakes and holds | `step3b-scenario-deliver` |
+| Crash mid-route | Linux is killed while the cart slides past the zone at 148.8 mm/s, 71.7 mm from its edge. MRM comes 150.5 ms after the last command; the cart stops in 22.1 mm (v²/2a) and holds 74.7 mm clear | `step3b-scenario-crash` |
+| No feedback | A planner ignoring the corrections reaches the bay 32% later, with 354 zone refusals (7,783 ticks), pinned to the margin at 1.5 mm. Exactly head-on it deadlocks (host simulation) | `step3b-scenario-nofeedback` |
 | Gate down | With `velum-safetyd` not running, every command is answered "stop" (`GATE_DOWN`) | `step2-gate-down-run-b`, `step2-audit-gate-down-run-b2` |
-| Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at zones), random update gaps up to 10 ms: min clearance 2.5 mm. A mutant without the gap margin breaches it | `test_core.c` |
+| Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 3.2 mm. A mutant without the gap margin breaches it | `test_core.c` |
 
-Timing in the nested VM: about 20 to 30 missed 1 ms updates per minute, a max gap of 6.4 ms and max compute of 53 µs per tick. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
+Timing in the nested VM: about 10 to 60 missed 1 ms updates per 70 s, a max gap of 3.2 ms in these runs (6.4 ms seen earlier), and max compute of 88 µs per tick. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
+
+The earlier `step3-scenario-*` logs are superseded. A rounding bug made the planner take speed caps for zone refusals, which caused an early detour and inflated the no-feedback correction counts. The filter also wasn't an exact projection at the speed limit. Both are fixed, and the old logs are kept as history.
 
 ## Files
 - `vdev-velum.c`: the virtual device. The guest stages `CMD_VX/CMD_VY` and writes `COMMIT`; the vdev forwards the command to the gate and latches the full reply (register map at the top of the file).
 - `velum-safetyd.c`: the safety authority. It's a resource manager at `/dev/velum/gate` plus the 1 kHz control loop, and it prints separate SAFETY and CRASH verdicts.
 - `velum_core.h`: the shared pure logic (2-D cart, zones, CBF filter, barrier, gate request type). `velum_gate.h` holds the devctl command.
-- `velum_guest.h`, `velum-linux-test.c`, `velum-linux-planner.c`: the Linux-guest side (register map, gate check, loading-bay planner with `feedback` / `nofeedback` modes).
+- `velum_guest.h`, `velum-linux-test.c`, `velum-linux-planner.c`: the Linux-guest side (register map, gate check, loading-bay planner with `feedback` (sticky sliding on a real zone refusal) / `nofeedback` modes).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `run/`: QEMU launcher, guest init (`velum_scenario=deliver|nofeedback|crash`), qvm config, `run-scenario.sh`.
 - `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 3).
@@ -64,4 +66,5 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
 - If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code). A gate crashing and restarting mid-run is untested.
 - The planner's steering is a hand-written rule. A small learned policy is the next step. There's no visual cockpit yet.
+- The comparison numbers above come from single runs in a noisy VM. Step 5 measures them over many runs and maps in a host harness using the same core.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
