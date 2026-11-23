@@ -29,7 +29,7 @@ static struct sim_task map_task(const char *map, double sy)
     return t;
 }
 
-struct agg { int n, reached, interventions, flips; double tsum, stopped, worst; };
+struct agg { int n, reached, interventions, flips; double tsum, tpen, stopped, worst; };
 
 static uint64_t rng;
 static double urand(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (rng >> 11) * (1.0 / 9007199254740992.0); }
@@ -41,17 +41,18 @@ int main(void)
     const enum sim_planner pl[] = { SIM_EXPERT, SIM_NOFB, SIM_EXPERT, SIM_NET };
     const enum sim_safety sf[] = { SAFETY_ESTOP, SAFETY_CBF, SAFETY_CBF, SAFETY_CBF };
     const int runs = 50;
-    printf("| map | controller | reached | mean time to bay (s) | mean time stopped (s) | interventions / run | min clearance (mm) | side flips | head-on (y=500) |\n");
-    printf("|---|---|---|---|---|---|---|---|---|\n");
+    printf("| map | controller | reached | mean time, reached runs (s) | mean time, timeouts = 60 s | mean time stopped (s) | interventions / run | min clearance (mm) | side flips | head-on (y=500) |\n");
+    printf("|---|---|---|---|---|---|---|---|---|---|\n");
     for (int m = 0; m < 5; m++) {
         for (int c = 0; c < 4; c++) {
-            struct agg a = { 0, 0, 0, 0, 0, 0, INFINITY };
+            struct agg a = { 0, 0, 0, 0, 0, 0, 0, INFINITY };
             rng = 0x9E3779B97F4A7C15ull + (uint64_t)m;               /* same starts for every controller */
             for (int i = 0; i < runs; i++) {
                 struct sim_task t = map_task(maps[m], 500.0 + (urand() * 2 - 1) * 150.0);
                 struct sim_result r = sim_run(pl[c], sf[c], &VP_NET, &t, &K, 150.0, 60.0, NULL, 1);
                 a.n++; a.reached += r.reached; a.interventions += r.interventions; a.flips += r.side_flips;
                 if (r.reached) a.tsum += r.time_s;
+                a.tpen += r.reached ? r.time_s : 60.0;
                 a.stopped += r.stopped_s;
                 if (r.min_clear < a.worst) a.worst = r.min_clear;
             }
@@ -62,8 +63,8 @@ int main(void)
             else snprintf(head, sizeof head, "held (%.1f s stopped)", hr.stopped_s);
             char mean_t[32];
             if (a.reached) snprintf(mean_t, sizeof mean_t, "%.2f", a.tsum / a.reached); else snprintf(mean_t, sizeof mean_t, "-");
-            printf("| %s | %s | %d/%d | %s | %.2f | %.1f | %.1f | %d | %s |\n", maps[m], names[c], a.reached, a.n, mean_t,
-                   a.stopped / a.n, (double)a.interventions / a.n, a.worst, a.flips, head);
+            printf("| %s | %s | %d/%d | %s | %.2f | %.2f | %.1f | %.1f | %d | %s |\n", maps[m], names[c], a.reached, a.n, mean_t,
+                   a.tpen / a.n, a.stopped / a.n, (double)a.interventions / a.n, a.worst, a.flips, head);
         }
     }
     return 0;
