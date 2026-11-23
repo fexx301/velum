@@ -327,7 +327,7 @@ int main(int argc, char **argv)
             stop_t = 0;
             x_at_mrm = p.x; y_at_mrm = p.y;
             mrm_episodes++;
-            printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; latched DISARMED until re-armed\n",
+            printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; fault latched (MRM) until re-armed\n",
                        (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
                        p.vx, p.vy, p.x, p.y, cl);
             fflush(stdout);
