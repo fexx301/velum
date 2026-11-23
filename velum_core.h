@@ -145,6 +145,8 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
         o.ux = an[w][0] * sp_out; o.uy = an[w][1] * sp_out;
         o.verdict = VELUM_HOLD;
     }
+    /* Note for displays: on an exact boundary the answer can be PASS with active >= 0 and no ZONE
+     * reason (the request was already just safe). Treat a refusal as (reason & ZONE) && active >= 0. */
     double tight = INFINITY;                                   /* binding constraint at the answer, if any */
     for (int i = 0; i < n; i++) {
         double slack = an[i][0] * o.ux + an[i][1] * o.uy - b[i];
