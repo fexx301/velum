@@ -30,7 +30,7 @@ int main(int argc, char **argv)
         int32_t out = (int32_t)r[1];
         if (r[2]) proj++; else pass++;
         if (i % 100 == 50) /* sine peaks, so projections show */
-            printf("planner: step %4d proposed %5d -> allowed %5d (%s)\n", i, cmd, out, r[2] ? "PROJECTED" : "PASS");
+            printf("planner: step %4d proposed %5d -> allowed %5d (%s)\n", i, cmd, out, r[2] == 0 ? "PASS" : r[2] == 1 ? "PROJECTED" : "GATE_DOWN");
         usleep(10000);
     }
     printf("planner: done, %d commands, %d PASS, %d PROJECTED\n", steps, pass, proj);

@@ -34,7 +34,8 @@ int main(int argc, char **argv)
         uint32_t v = r[2];
         int ok = out == c[i].want && v == c[i].verdict;
         fails += !ok;
-        printf("%s cmd %6d -> out %6d verdict %s\n", ok ? "ok  " : "FAIL", c[i].cmd, out, v ? "PROJECTED" : "PASS");
+        printf("%s cmd %6d -> out %6d verdict %s\n", ok ? "ok  " : "FAIL", c[i].cmd, out,
+               v == 0 ? "PASS" : v == 1 ? "PROJECTED" : v == 2 ? "GATE_DOWN" : "?");
     }
     if (r[3] - count0 != 4) { printf("FAIL count advanced by %u, want 4\n", r[3] - count0); fails++; }
     printf(fails ? "LINUX RESULT: FAIL\n" : "LINUX RESULT: PASS (Linux guest writes trapped and answered by QNX host vdev)\n");
