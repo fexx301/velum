@@ -25,5 +25,11 @@ vdev hpet
         intr myioapic:2
 vdev pckeyboard
 
+# Fault-injection channel: guest ttyS1 <-> QNX pty (operator writes to /dev/ttyp1)
+vdev ser8250
+        loc io:0x2f8
+        intr myioapic:3
+        hostdev /dev/ptyp1
+        name ser8250_faults
 vdev velum
         loc mem:0xc0000000
