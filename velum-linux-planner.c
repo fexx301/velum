@@ -1,38 +1,74 @@
 /*
- * Linux-guest "planner": streams proposed velocities to vdev-velum every 10 ms for a
- * few seconds. Half of them exceed the limit on purpose, so velum projects them.
- * Usage: velum-linux-planner [seconds=8] [base=0xc0000000] [amplitude=250]
+ * Linux-guest planner for the loading-bay task. Every 10 ms it sends a velocity through
+ * velum and reads the QNX gate's reply, including the cart's real position.
+ *   feedback   : heads for the bay; when the gate reports a binding keep-out zone it slides
+ *                along the boundary (perpendicular to the refusal direction, on the side
+ *                towards the bay) until the way to the bay is clear.
+ *   nofeedback : ignores the reply's correction and keeps asking for the straight line.
+ * Stops (sends 0,0) once within 30 mm of the bay.
+ * Usage: velum-linux-planner [feedback|nofeedback] [seconds=40] [bay_x=1850] [bay_y=500] [cruise=150]
  */
-#include <fcntl.h>
 #include <math.h>
-#include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
+#include <string.h>
+#include <time.h>
+#include "velum_guest.h"
+
+static double now_s(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec + ts.tv_nsec / 1e9;
+}
 
 int main(int argc, char **argv)
 {
-    double seconds = argc > 1 ? atof(argv[1]) : 8.0;
-    off_t base = argc > 2 ? (off_t)strtoull(argv[2], NULL, 0) : 0xc0000000;
-    double amp = argc > 3 ? atof(argv[3]) : 250.0;
+    int feedback = !(argc > 1 && strcmp(argv[1], "nofeedback") == 0);
+    double seconds = argc > 2 ? atof(argv[2]) : 40.0;
+    double bx = argc > 3 ? atof(argv[3]) : 1850.0, by = argc > 4 ? atof(argv[4]) : 500.0;
+    double cruise = argc > 5 ? atof(argv[5]) : 150.0;
+    volatile uint32_t *r = vg_open(0xc0000000);
+    if (r == NULL) return 2;
 
-    int fd = open("/dev/mem", O_RDWR | O_SYNC);
-    if (fd < 0) { perror("open /dev/mem"); return 2; }
-    volatile uint32_t *r = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, base);
-    if (r == MAP_FAILED) { perror("mmap"); return 2; }
-    if (r[4] != 0x56454C55u) { printf("planner: no velum device\n"); return 1; }
-
-    int steps = (int)(seconds * 100.0), pass = 0, proj = 0;
-    for (int i = 0; i < steps; i++) {
-        int32_t cmd = (int32_t)lround(amp * sin(2.0 * M_PI * i / 200.0)); /* 2 s period */
-        r[0] = (uint32_t)cmd;
-        int32_t out = (int32_t)r[1];
-        if (r[2]) proj++; else pass++;
-        if (i % 100 == 50) /* sine peaks, so projections show */
-            printf("planner: step %4d proposed %5d -> allowed %5d (%s)\n", i, cmd, out, r[2] == 0 ? "PASS" : r[2] == 1 ? "PROJECTED" : "GATE_DOWN");
+    struct vg_reply o = vg_send(r, 0, 0);                /* read the starting state */
+    double t0 = now_s(), last_print = -1.0, min_h = 1e9, reached_at = -1.0;
+    unsigned sent = 0, corrected = 0, sliding = 0;
+    printf("planner (%s): bay (%.0f,%.0f), cruise %.0f mm/s, cart at (%d,%d)\n",
+           feedback ? "feedback" : "nofeedback", bx, by, cruise, o.pos_x, o.pos_y);
+    while (now_s() - t0 < seconds) {
+        double px = o.pos_x, py = o.pos_y, gx = bx - px, gy = by - py, gd = hypot(gx, gy);
+        double vx = 0.0, vy = 0.0;
+        if (gd <= 30.0) {
+            if (reached_at < 0) { reached_at = now_s() - t0; printf("planner: REACHED BAY at %.2f s, cart (%d,%d)\n", reached_at, o.pos_x, o.pos_y); }
+        } else {
+            double ux = gx / gd, uy = gy / gd;           /* straight at the bay */
+            if (feedback && o.verdict == 1 && o.active >= 0) {
+                double nx = o.grad_x / 1000.0, ny = o.grad_y / 1000.0;
+                if (ux * nx + uy * ny < 0.0) {           /* the bay is behind the zone: go round it */
+                    double t1x = -ny, t1y = nx, t2x = ny, t2y = -nx;
+                    int pick1 = (t1x * ux + t1y * uy) >= (t2x * ux + t2y * uy);
+                    ux = pick1 ? t1x : t2x; uy = pick1 ? t1y : t2y;
+                    sliding++;
+                }
+            }
+            double sp = gd < 150.0 ? fmax(40.0, cruise * gd / 150.0) : cruise; /* ease in */
+            vx = sp * ux; vy = sp * uy;
+        }
+        o = vg_send(r, (int32_t)lround(vx), (int32_t)lround(vy));
+        sent++;
+        if (o.verdict != 0) corrected++;
+        if (o.active >= 0 && o.h_mm < min_h) min_h = o.h_mm;
+        double t = now_s() - t0;
+        if (t - last_print >= 1.0) {
+            last_print = t;
+            printf("planner: %5.1f s cart (%5d,%4d) asked (%5.0f,%5.0f) -> allowed (%5d,%5d) %-9s h %5d mm\n",
+                   t, o.pos_x, o.pos_y, vx, vy, o.out_vx, o.out_vy, vg_verdict_name(o.verdict), o.h_mm);
+            fflush(stdout);
+        }
         usleep(10000);
     }
-    printf("planner: done, %d commands, %d PASS, %d PROJECTED\n", steps, pass, proj);
-    return 0;
+    printf("planner: done (%s): %u commands, %u corrected by QNX, %u sliding steps, min h %.0f mm, %s\n",
+           feedback ? "feedback" : "nofeedback", sent, corrected, sliding, min_h,
+           reached_at >= 0 ? "bay reached" : "bay NOT reached");
+    return reached_at >= 0 ? 0 : 1;
 }

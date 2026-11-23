@@ -1,43 +1,36 @@
 /*
- * Linux-guest version of the velum check: maps the vdev through /dev/mem,
- * writes proposed actions and checks the QNX host's answers. Exit 0 only if all match.
- * Usage: velum-linux-test [base] [limit]   (defaults 0xc0000000, 100)
+ * Linux-guest check of the 2-D velum gate: sends a few commands with the cart parked at
+ * its start (far from the zone) and checks the QNX side's answers. Exit 0 only if all match.
+ * Usage: velum-linux-test [base=0xc0000000] [vmax=150]
  */
-#include <fcntl.h>
-#include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
+#include "velum_guest.h"
 
 int main(int argc, char **argv)
 {
     off_t base = argc > 1 ? (off_t)strtoull(argv[1], NULL, 0) : 0xc0000000;
-    int32_t limit = argc > 2 ? (int32_t)strtol(argv[2], NULL, 0) : 100;
+    int32_t vmax = argc > 2 ? (int32_t)strtol(argv[2], NULL, 0) : 150;
+    volatile uint32_t *r = vg_open(base);
+    if (r == NULL) return 2;
+    printf("linux guest: velum ready at 0x%llx\n", (unsigned long long)base);
 
-    int fd = open("/dev/mem", O_RDWR | O_SYNC);
-    if (fd < 0) { perror("open /dev/mem"); return 2; }
-    volatile uint32_t *r = mmap(NULL, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED, fd, base);
-    if (r == MAP_FAILED) { perror("mmap"); return 2; }
-
-    if (r[4] != 0x56454C55u) { printf("FAIL magic 0x%08x\n", r[4]); return 1; }
-    printf("linux guest: magic VELU ok at 0x%llx\n", (unsigned long long)base);
-
-    struct { int32_t cmd, want; uint32_t verdict; } c[] = {
-        { 42, 42, 0 }, { 250, limit, 1 }, { -999, -limit, 1 }, { -limit, -limit, 0 },
+    struct { int32_t vx, vy, want_vx, want_vy; uint32_t verdict; } c[] = {
+        { 42, 0, 42, 0, 0 },              /* allowed as is */
+        { 300, 0, vmax, 0, 1 },           /* over the speed limit: capped */
+        { 0, -999, 0, -vmax, 1 },         /* over the speed limit, other axis */
+        { 0, 0, 0, 0, 0 },                /* stop */
     };
     int fails = 0;
-    uint32_t count0 = r[3];
+    uint32_t count0 = 0;
     for (unsigned i = 0; i < sizeof c / sizeof c[0]; i++) {
-        r[0] = (uint32_t)c[i].cmd;
-        int32_t out = (int32_t)r[1];
-        uint32_t v = r[2];
-        int ok = out == c[i].want && v == c[i].verdict;
+        struct vg_reply o = vg_send(r, c[i].vx, c[i].vy);
+        if (i == 0) count0 = o.count - 1;
+        int ok = abs(o.out_vx - c[i].want_vx) <= 1 && abs(o.out_vy - c[i].want_vy) <= 1 && o.verdict == c[i].verdict;
         fails += !ok;
-        printf("%s cmd %6d -> out %6d verdict %s\n", ok ? "ok  " : "FAIL", c[i].cmd, out,
-               v == 0 ? "PASS" : v == 1 ? "PROJECTED" : v == 2 ? "GATE_DOWN" : "?");
+        printf("%s cmd (%5d,%5d) -> out (%5d,%5d) %-9s zone %d h %d mm, cart (%d,%d) mode %u\n", ok ? "ok  " : "FAIL",
+               c[i].vx, c[i].vy, o.out_vx, o.out_vy, vg_verdict_name(o.verdict), o.active, o.h_mm, o.pos_x, o.pos_y, o.mode);
+        if (i == sizeof c / sizeof c[0] - 1 && o.count - count0 != 4) { printf("FAIL count advanced by %u, want 4\n", o.count - count0); fails++; }
     }
-    if (r[3] - count0 != 4) { printf("FAIL count advanced by %u, want 4\n", r[3] - count0); fails++; }
-    printf(fails ? "LINUX RESULT: FAIL\n" : "LINUX RESULT: PASS (Linux guest writes trapped and answered by QNX host vdev)\n");
+    printf(fails ? "LINUX RESULT: FAIL\n" : "LINUX RESULT: PASS (2-D commands trapped by velum, answered by the QNX gate)\n");
     return fails ? 1 : 0;
 }
