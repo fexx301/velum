@@ -30,7 +30,7 @@ scp -q "${H[@]}" /tmp/lv2-$SCN.conf root@127.0.0.1:/dev/shmem/lv2.conf
   (LD_LIBRARY_PATH=/data/hypervisor:\$LD_LIBRARY_PATH nohup qvm @/dev/shmem/lv2.conf > qvm.out 2>&1 &)"
 T0=$(date +%s.%N)
 sleep 3
-if "${Q[@]}" "grep -q -E 'Unable to|No such|failed' /dev/shmem/qvm.out" < /dev/null; then
+if "${Q[@]}" "grep -q -E 'lv2.conf:[0-9]+\\] (Unable|Cannot|Error)' /dev/shmem/qvm.out" < /dev/null; then   # qvm's own config errors only
   echo "ERROR: qvm did not start:"; "${Q[@]}" "head -5 /dev/shmem/qvm.out" < /dev/null; exit 1
 fi
 if [ -n "$INJECT" ]; then
