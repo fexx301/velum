@@ -1,8 +1,8 @@
 # Fault schedule for the 'faults' scenario: <seconds after the guest starts> <command>
 # (the planner starts ~7.5 s after the guest; the nested guest's clock runs slow, these are real seconds)
 10 goal 1000 500
-17 goal 1850 500
-23 attack
-26 resume
-30 freeze
-33 resume
+16 goal 1850 500
+19 freeze
+22 resume
+25 attack
+28 resume
