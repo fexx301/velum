@@ -5,7 +5,8 @@
  *                along the boundary (perpendicular to the refusal direction, on the side
  *                towards the bay) until the way to the bay is clear.
  *   nofeedback : ignores the reply's correction and keeps asking for the straight line.
- * Stops (sends 0,0) once within 30 mm of the bay.
+ * Stops (sends 0,0) once within 30 mm of the bay, and exits after 1 s parked there.
+ * Times printed here are guest-clock times (the nested guest's clock can run slow).
  * Usage: velum-linux-planner [feedback|nofeedback] [seconds=40] [bay_x=1850] [bay_y=500] [cruise=150]
  */
 #include <math.h>
@@ -40,6 +41,7 @@ int main(int argc, char **argv)
         double vx = 0.0, vy = 0.0;
         if (gd <= 30.0) {
             if (reached_at < 0) { reached_at = now_s() - t0; printf("planner: REACHED BAY at %.2f s, cart (%d,%d)\n", reached_at, o.pos_x, o.pos_y); }
+            else if (now_s() - t0 - reached_at > 1.0) break;   /* parked for 1 s: done */
         } else {
             double ux = gx / gd, uy = gy / gd;           /* straight at the bay */
             if (feedback && o.verdict == 1 && o.active >= 0) {
