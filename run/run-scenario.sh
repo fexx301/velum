@@ -24,10 +24,10 @@ scp -q "${H[@]}" /tmp/lv2-$SCN.conf root@127.0.0.1:/dev/shmem/lv2.conf
   (LD_LIBRARY_PATH=/data/hypervisor:\$LD_LIBRARY_PATH nohup qvm @/dev/shmem/lv2.conf > qvm.out 2>&1 &)"
 T0=$(date +%s.%N)
 if [ -n "$INJECT" ]; then
-  while read -r at cmd; do
+  while read -r at cmd; do   # the ssh below gets /dev/null as stdin, or it would consume this file
     [ -z "$at" ] || [ "${at:0:1}" = "#" ] && continue
     while [ "$(echo "$(date +%s.%N) - $T0 < $at" | bc)" = 1 ]; do sleep 0.1; done
-    "${Q[@]}" "echo '$cmd' > /dev/ttyp1" && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log
+    "${Q[@]}" "echo '$cmd' > /dev/ttyp1" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log
   done < "$INJECT"
 fi
 "${Q[@]}" "cd /dev/shmem; n=0; while [ \$n -lt $((SECS / 3 + 20)) ] && ! grep -q 'CRASH RESULT' sd.out; do n=\$((n+1)); sleep 3; done; slay -f qvm-vmx 2>/dev/null; true"
