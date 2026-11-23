@@ -14,7 +14,7 @@ Q=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Lo
 H=(-P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 mkdir -p ~/velum-runs; rm -f ~/velum-runs/$SCN-inject.log
 sed "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
-"${Q[@]}" "rm -f /dev/shmem/velum-actuator /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
+"${Q[@]}" "kill \$(cat /dev/shmem/velum-supervise.pid 2>/dev/null) 2>/dev/null; rm -f /dev/shmem/velum-actuator /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
 # Copy binaries only if they changed: a dying qvm can keep the old .so mapped (busy) for a while.
 for f in vdev-velum.so velum-safetyd; do
   if [ "$(cksum < ~/velum/x86_64/$f)" != "$("${Q[@]}" "cksum < /data/hypervisor/$f 2>/dev/null")" ]; then
