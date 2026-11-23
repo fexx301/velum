@@ -1,0 +1,35 @@
+system linux-velum
+ram 0xa0000
+rom 0xc0000,0x40000
+ram 1024M
+cpu
+load /data/velum/bzImage
+initrd load /data/velum/initrd.cpio.gz
+cmdline "velum_scenario=recover console=ttyS0 panic=1 reboot=t pci=off clocksource=jiffies tsc=unstable no_timer_check nowatchdog nosoftlockup lpj=2000000 loglevel=4"
+
+vdev ioapic
+        intr apic
+        name myioapic
+vdev ser8250
+        hostdev >-
+        intr myioapic:4
+        name ser8250_0
+vdev timer8254
+        intr myioapic:0
+vdev mc146818
+vdev 8259
+        loc 0x20
+vdev 8259
+        loc 0xa0
+vdev hpet
+        intr myioapic:2
+vdev pckeyboard
+
+# Fault-injection channel: guest ttyS1 <-> QNX pty (operator writes to /dev/ttyp1)
+vdev ser8250
+        loc io:0x2f8
+        intr myioapic:3
+        hostdev /dev/ptyp1
+        name ser8250_faults
+vdev velum
+        loc mem:0xc0000000

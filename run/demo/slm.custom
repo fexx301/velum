@@ -1,0 +1,20 @@
+<!-- VELUM: the safety gate and the Linux guest, started and supervised by SLM -->
+<SLM:component name="velum-safetyd">
+  <SLM:depend state="stateless">root-fs</SLM:depend>
+  <SLM:command>/data/velum/velum-safetyd</SLM:command>
+  <SLM:args>86400 150 150 500 bay</SLM:args>
+  <SLM:stdout iomode="a">/data/velum/velum-safetyd.log</SLM:stdout>
+  <SLM:stderr iomode="a">/data/velum/velum-safetyd.log</SLM:stderr>
+  <SLM:waitfor wait="pathname">/dev/velum/gate</SLM:waitfor>
+  <SLM:repair>restart</SLM:repair>
+</SLM:component>
+
+<SLM:component name="velum-guest">
+  <SLM:depend>velum-safetyd</SLM:depend>
+  <SLM:depend state="stateless">devc-pty</SLM:depend>
+  <SLM:command>/system/bin/qvm-vmx</SLM:command>   <!-- qvm itself just dispatches to qvm-vmx/svm -->
+  <SLM:args>@/data/velum/linux-velum.qvmconf</SLM:args>
+  <SLM:stdout iomode="a">/data/velum/guest-console.log</SLM:stdout>
+  <SLM:stderr iomode="a">/data/velum/guest-console.log</SLM:stderr>
+  <SLM:repair>restart</SLM:repair>
+</SLM:component>
