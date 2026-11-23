@@ -1,4 +1,8 @@
-# vdev-velum: Probe A′ for VELUM (QNX Global Hackathon 2026)
+# VELUM (QNX Global Hackathon 2026)
+
+VELUM keeps an untrusted Linux planner in a QNX Hypervisor 8.0 guest. Every command it sends goes through a custom virtual device to a QNX-side safety authority, which keeps the machine safe, including when Linux crashes. Work in progress, MIT licensed.
+
+## vdev-velum: Probe A′
 
 A minimal custom QNX Hypervisor 8.0 virtual device. The guest writes a proposed action to a memory-mapped register, and the QNX host-side vdev clamps it to `[-limit, +limit]`. The guest then reads back the allowed value and a verdict (`PASS` / `PROJECTED`).
 
