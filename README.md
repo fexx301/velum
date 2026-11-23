@@ -33,12 +33,12 @@ Linux guest (planner)                    QNX host
 | Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 3.2 mm. A mutant without the gap margin breaches it | `test_core.c` |
 
 ## Comparison (step 5): VELUM vs a conventional stop-and-replan layer
-`bench.c` (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps (`velum_maps.h`), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: `evidence/step5-bench-run2-2026-11-23.md`.
+`bench.c` (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps (`velum_maps.h`), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: `evidence/step5-bench-run3-2026-11-23.md`. Times are the mean over runs that reached the bay; the full table also gives a mean with timeouts counted as 60 s.
 
 | map | stop-and-replan | VELUM, no feedback | VELUM + feedback rule | VELUM + network |
 |---|---|---|---|---|
 | bay (demo) | 50/50, 13.72 s, 1 stop/run | 50/50, 14.99 s; head-on **deadlocks** | 50/50, 13.16 s, never stops | 50/50, 13.16 s, never stops |
-| offset (tight pass) | **33/50**, 14.7 s stopped/run | 50/50, 13.35 s | 50/50, 15.73 s | 50/50, **12.79 s** |
+| offset (tight pass) | **33/50**, 14.9 s stopped/run (30.70 s with timeouts) | 50/50, 13.35 s | 50/50, 15.73 s | 50/50, **12.79 s** |
 | narrow (gap on route) | 50/50, 12.43 s | 50/50, 12.16 s | 50/50, 12.29 s | 50/50, 12.18 s |
 | open | all 50/50, 12.14 s | | | |
 | blocked (unreachable) | holds safely | holds safely | holds safely | holds safely |
@@ -48,7 +48,7 @@ What this shows, and what it doesn't:
 - Feedback matters most head-on, where a planner ignoring corrections deadlocks. On the offset map, though, the hand-written feedback rule is slower than no feedback, while the network is fastest.
 - On `blocked`, VELUM with no feedback or the network holds still at the margin, while the feedback rule and stop-and-replan keep searching. All are safe; neither behaviour is scored as better.
 - Side flips (a slide reversing direction) never happened on these maps.
-- The narrow and offset maps were added after a first run (`step5-bench-run1`, kept) in which the on-route gap barely discriminated. This is one stop-and-replan implementation, and a single-machine simulation.
+- The bay and offset maps were added after a first run (`step5-bench-run1`, kept) in which the on-route narrow gap barely discriminated. Run 3 made the stop-and-replan baseline fairer: while stopped, the refusal is recomputed from the cart's current position, and a fresh decision is made the moment a stop clears. Its offset result didn't change (33/50, as in run 2). This is still one stop-and-replan implementation, and a single-machine simulation.
 
 In QNX, end to end, the network threads the offset pass to the bay (`step5-qnx-ai-offset`: 1 refusal, 49 mm clearance) and holds on the blocked map without entering a zone (`step5-qnx-ai-blocked`).
 
