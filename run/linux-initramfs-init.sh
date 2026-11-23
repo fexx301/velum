@@ -2,7 +2,7 @@
 # Linux-guest init. Scenario from the kernel command line: velum_scenario=deliver|nofeedback|crash
 #   deliver    : feedback planner drives to the bay; 2 s after it finishes, crash the kernel
 #   nofeedback : planner ignores QNX's corrections for 25 s; then crash
-#   crash      : feedback planner; crash the kernel at 8 s, mid-route beside the zone
+#   crash      : feedback planner; crash the kernel ~3 guest-s in (~5 s real here), mid-route beside the zone
 /bin/busybox --install -s /bin
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
 SCN=$(sed -n 's/.*velum_scenario=\([a-z]*\).*/\1/p' /proc/cmdline); [ -z "$SCN" ] && SCN=deliver
@@ -12,7 +12,7 @@ echo "---> LINUX TEST EXIT $?"
 echo 1 > /proc/sys/kernel/sysrq
 case "$SCN" in
   nofeedback) /bin/velum-linux-planner nofeedback 25 ;;
-  crash)      /bin/velum-linux-planner feedback 40 & sleep 8 ;;
+  crash)      /bin/velum-linux-planner feedback 40 & sleep 3 ;;
   *)          /bin/velum-linux-planner feedback 40; sleep 2 ;;
 esac
 echo "---> CRASHING THE LINUX KERNEL NOW (sysrq c), scenario $SCN"
