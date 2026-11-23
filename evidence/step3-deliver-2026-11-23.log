@@ -1,0 +1,265 @@
+# step 3 deliver: velum-safetyd 50 150 150 500, scenario deliver (feedback planner)
+# NOTE: the guest clock runs ~0.6x real time, so the Linux crash happened after this 50 s window;
+#       the PASS line below was granted by the earlier pause (test->planner), see the next commit.
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; zone (1000,500) r 200; cart at (150,500)
+[   0.500 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   1.001 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   1.501 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   2.002 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   2.502 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   3.003 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   3.503 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   4.004 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   4.505 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   5.006 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   5.507 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   6.007 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   6.507 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   7.008 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   7.508 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   8.010 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   8.511 s] MRM   pos (   150,  500) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   648.5 clear  650.0 reqs 0
+[   9.011 s] TRACK pos (   159,  500) v (  80.6,  -7.8) req (    0, -999) -> u (   0.0,-150.0) PROJ h   633.0 clear  641.0 reqs 3
+[   9.228 s] MRM: no command for 150.8 ms (last at 9.078 s), braking from (0.0,0.0) mm/s at (169,496), clearance 631.5 mm
+[   9.228 s] MRM: stopped and holding at (169,496), 0.0 mm after braking began (0.0 ms), clearance 631.5 mm
+[   9.263 s] commands resumed after 35.0 ms: TRACK
+[   9.511 s] TRACK pos (   177,  496) v (  89.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   614.3 clear  623.5 reqs 10
+[  10.012 s] TRACK pos (   248,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   528.3 clear  552.2 reqs 35
+[  10.513 s] TRACK pos (   323,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   453.2 clear  477.0 reqs 61
+[  11.013 s] TRACK pos (   398,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   378.0 clear  401.9 reqs 83
+[  11.514 s] TRACK pos (   473,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   303.0 clear  326.9 reqs 107
+[  12.014 s] TRACK pos (   548,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   228.1 clear  251.9 reqs 132
+[  12.514 s] TRACK pos (   623,  496) v ( 150.0,   0.0) req (  150,    0) -> u ( 150.0,   0.0) PASS h   152.9 clear  176.8 reqs 157
+[  13.014 s] TRACK pos (   685,  482) v (  54.2, -98.3) req (    7, -150) -> u (   7.0,-149.8) PROJ h   111.7 clear  115.6 reqs 179
+[  13.515 s] TRACK pos (   700,  413) v (  40.7,-142.5) req (   40, -145) -> u (  39.9,-144.6) PROJ h   111.2 clear  112.7 reqs 204
+[  14.015 s] TRACK pos (   746,  379) v ( 136.0,   9.8) req (  149,   16) -> u ( 136.0,   9.8) PROJ h    63.5 clear   81.0 reqs 229
+[  14.515 s] TRACK pos (   798,  349) v (  87.0,-122.0) req (   87, -122) -> u (  87.0,-122.0) PASS h    50.3 clear   51.8 reqs 250
+[  15.016 s] TRACK pos (   850,  297) v ( 119.1, -85.8) req (  120,  -91) -> u ( 119.5, -90.6) PROJ h    50.9 clear   52.4 reqs 276
+[  15.517 s] TRACK pos (   916,  270) v ( 139.6, -36.1) req (  146,   35) -> u ( 145.9,  35.0) PROJ h    42.8 clear   44.5 reqs 301
+[  16.017 s] TRACK pos (   988,  274) v ( 145.7,  29.6) req (  150,  -11) -> u ( 149.6, -11.0) PROJ h    23.2 clear   26.1 reqs 322
+[  16.517 s] TRACK pos (  1062,  283) v ( 144.9,  39.0) req (  145,   39) -> u ( 144.9,  39.0) PROJ h    24.3 clear   25.8 reqs 348
+[  17.018 s] TRACK pos (  1135,  303) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h    37.1 clear   38.7 reqs 373
+[  17.518 s] TRACK pos (  1207,  323) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h    70.8 clear   72.4 reqs 394
+[  18.019 s] TRACK pos (  1279,  343) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   118.8 clear  120.4 reqs 419
+[  18.519 s] TRACK pos (  1352,  363) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   175.8 clear  177.4 reqs 445
+[  19.021 s] TRACK pos (  1424,  383) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   238.3 clear  240.0 reqs 468
+[  19.521 s] TRACK pos (  1496,  403) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   304.3 clear  305.9 reqs 491
+[  20.022 s] TRACK pos (  1569,  423) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   372.5 clear  374.2 reqs 517
+[  20.523 s] TRACK pos (  1641,  443) v ( 144.6,  39.9) req (  145,   40) -> u ( 144.6,  39.9) PROJ h   442.3 clear  443.9 reqs 542
+[  21.023 s] TRACK pos (  1714,  463) v ( 141.0,  39.0) req (  141,   39) -> u ( 141.0,  39.0) PASS h   513.0 clear  514.6 reqs 563
+[  21.523 s] TRACK pos (  1769,  478) v (  84.0,  23.0) req (   83,   23) -> u (  83.0,  23.0) PASS h   567.4 clear  569.0 reqs 589
+[  22.024 s] TRACK pos (  1801,  487) v (  50.0,  14.0) req (   50,   14) -> u (  50.0,  14.0) PASS h   600.0 clear  601.6 reqs 614
+[  22.525 s] TRACK pos (  1822,  492) v (  39.0,  11.0) req (   39,   11) -> u (  39.0,  11.0) PASS h   621.0 clear  622.5 reqs 635
+[  23.026 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 658
+[  23.526 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 684
+[  24.027 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 705
+[  24.528 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 730
+[  25.028 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 755
+[  25.528 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 776
+[  26.029 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 801
+[  26.529 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 827
+[  27.029 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 852
+[  27.530 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 873
+[  28.030 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 899
+[  28.530 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 924
+[  29.030 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 946
+[  29.531 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 971
+[  30.032 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 997
+[  30.532 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1019
+[  31.033 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1044
+[  31.533 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1069
+[  32.034 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1091
+[  32.535 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1117
+[  33.037 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1142
+[  33.537 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1163
+[  34.037 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1189
+[  34.537 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1213
+[  35.038 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1238
+[  35.538 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1259
+[  36.039 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1284
+[  36.540 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1310
+[  37.040 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1331
+[  37.540 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1356
+[  38.042 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1382
+[  38.542 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1403
+[  39.043 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1428
+[  39.543 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1454
+[  40.044 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1475
+[  40.544 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1501
+[  41.044 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1526
+[  41.545 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1547
+[  42.045 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1572
+[  42.546 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1597
+[  43.047 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1622
+[  43.547 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1644
+[  44.047 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1669
+[  44.547 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1694
+[  45.048 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1715
+[  45.549 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1741
+[  46.050 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1766
+[  46.550 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1788
+[  47.051 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1813
+[  47.551 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1838
+[  48.051 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1860
+[  48.551 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1885
+[  49.052 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1911
+[  49.552 s] TRACK pos (  1826,  493) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   624.6 clear  626.1 reqs 1932
+SUMMARY timing: ran 50.00 s, 49976 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 26, max gap between updates 5.77 ms, max jitter 4771 us, max compute 36.6 us
+SUMMARY safety: tracked yes, gate requests 1955, corrected ticks 7035, path 1829 mm, min clearance 24.9 mm, MRM episodes 1 (1 resumed), final MRM 0.0 ms after last command, stopped 0.0 ms / 0.0 mm after braking began, held 40.8 s, overspeed updates 0, final pos (1826,493)
+SAFETYD RESULT: PASS (cart moved under the planner, never entered the keep-out zone, and stopped safely after commands stopped)
+
+# qvm console
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, gate /dev/velum/gate connected
+[    0.174000] PCI: Fatal: No config space access function found
+[    0.218000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.219000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.220000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.221000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.222000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.223000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.224000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.225000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.226000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.227000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.228000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.229000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.230000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.231000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.232000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.234000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.235000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.236000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.237000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.238000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.239000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.240000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.241000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.242000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.243000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.246000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.247000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.248000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.249000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.250000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario deliver
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (42,0) verdict 0 zone 0 h 649 mm, cart (150,500) #1, max round trip 144.2 us
+ok   cmd (   42,    0) -> out (   42,    0) PASS      zone 0 h 649 mm, cart (150,500) mode 1
+velum: cmd (300,0) -> gate allows (150,0) verdict 1 zone 0 h 645 mm, cart (152,500) #2, max round trip 144.2 us
+ok   cmd (  300,    0) -> out (  150,    0) PROJECTED zone 0 h 645 mm, cart (152,500) mode 0
+velum: cmd (0,-999) -> gate allows (0,-150) verdict 1 zone 0 h 634 mm, cart (158,500) #3, max round trip 144.2 us
+ok   cmd (    0, -999) -> out (    0, -150) PROJECTED zone 0 h 634 mm, cart (158,500) mode 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 631 mm, cart (164,498) #4, max round trip 144.2 us
+ok   cmd (    0,    0) -> out (    0,    0) PASS      zone 0 h 631 mm, cart (164,498) mode 0
+LINUX RESULT: PASS (2-D commands trapped by velum, answered by the QNX gate)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 630 mm, cart (169,496) #5, max round trip 144.2 us
+planner (feedback): bay (1850,500), cruise 150 mm/s, cart at (169,496)
+velum: cmd (150,0) -> gate allows (150,0) verdict 0 zone 0 h 630 mm, cart (169,496) #6, max round trip 144.2 us
+planner:   0.0 s cart (  169, 496) asked (  150,    0) -> allowed (  150,    0) PASS      h   630 mm
+velum: cmd (150,0) -> gate allows (150,0) verdict 0 zone 0 h 624 mm, cart (171,496) #7, max round trip 144.2 us
+velum: cmd (150,0) -> gate allows (150,0) verdict 0 zone 0 h 622 mm, cart (173,496) #8, max round trip 144.2 us
+planner:   1.0 s cart (  388, 496) asked (  150,    0) -> allowed (  150,    0) PASS      h   388 mm
+planner:   2.0 s cart (  630, 496) asked (  150,    0) -> allowed (  150,    0) PASS      h   146 mm
+velum: cmd (150,9) -> gate allows (150,9) verdict 1 zone 0 h 111 mm, cart (696,426) #200, max round trip 188.2 us
+planner:   3.0 s cart (  764, 378) asked (   68, -134) -> allowed (   68, -134) PROJECTED h    54 mm
+planner:   4.0 s cart (  952, 266) asked (  145,   38) -> allowed (  145,   38) PASS      h    34 mm
+planner:   5.0 s cart ( 1184, 316) asked (  145,   40) -> allowed (  145,   40) PROJECTED h    58 mm
+velum: cmd (145,40) -> gate allows (145,40) verdict 1 zone 0 h 80 mm, cart (1221,327) #400, max round trip 197.3 us
+planner:   6.0 s cart ( 1416, 381) asked (  145,   40) -> allowed (  145,   40) PROJECTED h   232 mm
+planner:   7.1 s cart ( 1649, 445) asked (  145,   40) -> allowed (  145,   40) PROJECTED h   450 mm
+velum: cmd (66,18) -> gate allows (66,18) verdict 0 zone 0 h 584 mm, cart (1785,482) #600, max round trip 197.3 us
+planner:   8.1 s cart ( 1809, 489) asked (   42,   12) -> allowed (   42,   12) PASS      h   607 mm
+planner: REACHED BAY at 8.24 s, cart (1822,492)
+planner:   9.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  10.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #800, max round trip 197.3 us
+planner:  11.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  12.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #1000, max round trip 197.3 us
+planner:  13.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  14.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  15.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #1200, max round trip 197.3 us
+planner:  16.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  17.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  18.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #1400, max round trip 197.3 us
+planner:  19.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  20.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #1600, max round trip 197.3 us
+planner:  21.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  22.1 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  23.2 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: cmd (0,0) -> gate allows (0,0) verdict 0 zone 0 h 625 mm, cart (1826,493) #1800, max round trip 197.3 us
+planner:  24.2 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+planner:  25.2 s cart ( 1826, 493) asked (    0,    0) -> allowed (    0,    0) PASS      h   625 mm
+velum: gate /dev/velum/gate unavailable (Bad file descriptor): answering stop (#1, 0 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#2, 1 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#3, 1 reconnect attempts)
+planner:  26.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#100, 18 reconnect attempts)
+planner:  27.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#200, 35 reconnect attempts)
+planner:  28.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+planner:  29.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#300, 52 reconnect attempts)
+planner:  30.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#400, 69 reconnect attempts)
+planner:  31.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#500, 86 reconnect attempts)
+planner:  32.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+planner:  33.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#600, 103 reconnect attempts)
+planner:  34.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#700, 120 reconnect attempts)
+planner:  35.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#800, 136 reconnect attempts)
+planner:  36.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#900, 153 reconnect attempts)
+planner:  37.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+planner:  38.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#1000, 170 reconnect attempts)
+planner:  39.2 s cart (    0,   0) asked (  145,   39) -> allowed (    0,    0) GATE_DOWN h     0 mm
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#1100, 187 reconnect attempts)
+planner: done (feedback): 3062 commands, 1436 corrected by QNX, 110 sliding steps, min h 23 mm, bay reached
+---> CRASHING THE LINUX KERNEL NOW (sysrq c), scenario deliver
+[   42.615000] sysrq: Trigger a crash
+[   42.616000] Kernel panic - not syncing: sysrq triggered crash
+[   42.616000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[   42.616000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[   42.616000] Call Trace:
+[   42.616000]  <TASK>
+[   42.616000]  dump_stack_lvl+0x27/0xa0
+[   42.616000]  dump_stack+0x10/0x20
+[   42.616000]  panic+0x35f/0x3c0
+[   42.616000]  sysrq_handle_crash+0x15/0x20
+[   42.616000]  __handle_sysrq+0xec/0x290
+[   42.616000]  write_sysrq_trigger+0x62/0x90
+[   42.616000]  proc_reg_write+0x6c/0xb0
+[   42.616000]  ? __cond_resched+0x1a/0x60
+[   42.616000]  vfs_write+0xfc/0x440
+[   42.616000]  ksys_write+0x73/0x100
+[   42.616000]  __x64_sys_write+0x19/0x30
+[   42.616000]  x64_sys_call+0x200f/0x2480
+[   42.616000]  do_syscall_64+0x89/0x180
+[   42.616000]  ? __count_memcg_events+0x80/0x130
+[   42.616000]  ? count_memcg_events.constprop.0+0x2a/0x50
+[   42.616000]  ? handle_mm_fault+0x9b/0x380
+[   42.616000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[   42.616000]  ? irqentry_exit_to_user_mode+0x38/0x1e0
+[   42.616000]  ? irqentry_exit+0x21/0x40
+[   42.616000]  ? exc_page_fault+0x94/0x190
+[   42.616000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[   42.616000] RIP: 0033:0x4840e7
+[   42.616000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[   42.616000] RSP: 002b:00007fff6564eb88 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[   42.616000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[   42.616000] RDX: 0000000000000002 RSI: 000000000e90ff60 RDI: 0000000000000001
+[   42.616000] RBP: 000000000e90ff60 R08: 00007fff6564edc0 R09: 00726576696c6500
+[   42.616000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[   42.616000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007fff6564ebe0
+[   42.616000]  </TASK>
+[   42.616000] Kernel Offset: 0x3a600000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[   42.616000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---
