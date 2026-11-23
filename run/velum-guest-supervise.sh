@@ -8,7 +8,12 @@ n=0
 while :; do
   n=$((n + 1))
   echo "guest supervisor: launching the Linux guest (boot $n)"
-  LD_LIBRARY_PATH=/data/hypervisor:$LD_LIBRARY_PATH qvm @/dev/shmem/lv2.conf
+  CONF=/dev/shmem/lv2.conf
+  if [ $n -gt 1 ]; then  # after a reboot every scenario runs as 'recover' (planner, then idle): no crash loops
+    sed 's/velum_scenario=[a-z]*/velum_scenario=recover/' /dev/shmem/lv2.conf > /dev/shmem/lv2-reboot.conf
+    CONF=/dev/shmem/lv2-reboot.conf
+  fi
+  LD_LIBRARY_PATH=/data/hypervisor:$LD_LIBRARY_PATH qvm @$CONF
   echo "guest supervisor: qvm exited (status $?), relaunching in 1 s"
   sleep 1
 done

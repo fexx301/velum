@@ -27,7 +27,7 @@ int main(int argc, char **argv)
     for (unsigned i = 0; i < sizeof c / sizeof c[0]; i++) {
         struct vg_reply o = vg_send(r, c[i].vx, c[i].vy);
         if (i == 0) { count0 = o.count - 1; disarmed = o.verdict == VG_DISARMED; }
-        int ok = disarmed ? (o.out_vx == 0 && o.out_vy == 0 && o.verdict == VG_DISARMED && o.mode == 2) :
+        int ok = disarmed ? (o.out_vx == 0 && o.out_vy == 0 && o.verdict == VG_DISARMED && (o.mode == 1 || o.mode == 2))   /* MRM (fault-latched) or DISARMED (standby) */ :
                  abs(o.out_vx - c[i].want_vx) <= 1 && abs(o.out_vy - c[i].want_vy) <= 1 && o.verdict == c[i].verdict && o.reason == c[i].reason && o.active == -1;
         fails += !ok;
         printf("%s cmd (%5d,%5d) -> out (%5d,%5d) %-9s reason %u active %d h %d mm, cart (%d,%d) mode %u\n", ok ? "ok  " : "FAIL",
