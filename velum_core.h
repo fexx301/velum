@@ -12,12 +12,13 @@ struct velum_req {
     int32_t  out_vx, out_vy;    /* velocity the gate allows, mm/s */
     uint32_t verdict;           /* VELUM_PASS / VELUM_PROJECTED / VELUM_GATE_DOWN / VELUM_HOLD */
     uint32_t count;             /* requests the gate has handled */
-    int32_t  active;            /* binding (or tightest) keep-out zone, -1 if none */
-    int32_t  h_mm;              /* its barrier value, mm */
+    int32_t  active;            /* binding constraint (zones, then walls), -1 if none */
+    int32_t  h_mm;              /* its barrier value (nearest zone if none binds), mm */
     int32_t  grad_x, grad_y;    /* its outward normal x1000: the refusal direction */
     int32_t  pos_x, pos_y;      /* cart position at the request, mm */
     int32_t  vel_x, vel_y;      /* cart velocity at the request, mm/s */
     uint32_t mode;              /* 0 TRACK, 1 MRM */
+    uint32_t reason;            /* VELUM_R_SPEED | VELUM_R_ZONE: why the request was changed */
 };
 
 /* Age of a timestamp; 0 if it is newer than 'now' (it can be: another CPU may publish

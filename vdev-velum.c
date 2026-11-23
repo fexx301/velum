@@ -13,7 +13,7 @@
  *   0x10 MAGIC    R   0x56454C55 ("VELU")
  *   0x14 COUNT    R   requests the gate has handled
  *   0x18 VERDICT  R   0 PASS, 1 PROJECTED, 2 GATE_DOWN, 3 HOLD
- *   0x1C ACTIVE   R   binding keep-out zone index, -1 if none
+ *   0x1C ACTIVE   R   binding constraint (zones, then walls), -1 if none
  *   0x20 OUT_VX   R   allowed velocity x, mm/s
  *   0x24 OUT_VY   R   allowed velocity y, mm/s
  *   0x28 H_MM     R   barrier value of that zone, mm
@@ -24,6 +24,7 @@
  *   0x3C VEL_X    R   cart velocity x, mm/s
  *   0x40 VEL_Y    R   cart velocity y, mm/s
  *   0x44 MODE     R   0 TRACK, 1 MRM
+ *   0x48 REASON   R   why the request was changed: bit0 SPEED, bit1 ZONE (or wall)
  *
  * qvm config:
  *   vdev velum
@@ -49,8 +50,8 @@
 #define REG_CMD_VY      0x04u
 #define REG_COMMIT      0x08u
 #define REG_MAGIC       0x10u
-#define REG_FIRST_OUT   0x14u   /* 0x14..0x44: latched reply fields, see the map above */
-#define REG_LAST_OUT    0x44u
+#define REG_FIRST_OUT   0x14u   /* 0x14..0x48: latched reply fields, see the map above */
+#define REG_LAST_OUT    0x48u
 #define VELUM_MAGIC     0x56454C55u
 
 #define GATE_TIMEOUT_NS 10000000ull  /* 10 ms */
@@ -151,8 +152,8 @@ static vdev_ref_status_t velum_vwrite(vdev_t *vdp, unsigned cookie,
         velum_forward(vdp, st);
         const struct velum_req *l = &st->last;
         if (l->verdict != VELUM_GATE_DOWN && (l->count <= 8u || l->count % 200u == 0u)) /* keep the log readable */
-            vdev_logf(QL_QVM_INFO, vdp, "velum: cmd (%d,%d) -> gate allows (%d,%d) verdict %u zone %d h %d mm, cart (%d,%d) #%u, max round trip %.1f us",
-                      l->cmd_vx, l->cmd_vy, l->out_vx, l->out_vy, l->verdict, l->active, l->h_mm,
+            vdev_logf(QL_QVM_INFO, vdp, "velum: cmd (%d,%d) -> gate allows (%d,%d) verdict %u reason %u active %d h %d mm, cart (%d,%d) #%u, max round trip %.1f us",
+                      l->cmd_vx, l->cmd_vy, l->out_vx, l->out_vy, l->verdict, l->reason, l->active, l->h_mm,
                       l->pos_x, l->pos_y, l->count,
                       (double)st->max_rtt_cycles * 1e6 / (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec);
     }
@@ -189,6 +190,7 @@ static vdev_ref_status_t velum_vread(vdev_t *vdp, unsigned cookie,
         case 10: val = (uint32_t)st->last.vel_x; break;
         case 11: val = (uint32_t)st->last.vel_y; break;
         case 12: val = st->last.mode; break;
+        case 13: val = st->last.reason; break;
         default: val = 0u; break;
         }
     } else val = 0u;
