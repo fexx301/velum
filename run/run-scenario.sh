@@ -9,7 +9,7 @@ Q=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o Lo
 H=(-P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 mkdir -p ~/velum-runs
 sed "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
-"${Q[@]}" "slay -f qvm-vmx velum-safetyd 2>/dev/null; rm -f /dev/shmem/*.out; true"
+"${Q[@]}" "slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 50 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
 scp -q "${H[@]}" ~/velum/x86_64/vdev-velum.so ~/velum/x86_64/velum-safetyd root@127.0.0.1:/data/hypervisor/
 scp -q "${H[@]}" ~/linuxguest/bzImage ~/linuxguest/initrd.cpio.gz root@127.0.0.1:/dev/shmem/
 scp -q "${H[@]}" /tmp/lv2-$SCN.conf root@127.0.0.1:/dev/shmem/lv2.conf
