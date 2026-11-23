@@ -33,19 +33,31 @@ int main(void)
     struct velum_scene none = { 0 }, one = { 1, { { 1000.0, 500.0, 200.0 } } };
     struct velum_plant2 c = { 100.0, 500.0, 0.0, 0.0, VM_TRACK };
     struct velum_filter_out f = velum_filter(&c, &none, &k, 300.0, 0.0);      /* no zones: only the speed cap */
-    assert(f.verdict == VELUM_PROJECTED && fabs(f.ux - 200.0) < 1e-9 && fabs(f.uy) < 1e-9);
+    assert(f.verdict == VELUM_PROJECTED && f.reason == VELUM_R_SPEED && fabs(f.ux - 200.0) < 1e-9 && fabs(f.uy) < 1e-9);
     f = velum_filter(&c, &one, &k, 150.0, 0.0);                               /* far away: untouched */
-    assert(f.verdict == VELUM_PASS && fabs(f.ux - 150.0) < 1e-9 && f.active == 0 && f.h > 0);
+    assert(f.verdict == VELUM_PASS && f.reason == 0 && fabs(f.ux - 150.0) < 1e-9 && f.active == -1 && f.h > 0);
+
+    /* A cruise command rounded just over vmax, far from the zone: a speed cap, not a zone refusal. */
+    f = velum_filter(&c, &one, &k, 196.0, 40.0);                              /* |r| = 200.04 */
+    assert(f.verdict == VELUM_PROJECTED && f.reason == VELUM_R_SPEED && f.active == -1);
 
     /* Close to the zone, heading at it while also asking to move sideways: the approach
      * is limited, the sideways motion is kept. */
     struct velum_plant2 near = { 760.0, 500.0, 0.0, 0.0, VM_TRACK };           /* 40 mm from the edge */
     f = velum_filter(&near, &one, &k, 150.0, 100.0);
     double hn = 40.0 - 200.0 * 0.010;                                          /* 38 mm (cart at rest) */
-    assert(f.verdict == VELUM_PROJECTED && f.active == 0 && fabs(f.h - hn) < 1e-6);
+    assert(f.verdict == VELUM_PROJECTED && f.reason == VELUM_R_ZONE && f.active == 0 && fabs(f.h - hn) < 1e-6);
     assert(fabs(f.gx + 1.0) < 1e-9 && fabs(f.gy) < 1e-9);                      /* refusal points away from the zone */
     assert(fabs(f.ux - 2.0 * hn) < 1e-6);                                      /* approach speed limited to exactly alpha*h */
     assert(fabs(f.uy - 100.0) < 1e-6);                                         /* sideways motion untouched */
+
+    /* Just inside the margin (b > 0), asking to move sideways at vmax: the exact answer is on
+     * the speed circle where it meets the constraint line, (-2, sqrt(200^2-4)). Radially scaling
+     * the line projection would miss it and fall back to HOLD. */
+    struct velum_plant2 edge = { 799.0, 500.0, 0.0, 0.0, VM_TRACK };          /* 1 mm from the edge: h = -1 */
+    f = velum_filter(&edge, &one, &k, 0.0, 200.0);
+    assert(f.verdict == VELUM_PROJECTED && (f.reason & VELUM_R_ZONE) && f.active == 0);
+    assert(fabs(f.ux + 2.0) < 1e-6 && fabs(f.uy - sqrt(200.0 * 200.0 - 4.0)) < 1e-6);
 
     /* Inside the margin: the cart must move away. */
     struct velum_plant2 inside = { 790.0, 500.0, 0.0, 0.0, VM_TRACK };         /* 10 mm from the edge, margin 2 mm... */

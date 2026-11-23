@@ -45,12 +45,15 @@ struct velum_params {
 struct velum_plant2 { double x, y, vx, vy; enum velum_mode mode; };
 
 #define VELUM_HOLD 3u  /* constraints can't all be met: commanded the safest available action */
+#define VELUM_R_SPEED 1u /* reason bit: the request was over vmax */
+#define VELUM_R_ZONE  2u /* reason bit: the request violated a keep-out constraint */
 struct velum_filter_out {
     double ux, uy;      /* allowed velocity command */
     uint32_t verdict;   /* VELUM_PASS / VELUM_PROJECTED / VELUM_HOLD */
-    int active;         /* zone whose constraint binds (or is closest to binding), -1 if none */
-    double h;           /* barrier value of that zone, mm (>= 0 means outside its margin) */
-    double gx, gy;      /* outward unit normal of that zone at the cart: the refusal direction */
+    uint32_t reason;    /* VELUM_R_SPEED | VELUM_R_ZONE: why the request was changed (0 if not) */
+    int active;         /* constraint that binds at the answer, -1 if none */
+    double h;           /* barrier of the active constraint, or of the nearest zone if none binds, mm */
+    double gx, gy;      /* its outward unit normal: the refusal direction (nearest zone if none binds) */
 };
 
 /* Barrier for one zone: distance to its boundary minus braking distance at the current
@@ -65,33 +68,39 @@ static inline double velum_barrier(const struct velum_plant2 *p, const struct ve
     return (dist - z->r) - approach * approach / (2.0 * k->amax) - k->vmax * k->dt_max;
 }
 
-/* Closest velocity to (ax, ay) such that, for every zone i, n_i . u >= -alpha * h_i, and
- * |u| <= vmax. Exact for these few half-planes: try the request, each single-constraint
- * projection and each pairwise vertex, keep the feasible one nearest the request. */
+/* Euclidean projection of the request r onto { u : n_i . u >= -alpha*h_i for every zone,
+ * |u| <= vmax }. Exact for this convex set: the optimum is the request itself, on one facet
+ * (a constraint line or the speed circle) or at the meeting of two facets (two lines, or a
+ * line and the circle), so those candidates are tried and the nearest feasible one kept. */
 static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p, const struct velum_scene *sc,
-                                                   const struct velum_params *k, double ax, double ay)
+                                                   const struct velum_params *k, double rx, double ry)
 {
-    struct velum_filter_out o = { 0, 0, VELUM_PASS, -1, INFINITY, 0, 0 };
+    struct velum_filter_out o = { 0, 0, VELUM_PASS, 0, -1, INFINITY, 0, 0 };
     double an[VELUM_MAX_ZONES][2], b[VELUM_MAX_ZONES], h[VELUM_MAX_ZONES];
-    int n = sc->nzones < VELUM_MAX_ZONES ? sc->nzones : VELUM_MAX_ZONES;
+    int n = sc->nzones < VELUM_MAX_ZONES ? sc->nzones : VELUM_MAX_ZONES, nearest = -1;
     for (int i = 0; i < n; i++) {
         h[i] = velum_barrier(p, &sc->z[i], k, &an[i][0], &an[i][1]);
         b[i] = -k->alpha * h[i];
+        if (nearest < 0 || h[i] < h[nearest]) nearest = i;
     }
-    const double rx = ax, ry = ay;                             /* the original request */
-    double sp = sqrt(ax * ax + ay * ay);                       /* desired speed capped first */
-    if (sp > k->vmax) { ax *= k->vmax / sp; ay *= k->vmax / sp; }
+    const double eps = 1e-6, V = k->vmax, rs = sqrt(rx * rx + ry * ry);
+    if (rs > V + eps) o.reason |= VELUM_R_SPEED;
+    for (int i = 0; i < n; i++) if (an[i][0] * rx + an[i][1] * ry < b[i] - eps) o.reason |= VELUM_R_ZONE;
 
-    const double eps = 1e-6;
-    double best_x = 0, best_y = 0, best_d = INFINITY;
-    double cand[1 + VELUM_MAX_ZONES + VELUM_MAX_ZONES * VELUM_MAX_ZONES][2];
+    double cand[2 + 3 * VELUM_MAX_ZONES + VELUM_MAX_ZONES * VELUM_MAX_ZONES][2];
     int nc = 0;
-    cand[nc][0] = ax; cand[nc][1] = ay; nc++;
-    for (int i = 0; i < n; i++) {                              /* project onto n_i . u = b_i */
-        double t = b[i] - (an[i][0] * ax + an[i][1] * ay);
-        if (t > 0) { cand[nc][0] = ax + t * an[i][0]; cand[nc][1] = ay + t * an[i][1]; nc++; }
+    cand[nc][0] = rx; cand[nc][1] = ry; nc++;                                  /* the request */
+    if (rs > V) { cand[nc][0] = rx * V / rs; cand[nc][1] = ry * V / rs; nc++; } /* onto the speed circle */
+    for (int i = 0; i < n; i++) {
+        double t = b[i] - (an[i][0] * rx + an[i][1] * ry);                     /* onto line i */
+        cand[nc][0] = rx + t * an[i][0]; cand[nc][1] = ry + t * an[i][1]; nc++;
+        if (fabs(b[i]) <= V) {                                                 /* line i meets the circle */
+            double s0 = sqrt(V * V - b[i] * b[i]), tx = -an[i][1], ty = an[i][0];
+            cand[nc][0] = b[i] * an[i][0] + s0 * tx; cand[nc][1] = b[i] * an[i][1] + s0 * ty; nc++;
+            cand[nc][0] = b[i] * an[i][0] - s0 * tx; cand[nc][1] = b[i] * an[i][1] - s0 * ty; nc++;
+        }
     }
-    for (int i = 0; i < n; i++)                                /* vertex of two constraints */
+    for (int i = 0; i < n; i++)                                                /* lines i and j meet */
         for (int j = i + 1; j < n; j++) {
             double det = an[i][0] * an[j][1] - an[i][1] * an[j][0];
             if (fabs(det) < 1e-9) continue;
@@ -99,31 +108,32 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
             cand[nc][1] = (an[i][0] * b[j] - an[j][0] * b[i]) / det;
             nc++;
         }
+    double best_x = 0, best_y = 0, best_d = INFINITY;
     for (int c = 0; c < nc; c++) {
-        double ux = cand[c][0], uy = cand[c][1], s = sqrt(ux * ux + uy * uy);
-        if (s > k->vmax + eps) { ux *= k->vmax / s; uy *= k->vmax / s; } /* respect the speed limit */
-        int ok = 1;
+        double ux = cand[c][0], uy = cand[c][1];
+        int ok = ux * ux + uy * uy <= (V + eps) * (V + eps);
         for (int i = 0; i < n && ok; i++) ok = an[i][0] * ux + an[i][1] * uy >= b[i] - eps;
         if (!ok) continue;
-        double d = (ux - ax) * (ux - ax) + (uy - ay) * (uy - ay);
+        double d = (ux - rx) * (ux - rx) + (uy - ry) * (uy - ry);
         if (d < best_d) { best_d = d; best_x = ux; best_y = uy; }
     }
     if (best_d < INFINITY) {
         o.ux = best_x; o.uy = best_y;
-        double moved = (best_x - rx) * (best_x - rx) + (best_y - ry) * (best_y - ry); /* vs what was asked */
-        o.verdict = moved > 1e-6 ? VELUM_PROJECTED : VELUM_PASS;
+        o.verdict = best_d > 1e-9 ? VELUM_PROJECTED : VELUM_PASS;
     } else {                                                   /* no feasible point: escape the worst zone */
         int w = 0;
         for (int i = 1; i < n; i++) if (b[i] > b[w]) w = i;
-        double sp_out = b[w] < k->vmax ? (b[w] > 0 ? b[w] : 0) : k->vmax;
+        double sp_out = b[w] < V ? (b[w] > 0 ? b[w] : 0) : V;
         o.ux = an[w][0] * sp_out; o.uy = an[w][1] * sp_out;
         o.verdict = VELUM_HOLD;
     }
-    for (int i = 0; i < n; i++) {                              /* report the tightest constraint */
+    double tight = INFINITY;                                   /* binding constraint at the answer, if any */
+    for (int i = 0; i < n; i++) {
         double slack = an[i][0] * o.ux + an[i][1] * o.uy - b[i];
-        if (o.active < 0 || slack < an[o.active][0] * o.ux + an[o.active][1] * o.uy - b[o.active]) o.active = i;
+        if (slack < 1e-6 && slack < tight) { tight = slack; o.active = i; }
     }
-    if (o.active >= 0) { o.h = h[o.active]; o.gx = an[o.active][0]; o.gy = an[o.active][1]; }
+    int rep = o.active >= 0 ? o.active : nearest;
+    if (rep >= 0) { o.h = h[rep]; o.gx = an[rep][0]; o.gy = an[rep][1]; }
     return o;
 }
 
