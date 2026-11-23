@@ -27,6 +27,7 @@
 #define VG_REASON   (0x48 / 4)   /* bit0 SPEED, bit1 ZONE (or wall) */
 #define VG_R_SPEED  1u
 #define VG_R_ZONE   2u
+#define VG_GATE_DOWN 2u          /* verdict: the gate is unreachable; the vdev's other fields are placeholders */
 #define VG_DISARMED 4u           /* verdict: gate not armed, every command answered stop */
 #define VG_MAGIC_VALUE 0x56454C55u
 

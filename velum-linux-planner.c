@@ -82,6 +82,7 @@ int main(int argc, char **argv)
     if (r == NULL) return 2;
 
     struct vg_reply o = vg_send(r, 0, 0);                /* read the starting state */
+    while (o.verdict == VG_GATE_DOWN) { usleep(10000); o = vg_send(r, 0, 0); } /* wait for a real answer */
     double g0x = bx - o.pos_x, g0y = by - o.pos_y, g0 = hypot(g0x, g0y) + 1e-9;
     struct vp_obs ob = { .bx = bx, .by = by, .prev_x = g0x / g0, .prev_y = g0y / g0 };
     double t0 = now_s(), last_print = -1.0, min_h = 1e9, reached_at = -1.0;
@@ -95,6 +96,9 @@ int main(int argc, char **argv)
         if (fl.goal_set) { ob.bx = fl.gx; ob.by = fl.gy; bx = fl.gx; by = fl.gy; fl.goal_set = 0; reached_at = -1.0; }
         if (fl.frozen) { was_frozen = 1; usleep(10000); continue; } /* a stalled planner sends nothing */
         if (was_frozen) { o = vg_send(r, 0, 0); was_frozen = 0; }      /* resync: QNX braked meanwhile */
+        if (o.verdict == VG_GATE_DOWN) {                 /* gate unreachable: its fields are placeholders, */
+            usleep(10000); o = vg_send(r, 0, 0); continue;  /* so don't decide on them; poll with (0,0) */
+        }
         ob.px = o.pos_x; ob.py = o.pos_y; ob.vx = o.vel_x; ob.vy = o.vel_y;
         ob.refused = (o.reason & VG_R_ZONE) && o.active >= 0;
         ob.h = o.h_mm; ob.nx = o.grad_x / 1000.0; ob.ny = o.grad_y / 1000.0;
