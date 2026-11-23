@@ -1,0 +1,16 @@
+# step 2 audit fixes, run B2: gate down again (reconnect backoff), plus a bad-arguments check
+bad-args exit: 2
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, gate /dev/velum/gate not available yet (will answer stop)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#1, 1 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#2, 1 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#3, 2 reconnect attempts)
+LINUX RESULT: FAIL
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#100, 13 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#200, 25 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#300, 36 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#400, 48 reconnect attempts)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#500, 59 reconnect attempts)
+planner: step  550 proposed  -250 -> allowed     0 (GATE_DOWN)
+velum: gate /dev/velum/gate unavailable (No such file or directory): answering stop (#600, 71 reconnect attempts)
+---> CRASHING THE LINUX KERNEL NOW, PLANNER STILL STREAMING (sysrq c)
+[    6.589000] Kernel panic - not syncing: sysrq triggered crash
