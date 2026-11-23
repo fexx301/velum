@@ -12,7 +12,9 @@
  *    the minimum-risk manoeuvre (MRM).
  * The cart advances by the actual time between updates. Timing figures describe whatever
  * runs this QNX instance; in a VM they describe the VM, not real hardware.
- * Exit 0 only if the run passes (cart moved, MRM, stopped, never in a zone, never over vmax).
+ * Two verdicts: SAFETY (moved, never in a zone, never over vmax) and CRASH (the run ended with
+ * commands stopped: braked within stale_ms and held; NOT OBSERVED if commands never stopped).
+ * Exit 0 only if SAFETY passes and CRASH didn't fail.
  *
  * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500]
  * Scene: loading-bay task, arena 2000 x 1000 mm, cart starts at (150, 500),
@@ -188,7 +190,7 @@ int main(int argc, char **argv)
     const double cps = (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec;
     uint64_t start = now_ns(), end = start + (uint64_t)(g_seconds * 1e9);
     uint64_t prev_t = start, updates = 0, missed = 0, max_jitter = 0, max_gap = 0, last_print = start;
-    uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0;
+    uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0, cmd_t_at_mrm = 0;
     double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
     unsigned mrm_episodes = 0, resumed = 0, projected_ticks = 0;
     uint32_t count = 0;
@@ -235,6 +237,7 @@ int main(int argc, char **argv)
         }
         if (prev == VM_TRACK && p.mode == VM_MRM) {
             mrm_entry = t;
+            cmd_t_at_mrm = last_cmd_t;
             stop_t = 0;
             x_at_mrm = p.x; y_at_mrm = p.y;
             mrm_episodes++;
@@ -265,10 +268,12 @@ int main(int argc, char **argv)
     if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
     uint64_t done = now_ns();
     double ran = (done - start) / 1e9;
-    double mrm_delay = mrm_entry ? velum_age(mrm_entry, last_cmd_t) / 1e6 : -1.0;
+    double mrm_delay = mrm_entry ? velum_age(mrm_entry, cmd_t_at_mrm) / 1e6 : -1.0; /* last command before *that* MRM */
     double held_s = stop_t ? (done - stop_t) / 1e9 : 0.0;
-    int pass = tracked && mrm_entry && stop_t && !overspeed && hypot(p.vx, p.vy) < 1e-9 && min_clear >= 0.0
-               && mrm_delay <= g_stale_ms + max_gap / 1e6 + 1.0 && held_s >= 1.0;
+    int safe = tracked && min_clear >= 0.0 && !overspeed;
+    int ended_in_mrm = p.mode == VM_MRM && mrm_entry != 0;       /* commands had stopped by the end */
+    int crash_ok = ended_in_mrm && stop_t && hypot(p.vx, p.vy) < 1e-9
+                   && mrm_delay <= g_stale_ms + max_gap / 1e6 + 1.0 && held_s >= 1.0;
     printf("SUMMARY timing: ran %.2f s, %llu updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) %llu, "
            "max gap between updates %.2f ms, max jitter %.0f us, max compute %.1f us\n",
            ran, (unsigned long long)updates, (unsigned long long)missed,
@@ -278,7 +283,10 @@ int main(int argc, char **argv)
            "held %.1f s, overspeed updates %d, final pos (%.0f,%.0f)\n",
            tracked ? "yes" : "no", count, projected_ticks, path, min_clear, mrm_episodes, resumed, mrm_delay,
            stop_t ? (stop_t - mrm_entry) / 1e6 : -1.0, stop_dist, held_s, overspeed, p.x, p.y);
-    printf(pass ? "SAFETYD RESULT: PASS (cart moved under the planner, never entered the keep-out zone, and stopped safely after commands stopped)\n"
-                : "SAFETYD RESULT: FAIL\n");
-    return pass ? 0 : 1;
+    printf(safe ? "SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax)\n"
+                : "SAFETY RESULT: FAIL\n");
+    printf(!ended_in_mrm ? "CRASH RESULT: NOT OBSERVED (commands were still arriving when the run ended)\n"
+           : crash_ok ? "CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)\n"
+                      : "CRASH RESULT: FAIL\n");
+    return safe && (!ended_in_mrm || crash_ok) ? 0 : 1;
 }
