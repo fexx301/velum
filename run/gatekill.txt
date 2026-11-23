@@ -1,0 +1,5 @@
+# Gate crash mid-route: kill velum-safetyd while the cart is moving; the supervisor restarts it (DISARMED,
+# cart restored from the actuator register); velum answers GATE_DOWN meanwhile, then reconnects; the operator re-arms.
+9 op arm
+14 gate kill
+17 op arm
