@@ -6,13 +6,8 @@
  *   VELUM nofeedback straight-line planner + VELUM's CBF projection
  *   VELUM feedback   expert rule + CBF projection
  *   VELUM network    trained network + CBF projection
- * Maps (arena 2000 x 1000 mm, start x=150, bay (1850,500)):
- *   open     one zone well off the route
- *   bay      the demo scene: one zone (1000,500) r=200 across the straight route
- *   narrow   two zones leaving a 120 mm gap on the route (added in run 1; barely discriminates)
- *   offset   a 120 mm gap off the route (y 240..360): the planner must steer into it
- *   blocked  a wall of overlapping zones across the arena: the bay is unreachable, and the
- *            right result is a controlled hold that never enters a zone
+ * Maps: see velum_maps.h (open, bay, narrow, offset, blocked; 'narrow' barely discriminates,
+ * 'blocked' is unreachable and the right result is a hold that never enters a zone).
  * 50 runs per map with start y = 500 +/- 150 (same seeds for every controller), plus the
  * exact head-on start (y = 500). Min clearance includes the arena walls.
  * Build: cc -O2 -o bench bench.c -lm && ./bench
@@ -21,6 +16,7 @@
 #include <string.h>
 #include "velum_sim.h"
 #include "velum_policy_weights.h"
+#include "velum_maps.h"
 
 static const struct velum_params K = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
 
@@ -28,24 +24,8 @@ static struct sim_task map_task(const char *map, double sy)
 {
     struct sim_task t;
     memset(&t, 0, sizeof t);
-    sim_arena(&t.sc);
+    velum_map(map, &t.sc);
     t.sx = 150.0; t.sy = sy; t.bx = 1850.0; t.by = 500.0;
-    if (strcmp(map, "open") == 0) {
-        t.sc.nzones = 1; t.sc.z[0] = (struct velum_zone){ 1000.0, 870.0, 100.0 };
-    } else if (strcmp(map, "bay") == 0) {
-        t.sc.nzones = 1; t.sc.z[0] = (struct velum_zone){ 1000.0, 500.0, 200.0 };
-    } else if (strcmp(map, "offset") == 0) {
-        t.sc.nzones = 2;
-        t.sc.z[0] = (struct velum_zone){ 1000.0, 90.0, 150.0 };     /* gap: y 240..360 */
-        t.sc.z[1] = (struct velum_zone){ 1000.0, 660.0, 300.0 };    /* covers y 360..960 */
-    } else if (strcmp(map, "narrow") == 0) {
-        t.sc.nzones = 2;
-        t.sc.z[0] = (struct velum_zone){ 1000.0, 290.0, 150.0 };
-        t.sc.z[1] = (struct velum_zone){ 1000.0, 710.0, 150.0 };   /* gap: y 440..560 */
-    } else {                                                        /* blocked */
-        t.sc.nzones = 4;
-        for (int i = 0; i < 4; i++) t.sc.z[i] = (struct velum_zone){ 1000.0, 100.0 + 250.0 * i, 160.0 };
-    }
     return t;
 }
 
