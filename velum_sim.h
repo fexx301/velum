@@ -11,7 +11,8 @@
  *   SAFETY_CBF       VELUM: project every request onto the safe set (velum_filter), every tick
  *   SAFETY_ESTOP     conventional stop-and-replan: an unsafe request (one a zone or wall would
  *                    have to change) triggers a brake to zero and a short replanning pause; the
- *                    planner then gets that stop as a refusal (with its normal) and replans.
+ *                    planner then gets that stop as a refusal (its normal recomputed from the
+ *                    cart's current position) and, the moment the stop clears, decides afresh.
  *                    Requests that are only too fast are capped, as in VELUM.
  */
 #ifndef VELUM_SIM_H
@@ -54,13 +55,14 @@ static inline struct sim_result sim_run(enum sim_planner pl, enum sim_safety sf,
     struct velum_filter_out last = velum_filter(&p, &t->sc, k, 0, 0);
     double gx0 = t->bx - t->sx, gy0 = t->by - t->sy, g0 = hypot(gx0, gy0) + 1e-9;
     struct vp_obs o = { .bx = t->bx, .by = t->by, .prev_x = gx0 / g0, .prev_y = gy0 / g0 };
-    int side = 0, estop = 0, estop_hold_ms = 0;
-    struct velum_filter_out stop_event = last;
+    int side = 0, estop = 0, estop_hold_ms = 0, tick_now = 0;
+    double srx = 0, sry = 0;                                       /* the request that triggered the stop */
     struct sim_result r = { 0, time_limit, 0, INFINITY, 0, 0, 0 };
     double rx = 0, ry = 0;
     int limit_ms = (int)(time_limit * 1000.0);
     for (int ms = 0; ms < limit_ms; ms++) {
-        if (ms % 10 == 0) {                                        /* planner tick */
+        if (ms % 10 == 0 || tick_now) {                            /* planner tick (or right after a stop clears) */
+            tick_now = 0;
             o.px = p.x; o.py = p.y; o.vx = p.vx; o.vy = p.vy;
             o.refused = (last.reason & VELUM_R_ZONE) && last.active >= 0;
             o.h = last.h; o.nx = last.gx; o.ny = last.gy;
@@ -84,8 +86,11 @@ static inline struct sim_result sim_run(enum sim_planner pl, enum sim_safety sf,
                 if ((last.reason & VELUM_R_ZONE) && last.active >= 0) r.interventions++;
             } else {
                 /* The stop-and-replan planner hears about a refusal only through a stop. */
-                last = velum_filter(&p, &t->sc, k, rx, ry);        /* its refusal (if any) and proximity */
-                if (estop) { last = stop_event; last.reason |= VELUM_R_ZONE; } /* still stopping: the stop's normal */
+                if (estop) {                                       /* stopping: the refusal, from where the cart is now */
+                    last = velum_filter(&p, &t->sc, k, srx, sry);
+                    last.reason |= VELUM_R_ZONE;
+                    if (last.active < 0) last.active = 0;          /* the stop itself is the refusal */
+                } else last = velum_filter(&p, &t->sc, k, rx, ry); /* its refusal (if any) and proximity */
             }
         }
         double ux, uy;
@@ -95,11 +100,11 @@ static inline struct sim_result sim_run(enum sim_planner pl, enum sim_safety sf,
         } else {
             struct velum_filter_out f = velum_filter(&p, &t->sc, k, rx, ry);
             if (!estop && (f.reason & VELUM_R_ZONE)) {             /* unsafe request: stop */
-                estop = 1; estop_hold_ms = 0; stop_event = f; r.interventions++;
+                estop = 1; estop_hold_ms = 0; srx = rx; sry = ry; r.interventions++;
             }
             if (estop) {
                 ux = uy = 0.0;                                     /* brake to zero */
-                if (hypot(p.vx, p.vy) < 1e-6 && ++estop_hold_ms >= 200) estop = 0; /* 200 ms to replan */
+                if (hypot(p.vx, p.vy) < 1e-6 && ++estop_hold_ms >= 200) { estop = 0; tick_now = 1; } /* 200 ms to replan, then decide afresh */
             } else { ux = f.ux; uy = f.uy; }                       /* safe: only the speed cap applies */
         }
         velum_step2(&p, ux, uy, 1, k->amax, 0.001);
