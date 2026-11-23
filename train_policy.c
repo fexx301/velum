@@ -11,8 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "velum_core.h"
-#include "velum_policy.h"
+#include "velum_sim.h"
 
 static const struct velum_params K = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
 static const double CRUISE = 150.0;
@@ -21,15 +20,11 @@ static uint64_t rng = 88172645463325252ull;
 static double urand(void) { rng ^= rng << 13; rng ^= rng >> 7; rng ^= rng << 17; return (rng >> 11) * (1.0 / 9007199254740992.0); }
 static double urange(double a, double b) { return a + (b - a) * urand(); }
 
-struct task { struct velum_scene sc; double sx, sy, bx, by; };
-
-static struct task random_task(void)
+static struct sim_task random_task(void)
 {
-    struct task t;
+    struct sim_task t;
     memset(&t, 0, sizeof t);
-    t.sc.nwalls = 4;
-    t.sc.w[0] = (struct velum_wall){ 1, 0, 0 };    t.sc.w[1] = (struct velum_wall){ -1, 0, -2000 };
-    t.sc.w[2] = (struct velum_wall){ 0, 1, 0 };    t.sc.w[3] = (struct velum_wall){ 0, -1, -1000 };
+    sim_arena(&t.sc);
     for (;;) {
         t.sc.nzones = urand() < 0.7 ? 1 : 2;
         for (int i = 0; i < t.sc.nzones; i++)
@@ -40,8 +35,6 @@ static struct task random_task(void)
         if (velum_clearance(&a, &t.sc) > 100 && velum_clearance(&b, &t.sc) > 100) return t;
     }
 }
-
-enum kind { EXPERT, NET, NOFB };
 
 /* Dataset: features and expert headings, as float. */
 static float *DX, *DY;
@@ -59,46 +52,11 @@ static void add_sample(const double f[VP_IN], double hx, double hy)
     DN++;
 }
 
-struct result { int reached; double time_s, min_clear; int refused_cmds, cmds; };
+static void record(const double f[VP_IN], double ex, double ey) { add_sample(f, ex, ey); }
 
-/* One episode: planner tick every 10 ms, plant + filter every 1 ms. Optionally records
- * (features, expert heading) every 'every'-th tick. */
-static struct result rollout(enum kind k, const struct vp_net *net, const struct task *t, int record, int every)
+static struct sim_result rollout(enum sim_planner pl, const struct vp_net *n, const struct sim_task *t, int rec, int every)
 {
-    struct velum_plant2 p = { t->sx, t->sy, 0, 0, VM_TRACK };
-    struct velum_filter_out last = velum_filter(&p, &t->sc, &K, 0, 0);
-    double gx0 = t->bx - t->sx, gy0 = t->by - t->sy, g0 = hypot(gx0, gy0);
-    struct vp_obs o = { .bx = t->bx, .by = t->by, .prev_x = gx0 / g0, .prev_y = gy0 / g0 };
-    int side = 0;
-    struct result r = { 0, 40.0, INFINITY, 0, 0 };
-    double rx = 0, ry = 0;
-    for (int ms = 0; ms < 40000; ms++) {
-        if (ms % 10 == 0) {
-            o.px = p.x; o.py = p.y; o.vx = p.vx; o.vy = p.vy;
-            o.refused = (last.reason & VELUM_R_ZONE) && last.active >= 0;
-            o.h = last.h; o.nx = last.gx; o.ny = last.gy;
-            double gd = vp_goal_dist(&o);
-            if (gd <= 30.0) { r.reached = 1; r.time_s = ms / 1000.0; break; }
-            double f[VP_IN], ex, ey, hx, hy;
-            vp_features(&o, K.vmax, f);
-            vp_expert(&o, &side, &ex, &ey);          /* the label, tracked along whatever runs */
-            if (record && (ms / 10) % every == 0) add_sample(f, ex, ey);
-            if (k == EXPERT) { hx = ex; hy = ey; }
-            else if (k == NET) vp_forward(net, f, &hx, &hy, NULL, NULL);
-            else { hx = (o.bx - o.px) / gd; hy = (o.by - o.py) / gd; }
-            double sp = vp_speed(gd, CRUISE);
-            rx = (int)(sp * hx); ry = (int)(sp * hy);  /* truncated, as the guest sends it */
-            last = velum_filter(&p, &t->sc, &K, rx, ry);  /* the gate's reply */
-            r.cmds++;
-            if ((last.reason & VELUM_R_ZONE) && last.active >= 0) r.refused_cmds++;
-            o.prev_x = hx; o.prev_y = hy;
-        }
-        struct velum_filter_out f = velum_filter(&p, &t->sc, &K, rx, ry); /* safetyd re-applies it */
-        velum_step2(&p, f.ux, f.uy, 1, K.amax, 0.001);
-        double c = velum_clearance(&p, &t->sc);
-        if (c < r.min_clear) r.min_clear = c;
-    }
-    return r;
+    return sim_run(pl, SAFETY_CBF, n, t, &K, CRUISE, 40.0, rec ? record : NULL, every);
 }
 
 /* ---- training: Adam on mean squared error of the raw outputs ---- */
@@ -183,10 +141,10 @@ static void evaluate(const char *label, uint64_t seed, int n)
         int ok = 0, refused = 0, cmds = 0;
         double tsum = 0, worst = INFINITY;
         for (int i = 0; i < n; i++) {
-            struct task t = random_task();
-            struct result r = rollout((enum kind)k, &net, &t, 0, 1);
+            struct sim_task t = random_task();
+            struct sim_result r = rollout((enum sim_planner)k, &net, &t, 0, 1);
             if (r.reached) { ok++; tsum += r.time_s; }
-            refused += r.refused_cmds; cmds += r.cmds;
+            refused += r.interventions; cmds += r.cmds;
             if (r.min_clear < worst) worst = r.min_clear;
         }
         printf("  %-10s reached %3d/%d, mean time %5.2f s, zone refusals %5.2f%% of commands, min clearance %.1f mm\n",
@@ -232,10 +190,10 @@ int main(int argc, char **argv)
 {
     const char *out = argc > 1 ? argv[1] : "velum_policy_weights.h";
     init_net();
-    for (int i = 0; i < 300; i++) { struct task t = random_task(); rollout(EXPERT, &net, &t, 1, 3); }
+    for (int i = 0; i < 300; i++) { struct sim_task t = random_task(); rollout(SIM_EXPERT, &net, &t, 1, 3); }
     printf("DAgger 0: %ld expert samples, loss %.4f\n", DN, train(15, 3e-3));
     for (int it = 1; it <= 4; it++) {
-        for (int i = 0; i < 150; i++) { struct task t = random_task(); rollout(NET, &net, &t, 1, 3); }
+        for (int i = 0; i < 150; i++) { struct sim_task t = random_task(); rollout(SIM_NET, &net, &t, 1, 3); }
         printf("DAgger %d: %ld samples, loss %.4f\n", it, DN, train(8, 1e-3));
     }
     evaluate("evaluation", 12345u, 200);
