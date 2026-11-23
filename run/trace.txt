@@ -1,0 +1,8 @@
+# Step 7 check: telemetry for the whole run; kernel trace across a gate kill, re-arm and a Linux crash.
+11 op arm
+11 tel 50
+14 trace 10
+15 gate kill
+18 op arm
+21 crash
+40 op arm

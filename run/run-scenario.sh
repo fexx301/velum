@@ -4,7 +4,8 @@
 # inject_file lines: <seconds after the guest starts> <command>. 'op <arm|disarm>' goes to the operator node
 # /dev/velum/operator (retried while the gate refuses to arm); 'gate <kill>' slays velum-safetyd; anything else is
 # written to the fault channel's pty slave (/dev/ttypN, rotated per run) on the QNX host, i.e. the guest's ttyS1. With no inject file, the default
-# run/arm.txt arms the gate once the planner is up.
+# run/arm.txt arms the gate once the planner is up. 'tel <secs>' records the telemetry block (20 Hz JSON lines) and
+# 'trace <secs>' a kernel trace (tracelogger, wide); both are copied to ~/velum-runs/<scenario>-telemetry.jsonl / .kev.
 # Expects ~/velum/x86_64/{vdev-velum.so,velum-safetyd}, ~/linuxguest/{bzImage,initrd.cpio.gz,lv2.conf}.
 # Writes ~/velum-runs/<scenario>-<map>-safetyd.out and -qvm.out (and <scenario>-safetyd.out for compatibility).
 set -euo pipefail
@@ -16,10 +17,10 @@ mkdir -p ~/velum-runs; rm -f ~/velum-runs/$SCN-inject.log
 # Rotate the fault-channel pty per run (ptyp1..ptyp7): a killed qvm can leave its pty busy for a while.
 PTYN=$(( ( $(cat ~/.velum-pty 2>/dev/null || echo 0) % 7 ) + 1 )); echo $PTYN > ~/.velum-pty
 sed -e "s/velum_scenario=[a-z]*/velum_scenario=$SCN/" -e "s#hostdev /dev/ptyp[0-9]#hostdev /dev/ptyp$PTYN#" ~/linuxguest/lv2.conf > /tmp/lv2-$SCN.conf
-"${Q[@]}" "kill \$(cat /dev/shmem/velum-supervise.pid /dev/shmem/velum-guest-supervise.pid 2>/dev/null) 2>/dev/null; rm -f /dev/shmem/velum-actuator /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
+"${Q[@]}" "kill \$(cat /dev/shmem/velum-supervise.pid /dev/shmem/velum-guest-supervise.pid 2>/dev/null) 2>/dev/null; rm -f /dev/shmem/velum-actuator /dev/shmem/velum-telemetry /dev/shmem/velum.kev /dev/shmem/telemetry.jsonl /dev/shmem/sd.out; slay -f qvm-vmx velum-safetyd 2>/dev/null; n=0; while pidin -f an | grep -q -E 'qvm-vmx|velum-safetyd' && [ \$n -lt 300 ]; do n=\$((n+1)); sleep 0.2; done; rm -f /dev/shmem/*.out; true"
 # Copy binaries only if they changed: a dying qvm can keep the old .so mapped (busy) for a while.
-for f in vdev-velum.so velum-safetyd; do
-  if [ "$(cksum < ~/velum/x86_64/$f)" != "$("${Q[@]}" "cksum < /data/hypervisor/$f 2>/dev/null")" ]; then
+for f in vdev-velum.so velum-safetyd velum-telemetry; do
+  if [ "$(cksum < ~/velum/x86_64/$f)" != "$("${Q[@]}" "cat /data/hypervisor/$f 2>/dev/null | cksum")" ]; then
     scp -q "${H[@]}" ~/velum/x86_64/$f root@127.0.0.1:/data/hypervisor/
   fi
 done
@@ -42,6 +43,10 @@ if [ -n "$INJECT" ]; then
                 if "${Q[@]}" "echo ${cmd#op } > /dev/velum/operator" < /dev/null 2>/dev/null; then ok=1; break; fi; sleep 0.5; done
               echo "[inject +${at}s] operator: ${cmd#op } ($([ $ok = 1 ] && echo accepted || echo REFUSED), try $try)" | tee -a ~/velum-runs/$SCN-inject.log ;;
       gate\ kill) "${Q[@]}" "slay -f velum-safetyd" < /dev/null || true; echo "[inject +${at}s] gate killed (slay velum-safetyd)" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      tel\ *) "${Q[@]}" "(nohup /data/hypervisor/velum-telemetry 20 ${cmd#tel } > /dev/shmem/telemetry.jsonl 2>&1 &)" < /dev/null
+              echo "[inject +${at}s] telemetry recording ${cmd#tel } s" | tee -a ~/velum-runs/$SCN-inject.log ;;
+      trace\ *) "${Q[@]}" "(nohup tracelogger -w -b 1024 -s ${cmd#trace } -f /dev/shmem/velum.kev > /dev/shmem/tracelogger.log 2>&1 &)" < /dev/null
+              echo "[inject +${at}s] kernel trace ${cmd#trace } s (tracelogger)" | tee -a ~/velum-runs/$SCN-inject.log ;;
       *) "${Q[@]}" "echo '$cmd' > /dev/ttyp$PTYN" < /dev/null && echo "[inject +${at}s] $cmd" | tee -a ~/velum-runs/$SCN-inject.log ;;
     esac
   done < "$INJECT"
@@ -49,6 +54,9 @@ fi
 "${Q[@]}" "cd /dev/shmem; n=0; while [ \$n -lt $((SECS / 3 + 20)) ] && ! grep -q 'CRASH RESULT' sd.out; do n=\$((n+1)); sleep 3; done; kill \$(cat /dev/shmem/velum-guest-supervise.pid 2>/dev/null) 2>/dev/null; slay -f qvm-vmx qvm 2>/dev/null; true"
 "${Q[@]}" "cat /dev/shmem/sd.out" > ~/velum-runs/$SCN-safetyd.out
 "${Q[@]}" "tr -d '\r' < /dev/shmem/qvm.out" > ~/velum-runs/$SCN-qvm.out
+rm -f ~/velum-runs/$SCN-telemetry.jsonl ~/velum-runs/$SCN.kev
+scp -q "${H[@]}" root@127.0.0.1:/dev/shmem/telemetry.jsonl ~/velum-runs/$SCN-telemetry.jsonl 2>/dev/null || true
+scp -q "${H[@]}" root@127.0.0.1:/dev/shmem/velum.kev ~/velum-runs/$SCN.kev 2>/dev/null || true
 cp ~/velum-runs/$SCN-safetyd.out ~/velum-runs/$SCN-$MAP-safetyd.out; cp ~/velum-runs/$SCN-qvm.out ~/velum-runs/$SCN-$MAP-qvm.out
 grep -E 'MRM:|resumed|SUMMARY|RESULT' ~/velum-runs/$SCN-safetyd.out
 grep -E 'scenario|LINUX RESULT|planner: (REACHED|done)|CRASHING|Kernel panic - not' ~/velum-runs/$SCN-qvm.out | cut -c1-150

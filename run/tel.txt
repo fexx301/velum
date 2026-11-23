@@ -1,0 +1,3 @@
+# Telemetry only (no kernel trace): checks the publish adds no measurable cost to the 1 kHz loop.
+11 op arm
+11 tel 50
