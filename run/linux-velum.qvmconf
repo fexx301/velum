@@ -5,7 +5,7 @@ ram 1024M
 cpu
 load /dev/shmem/bzImage
 initrd load /dev/shmem/initrd.cpio.gz
-cmdline "console=ttyS0 panic=0 pci=off clocksource=jiffies tsc=unstable no_timer_check nowatchdog nosoftlockup lpj=2000000 loglevel=4"
+cmdline "velum_scenario=deliver console=ttyS0 panic=0 pci=off clocksource=jiffies tsc=unstable no_timer_check nowatchdog nosoftlockup lpj=2000000 loglevel=4"
 
 vdev ioapic
         intr apic
