@@ -22,8 +22,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/iofunc.h>   /* before dispatch.h, so RESMGR_OCB_T is iofunc_ocb_t, not void */
 #include <sys/dispatch.h>
-#include <sys/iofunc.h>
 #include <sys/neutrino.h>
 #include <sys/syspage.h>
 #include <time.h>
