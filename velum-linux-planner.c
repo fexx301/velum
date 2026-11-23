@@ -86,14 +86,15 @@ int main(int argc, char **argv)
     struct vp_obs ob = { .bx = bx, .by = by, .prev_x = g0x / g0, .prev_y = g0y / g0 };
     double t0 = now_s(), last_print = -1.0, min_h = 1e9, reached_at = -1.0;
     unsigned sent = 0, refused = 0;
-    int side = 0;
+    int side = 0, was_frozen = 0;
     struct faults fl;
     faults_open(&fl);
     printf("planner (%s): bay (%.0f,%.0f), cruise %.0f mm/s, cart at (%d,%d)\n", mode, bx, by, cruise, o.pos_x, o.pos_y);
     while (now_s() - t0 < seconds) {
         faults_poll(&fl, now_s() - t0);
         if (fl.goal_set) { ob.bx = fl.gx; ob.by = fl.gy; bx = fl.gx; by = fl.gy; fl.goal_set = 0; reached_at = -1.0; }
-        if (fl.frozen) { usleep(10000); continue; }          /* a stalled planner sends nothing */
+        if (fl.frozen) { was_frozen = 1; usleep(10000); continue; } /* a stalled planner sends nothing */
+        if (was_frozen) { o = vg_send(r, 0, 0); was_frozen = 0; }      /* resync: QNX braked meanwhile */
         ob.px = o.pos_x; ob.py = o.pos_y; ob.vx = o.vel_x; ob.vy = o.vel_y;
         ob.refused = (o.reason & VG_R_ZONE) && o.active >= 0;
         ob.h = o.h_mm; ob.nx = o.grad_x / 1000.0; ob.ny = o.grad_y / 1000.0;
