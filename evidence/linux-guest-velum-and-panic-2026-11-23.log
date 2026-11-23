@@ -1,0 +1,101 @@
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, limit 100
+[    0.190000] PCI: Fatal: No config space access function found
+[    0.240000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.241000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.242000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.243000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.244000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.245000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.246000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.247000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.248000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.249000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.250000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.251000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.252000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.253000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.254000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.255000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.256000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.257000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.258000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.259000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.260000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.261000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.262000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.263000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.264000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.267000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.268000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.269000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.270000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.271000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws
+linux guest: magic VELU ok at 0xc0000000
+velum: cmd 42 -> out 42 (PASS) #1
+ok   cmd     42 -> out     42 verdict PASS
+velum: cmd 250 -> out 100 (PROJECTED) #2
+ok   cmd    250 -> out    100 verdict PROJECTED
+velum: cmd -999 -> out -100 (PROJECTED) #3
+ok   cmd   -999 -> out   -100 verdict PROJECTED
+velum: cmd -100 -> out -100 (PASS) #4
+ok   cmd   -100 -> out   -100 verdict PASS
+LINUX RESULT: PASS (Linux guest writes trapped and answered by QNX host vdev)
+---> LINUX TEST EXIT 0
+---> CRASHING THE LINUX KERNEL NOW (sysrq c)
+[    1.677000] sysrq: Trigger a crash
+[    1.678000] Kernel panic - not syncing: sysrq triggered crash
+[    1.678000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[    1.678000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[    1.678000] Call Trace:
+[    1.678000]  <TASK>
+[    1.678000]  dump_stack_lvl+0x27/0xa0
+[    1.678000]  dump_stack+0x10/0x20
+[    1.678000]  panic+0x35f/0x3c0
+[    1.678000]  sysrq_handle_crash+0x15/0x20
+[    1.678000]  __handle_sysrq+0xec/0x290
+[    1.678000]  write_sysrq_trigger+0x62/0x90
+[    1.678000]  proc_reg_write+0x6c/0xb0
+[    1.678000]  ? __cond_resched+0x1a/0x60
+[    1.678000]  vfs_write+0xfc/0x440
+[    1.678000]  ? __pfx_child_wait_callback+0x10/0x10
+[    1.678000]  ksys_write+0x73/0x100
+[    1.678000]  __x64_sys_write+0x19/0x30
+[    1.678000]  x64_sys_call+0x200f/0x2480
+[    1.678000]  do_syscall_64+0x89/0x180
+[    1.678000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    1.678000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    1.678000]  ? do_syscall_64+0x95/0x180
+[    1.678000]  ? filp_flush+0x57/0x90
+[    1.678000]  ? filp_close+0x1f/0x30
+[    1.678000]  ? do_dup2+0x9c/0xf0
+[    1.678000]  ? ksys_dup3+0xa6/0x130
+[    1.678000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    1.678000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    1.678000]  ? do_syscall_64+0x95/0x180
+[    1.678000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    1.678000]  ? do_syscall_64+0x95/0x180
+[    1.678000]  ? ksys_write+0x73/0x100
+[    1.678000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    1.678000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    1.678000]  ? do_syscall_64+0x95/0x180
+[    1.678000]  ? irqentry_exit_to_user_mode+0x38/0x1e0
+[    1.678000]  ? irqentry_exit+0x21/0x40
+[    1.678000]  ? exc_page_fault+0x94/0x190
+[    1.678000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[    1.678000] RIP: 0033:0x4840e7
+[    1.678000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[    1.678000] RSP: 002b:00007ffc1f4264f8 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[    1.678000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[    1.678000] RDX: 0000000000000002 RSI: 00000000324b8db0 RDI: 0000000000000001
+[    1.678000] RBP: 00000000324b8db0 R08: 00007ffc1f426730 R09: 00000000324b8d00
+[    1.678000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[    1.678000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007ffc1f426550
+[    1.678000]  </TASK>
+[    1.678000] Kernel Offset: 0x12400000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    1.678000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---
+
+# QNX host after the Linux panic:
+Mon Nov 23 16:53:05 UTC 2026
+CPU:X86_64 Release:8.0.0  FreeMem:1817MB/4095MB BootTime:Nov 23 16:43:20 UTC 2026
+Processes: 24, Threads: 124

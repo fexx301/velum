@@ -1,0 +1,4 @@
+velum-guest-test=/home/ubuntu/velum/x86_64/velum-guest-test-static
+    echo "---> VELUM guest test (before networking)"
+    /proc/boot/velum-guest-test 0xc0000000 100
+    echo "---> VELUM guest test exit $?"

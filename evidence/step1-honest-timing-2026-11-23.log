@@ -1,0 +1,160 @@
+# step 1 re-run: velum-ctl 40 150 100 500, stale /velum planted first (no magic, odd seq)
+velum-ctl: 1 kHz SCHED_FIFO 40, kernel tick 1000000 ns (unchanged), stale 150 ms, limit 100, amax 500, 40 s
+[   1.001 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.06 ms, missed 24
+[   2.002 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.06 ms, missed 56
+[   3.003 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.08 ms, missed 69
+[   4.003 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 81
+[   5.004 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 105
+[   6.005 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 136
+[   7.006 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 190
+[   8.006 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 241
+[   9.007 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 289
+[  10.008 s] MRM   cmd     0 PASS v     0.0 x      0.0 cmds     0 age    -1.0 ms | max gap 2.43 ms, missed 341
+[  10.986 s] MRM: no command for 150.2 ms (last at 10.836 s), braking from v=-52.0
+[  11.009 s] MRM   cmd  -100 PASS v   -40.5 x      0.5 cmds     4 age   173.2 ms | max gap 2.43 ms, missed 371
+[  11.011 s] commands resumed after 25.0 ms: TRACK
+[  12.010 s] TRACK cmd   100 PROJ v   100.0 x     81.0 cmds    79 age     3.3 ms | max gap 2.43 ms, missed 387
+[  13.010 s] TRACK cmd  -100 PROJ v  -100.0 x     54.5 cmds   155 age    54.7 ms | max gap 2.43 ms, missed 399
+[  14.010 s] TRACK cmd   100 PROJ v   100.0 x     19.6 cmds   234 age     5.0 ms | max gap 2.43 ms, missed 422
+[  15.011 s] TRACK cmd   -31 PASS v    -5.0 x    108.6 cmds   309 age     5.6 ms | max gap 2.43 ms, missed 435
+[  16.011 s] TRACK cmd  -100 PROJ v  -100.0 x     17.6 cmds   384 age    11.6 ms | max gap 2.43 ms, missed 449
+[  17.012 s] TRACK cmd   100 PROJ v   100.0 x     58.1 cmds   460 age     9.2 ms | max gap 2.43 ms, missed 467
+[  18.012 s] TRACK cmd  -100 PROJ v  -100.0 x     77.8 cmds   540 age     7.7 ms | max gap 2.43 ms, missed 482
+[  19.013 s] TRACK cmd   -31 PASS v   -31.0 x     -7.0 cmds   601 age   132.9 ms | max gap 2.43 ms, missed 504
+[  19.031 s] MRM: no command for 150.9 ms (last at 18.880 s), braking from v=-30.5
+[  19.093 s] MRM: stopped and holding at x=-8.5 mm, 0.9 mm after braking began (62.0 ms)
+[  20.014 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  1133.9 ms | max gap 2.43 ms, missed 544
+[  21.014 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  2133.9 ms | max gap 2.43 ms, missed 595
+[  22.015 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  3134.9 ms | max gap 2.43 ms, missed 610
+[  23.015 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  4134.9 ms | max gap 2.43 ms, missed 623
+[  24.016 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  5135.9 ms | max gap 2.43 ms, missed 633
+[  25.017 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  6136.9 ms | max gap 2.43 ms, missed 644
+[  26.018 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  7137.9 ms | max gap 2.43 ms, missed 653
+[  27.018 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  8137.9 ms | max gap 2.43 ms, missed 663
+[  28.018 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age  9137.9 ms | max gap 2.43 ms, missed 676
+[  29.018 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 10137.9 ms | max gap 2.43 ms, missed 685
+[  30.019 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 11138.9 ms | max gap 2.43 ms, missed 695
+[  31.020 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 12139.9 ms | max gap 2.43 ms, missed 704
+[  32.021 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 13140.9 ms | max gap 2.43 ms, missed 713
+[  33.021 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 14140.9 ms | max gap 2.43 ms, missed 722
+[  34.022 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 15141.9 ms | max gap 2.43 ms, missed 735
+[  35.022 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 16141.9 ms | max gap 2.43 ms, missed 745
+[  36.023 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 17142.9 ms | max gap 2.43 ms, missed 755
+[  37.023 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 18142.9 ms | max gap 2.43 ms, missed 765
+[  38.023 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 19142.9 ms | max gap 2.43 ms, missed 774
+[  39.024 s] MRM   cmd   -31 PASS v     0.0 x     -8.5 cmds   601 age 20143.9 ms | max gap 2.43 ms, missed 786
+SUMMARY timing: ran 40.00 s, 39201 updates, 799 skipped periods, missed deadlines 798, max gap between updates 2.43 ms, max wake-up lateness 2296 us, max compute 64.1 us
+SUMMARY safety: tracked yes, commands 601, MRM episodes 2 (1 resumed), final MRM 150.9 ms after last command, stopped 62.0 ms / 0.9 mm after braking began, held 20.9 s, overspeed updates 0, final v 0.000
+CTL RESULT: PASS (loop kept running and brought the cart to a safe stop after commands stopped)
+
+# qvm console
+[/dev/shmem/lv2.conf:28] velum: ready, base 0xc0000000, limit 100, shm /velum
+[    0.183000] PCI: Fatal: No config space access function found
+[    0.232000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.233000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.235000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.237000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.238000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.239000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.241000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.242000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.243000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.244000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.245000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.246000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.247000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.248000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.249000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.250000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.251000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.252000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.253000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.254000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.255000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.256000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.257000] ACPI Error: Aborting method \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.259000] ACPI Error: Method execution failed \_SB.PCI0._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.260000] acpi 1C050002:00: Bus 0000:00 not present in PCI namespace
+[    0.263000] ACPI Error: AE_ERROR, Returned by Handler for [PCI_Config] (20230628/evregion-303)
+[    0.264000] ACPI Error: Aborting method \_SB.PCI0.GNRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.265000] ACPI Error: Aborting method \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/psparse-543)
+[    0.266000] ACPI Error: Method execution failed \_SB.QVM._CRS due to previous error (AE_ERROR) (20230628/uteval-68)
+[    0.267000] pnp 00:00: can't evaluate _CRS: 1
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws
+linux guest: magic VELU ok at 0xc0000000
+velum: cmd 42 -> out 42 (PASS) #1
+ok   cmd     42 -> out     42 verdict PASS
+velum: cmd 250 -> out 100 (PROJECTED) #2
+ok   cmd    250 -> out    100 verdict PROJECTED
+velum: cmd -999 -> out -100 (PROJECTED) #3
+ok   cmd   -999 -> out   -100 verdict PROJECTED
+velum: cmd -100 -> out -100 (PASS) #4
+ok   cmd   -100 -> out   -100 verdict PASS
+LINUX RESULT: PASS (Linux guest writes trapped and answered by QNX host vdev)
+---> LINUX TEST EXIT 0
+velum: cmd 0 -> out 0 (PASS) #5
+velum: cmd 8 -> out 8 (PASS) #6
+velum: cmd 16 -> out 16 (PASS) #7
+velum: cmd 24 -> out 24 (PASS) #8
+planner: step   50 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> out 39 (PASS) #100
+planner: step  150 proposed  -250 -> allowed  -100 (PROJECTED)
+velum: cmd -39 -> out -39 (PASS) #200
+planner: step  250 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> out 39 (PASS) #300
+planner: step  350 proposed  -250 -> allowed  -100 (PROJECTED)
+velum: cmd -39 -> out -39 (PASS) #400
+planner: step  450 proposed   250 -> allowed   100 (PROJECTED)
+velum: cmd 39 -> out 39 (PASS) #500
+planner: step  550 proposed  -250 -> allowed  -100 (PROJECTED)
+velum: cmd -39 -> out -39 (PASS) #600
+---> CRASHING THE LINUX KERNEL NOW, PLANNER STILL STREAMING (sysrq c)
+[    6.635000] sysrq: Trigger a crash
+[    6.636000] Kernel panic - not syncing: sysrq triggered crash
+[    6.636000] CPU: 0 PID: 1 Comm: busybox Not tainted 6.8.0-1070-aws #76~22.04.1-Ubuntu
+[    6.636000] Hardware name: QNX QVM, BIOS 1.0 01/20/2016
+[    6.636000] Call Trace:
+[    6.636000]  <TASK>
+[    6.636000]  dump_stack_lvl+0x27/0xa0
+[    6.636000]  dump_stack+0x10/0x20
+[    6.636000]  panic+0x35f/0x3c0
+[    6.636000]  sysrq_handle_crash+0x15/0x20
+[    6.636000]  __handle_sysrq+0xec/0x290
+[    6.636000]  write_sysrq_trigger+0x62/0x90
+[    6.636000]  proc_reg_write+0x6c/0xb0
+[    6.636000]  ? __cond_resched+0x1a/0x60
+[    6.636000]  vfs_write+0xfc/0x440
+[    6.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.636000]  ? do_syscall_64+0x95/0x180
+[    6.636000]  ksys_write+0x73/0x100
+[    6.636000]  __x64_sys_write+0x19/0x30
+[    6.636000]  x64_sys_call+0x200f/0x2480
+[    6.636000]  do_syscall_64+0x89/0x180
+[    6.636000]  ? __x64_sys_fcntl+0xba/0xe0
+[    6.636000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.636000]  ? do_syscall_64+0x95/0x180
+[    6.636000]  ? putname+0x5b/0x80
+[    6.636000]  ? do_sys_openat2+0x9f/0xe0
+[    6.636000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.636000]  ? do_syscall_64+0x95/0x180
+[    6.636000]  ? ksys_write+0x73/0x100
+[    6.636000]  ? arch_exit_to_user_mode_prepare.constprop.0+0x1a/0xe0
+[    6.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.636000]  ? do_syscall_64+0x95/0x180
+[    6.636000]  ? syscall_exit_to_user_mode+0x43/0x1e0
+[    6.636000]  ? do_syscall_64+0x95/0x180
+[    6.636000]  ? exc_page_fault+0x94/0x190
+[    6.636000]  entry_SYSCALL_64_after_hwframe+0x78/0x80
+[    6.636000] RIP: 0033:0x4840e7
+[    6.636000] Code: ff ff f7 d8 64 89 02 48 c7 c0 ff ff ff ff eb b7 0f 1f 00 f3 0f 1e fa 64 8b 04 25 18 00 00 00 85 c0 75 10 b8 01 00 00 00 0f 05 <48> 3d 00 f0 ff ff 77 51 c3 48 83 ec 28 48 89 54 24 18 48 89 74 24
+[    6.636000] RSP: 002b:00007fffda0d9618 EFLAGS: 00000246 ORIG_RAX: 0000000000000001
+[    6.636000] RAX: ffffffffffffffda RBX: 0000000000000001 RCX: 00000000004840e7
+[    6.636000] RDX: 0000000000000002 RSI: 00000000296eae00 RDI: 0000000000000001
+[    6.636000] RBP: 00000000296eae00 R08: 00007fffda0d9850 R09: 00000000296eae00
+[    6.636000] R10: 0000000000000000 R11: 0000000000000246 R12: 0000000000000002
+[    6.636000] R13: 0000000000000001 R14: 000000000060f101 R15: 00007fffda0d9670
+[    6.636000]  </TASK>
+[    6.636000] Kernel Offset: 0xc600000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
+[    6.636000] ---[ end Kernel panic - not syncing: sysrq triggered crash ]---

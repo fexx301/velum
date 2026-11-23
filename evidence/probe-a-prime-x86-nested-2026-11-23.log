@@ -1,0 +1,29 @@
+Setting up block devices for guest
+Setting up networking devices for guest
+[guest-velum.conf:39] Vendor feature VIRTIO_NET_VF_GUEST_TS configured at bit 127
+[guest-velum.conf:61] velum: ready, base 0xc0000000, limit 100
+[guest-velum.conf:23] Failed to arm a resource manager: Function not implemented
+
+non UEFI or UEFI+CSM boot
+overriding mask for controller 2, vector_base 0
+---> VELUM guest test (before networking)
+magic VELU ok at 0xc0000000
+velum: cmd 42 -> out 42 (PASS) #1
+ok   cmd     42 -> out     42 verdict PASS
+velum: cmd 250 -> out 100 (PROJECTED) #2
+ok   cmd    250 -> out    100 verdict PROJECTED
+velum: cmd -999 -> out -100 (PROJECTED) #3
+ok   cmd   -999 -> out   -100 verdict PROJECTED
+velum: cmd -100 -> out -100 (PASS) #4
+ok   cmd   -100 -> out   -100 verdict PASS
+RESULT: PASS (guest writes trapped and answered by host vdev)
+---> VELUM guest test exit $?
+---> Starting slogger2
+---> Starting PCI Services
+---> Starting fsevmgr
+# ---> Starting devb
+Memory fault 
+
+# qvm-check:
+CPU supports hypervisor operation
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64

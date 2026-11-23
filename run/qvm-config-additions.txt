@@ -1,0 +1,5 @@
+
+vdev velum
+        loc mem:0xc0000000
+        limit 100
+LD_LIBRARY_PATH=/data/hypervisor:$LD_LIBRARY_PATH qvm @/data/hypervisor/guest/guest-velum.conf
