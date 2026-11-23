@@ -8,7 +8,7 @@
  *    allowed command; if none arrives within stale_ms (e.g. the Linux guest crashed) it
  *    brakes to zero and holds: the minimum-risk manoeuvre (MRM).
  * The cart advances by the actual time between updates, so a pause in the host shows up
- * as distance travelled. Timing figures describe whatever runs this QNX instance; in a VM
+ * as distance travelled. The loop is paced by a periodic kernel timer pulse. Timing figures describe whatever runs this QNX instance; in a VM
  * they describe the VM, not real hardware. Exit 0 only if the run passes.
  *
  * Usage: velum-safetyd [seconds=40] [stale_ms=50] [limit=100] [amax=500]
@@ -131,8 +131,20 @@ int main(int argc, char **argv)
 
     struct velum_plant p = { 0, 0, VM_MRM };
     const double cps = (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec;
-    uint64_t start = now_ns(), next = start + period, end = start + (uint64_t)(g_seconds * 1e9);
-    uint64_t prev_t = start, updates = 0, missed = 0, skipped = 0, max_late = 0, max_gap = 0, last_print = start;
+    /* Periodic kernel timer -> pulse every period; the loop blocks in MsgReceivePulse.
+     * One pulse per period, so the loop can't slip a period through sleep phase. */
+    int chid = ChannelCreate(0);
+    int coid = ConnectAttach(0, 0, chid, _NTO_SIDE_CHANNEL, 0);
+    struct sigevent ev;
+    SIGEV_PULSE_INIT(&ev, coid, sp.sched_priority, _PULSE_CODE_MINAVAIL, 0);
+    timer_t tid;
+    struct itimerspec it = { .it_value = { 0, (long)period }, .it_interval = { 0, (long)period } };
+    if (chid == -1 || coid == -1 || timer_create(CLOCK_MONOTONIC, &ev, &tid) == -1 || timer_settime(tid, 0, &it, NULL) == -1) {
+        perror("periodic timer");
+        return 2;
+    }
+    uint64_t start = now_ns(), end = start + (uint64_t)(g_seconds * 1e9);
+    uint64_t prev_t = start, updates = 0, missed = 0, max_jitter = 0, max_gap = 0, last_print = start;
     uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0;
     double max_compute_us = 0.0, x_at_mrm = 0.0, stop_dist = 0.0;
     unsigned mrm_episodes = 0, resumed = 0;
@@ -141,17 +153,18 @@ int main(int argc, char **argv)
     int tracked = 0, overspeed = 0;
     enum velum_mode prev = VM_MRM;
 
-    while (next <= end) {
-        while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
-               &(struct timespec){ (time_t)(next / 1000000000ull), (long)(next % 1000000000ull) }, NULL) == EINTR) {}
+    for (;;) {
+        struct _pulse pulse;
+        if (MsgReceivePulse(chid, &pulse, sizeof pulse, NULL) == -1) { if (errno == EINTR) continue; perror("MsgReceivePulse"); break; }
         uint64_t c0 = ClockCycles();
         pthread_mutex_lock(&g_mtx);
         out = g_out; verdict = g_verdict; count = g_count; last_cmd_t = g_cmd_t;
         pthread_mutex_unlock(&g_mtx);
         uint64_t t = now_ns(); /* after the snapshot; velum_age() also guards the race */
-        uint64_t late = velum_age(t, next), gap = t - prev_t;
-        if (late > max_late) max_late = late;
-        if (late >= period) missed++;          /* update landed after the next deadline */
+        if (t >= end) break;
+        uint64_t gap = t - prev_t, jitter = gap > period ? gap - period : period - gap;
+        if (jitter > max_jitter) max_jitter = jitter;
+        if (gap > period + period / 2) missed++; /* a whole period passed without an update */
         if (gap > max_gap) max_gap = gap;
         prev_t = t;
         updates++;
@@ -193,8 +206,6 @@ int main(int argc, char **argv)
                    last_cmd_t ? velum_age(t, last_cmd_t) / 1e6 : -1.0, max_gap / 1e6, (unsigned long long)missed);
             fflush(stdout);
         }
-        next += period;
-        while (next <= t) { next += period; skipped++; } /* re-phase instead of bursting to catch up */
     }
 
     if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
@@ -204,10 +215,11 @@ int main(int argc, char **argv)
     double held_s = stop_t ? (done - stop_t) / 1e9 : 0.0;
     int pass = tracked && mrm_entry && stop_t && !overspeed && fabs(p.v) < 1e-9
                && mrm_delay <= g_stale_ms + max_gap / 1e6 + 1.0 && held_s >= 1.0;
-    printf("SUMMARY timing: ran %.2f s, %llu updates, %llu skipped periods, missed deadlines %llu, "
-           "max gap between updates %.2f ms, max wake-up lateness %.0f us, max compute %.1f us\n",
-           ran, (unsigned long long)updates, (unsigned long long)skipped, (unsigned long long)missed,
-           max_gap / 1e6, max_late / 1e3, max_compute_us);
+    timer_delete(tid);
+    printf("SUMMARY timing: ran %.2f s, %llu updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) %llu, "
+           "max gap between updates %.2f ms, max jitter %.0f us, max compute %.1f us\n",
+           ran, (unsigned long long)updates, (unsigned long long)missed,
+           max_gap / 1e6, max_jitter / 1e3, max_compute_us);
     printf("SUMMARY safety: tracked %s, gate requests %u, MRM episodes %u (%u resumed), final MRM %.1f ms after last command, "
            "stopped %.1f ms / %.1f mm after braking began, held %.1f s, overspeed updates %d, final v %.3f\n",
            tracked ? "yes" : "no", count, mrm_episodes, resumed, mrm_delay,
