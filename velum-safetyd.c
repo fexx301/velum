@@ -10,8 +10,8 @@
  *    commands stop while armed (guest crash or stall), the loop brakes (MRM) and latches
  *    DISARMED: every reply is out = (0,0), verdict DISARMED, until the operator re-arms, even
  *    for a restarted guest. A restarted velum-safetyd also comes up DISARMED.
- *  - The cart's position is written to a simulated actuator register (/dev/shmem/velum-actuator)
- *    every 10 ms; on start it is restored from there (held, v = 0), so a gate restart continues
+ *  - The cart's position is written to a simulated actuator register (/dev/shmem/velum-actuator,
+ *    memory-mapped) every tick; on start it is restored from there (held, v = 0), so a gate restart continues
  *    from where the cart stopped.
  *  - A 1 kHz SCHED_FIFO control thread, paced by a periodic kernel timer pulse, that owns
  *    a simulated 2-D cart. Every tick it re-applies the CBF filter to the latest request
@@ -41,6 +41,8 @@
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
 #include <sys/syspage.h>
+#include <sys/stat.h>
+#include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
 #include "velum_gate.h"
@@ -242,10 +244,18 @@ int main(int argc, char **argv)
     fflush(stdout);
 
     /* Restore the cart from the simulated actuator register, if a previous gate left one. */
+    /* Memory-mapped, so the 1 kHz loop only does plain stores (no syscall in the hot path). */
+    struct actuator { uint32_t magic, pad; double x, y; } *act = NULL;
     int act_fd = open(VELUM_ACTUATOR_FILE, O_RDWR | O_CREAT, 0600);
-    double saved[2];
-    if (act_fd >= 0 && pread(act_fd, saved, sizeof saved, 0) == (ssize_t)sizeof saved && saved[0] == saved[0] && saved[1] == saved[1]) {
-        g_cart.x = saved[0]; g_cart.y = saved[1];
+    if (act_fd >= 0) {
+        struct stat st;
+        if (fstat(act_fd, &st) == 0 && st.st_size < (off_t)sizeof *act && ftruncate(act_fd, sizeof *act) != 0) perror("ftruncate");
+        void *m = mmap(NULL, sizeof *act, PROT_READ | PROT_WRITE, MAP_SHARED, act_fd, 0);
+        if (m != MAP_FAILED) act = m; else perror("mmap actuator");
+        close(act_fd);
+    }
+    if (act && act->magic == 0x41435455u && act->x == act->x && act->y == act->y) {   /* "ACTU": a real saved position */
+        g_cart.x = act->x; g_cart.y = act->y;
         printf("velum-safetyd: restored cart from the actuator register at (%.0f,%.0f), held (v = 0)\n", g_cart.x, g_cart.y);
     }
     printf("velum-safetyd: DISARMED (%s); the operator arms with: echo arm > %s\n", g_disarm_why, VELUM_OPERATOR_PATH);
@@ -291,7 +301,7 @@ int main(int argc, char **argv)
         double ox = p.x, oy = p.y;
         velum_step2(&p, f.ux, f.uy, drive, g_k.amax, (double)gap / 1e9); /* real elapsed time; brakes if !drive */
         if (!drive) p.mode = armed ? VM_MRM : VM_DISARMED;
-        if (act_fd >= 0 && updates % 10 == 0) { double xy[2] = { p.x, p.y }; (void)pwrite(act_fd, xy, sizeof xy, 0); }
+        if (act) { act->x = p.x; act->y = p.y; act->magic = 0x41435455u; }   /* actuator register */
         path += hypot(p.x - ox, p.y - oy);
         double cl = velum_clearance(&p, &g_scene);
         if (cl < min_clear) min_clear = cl;
