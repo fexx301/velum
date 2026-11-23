@@ -10,7 +10,7 @@
 </SLM:component>
 
 <SLM:component name="velum-guest">
-  <SLM:depend>velum-safetyd</SLM:depend>
+  <SLM:depend state="stateless">velum-safetyd</SLM:depend>   <!-- start order only: a gate restart mustn't restart the guest -->
   <SLM:depend state="stateless">devc-pty</SLM:depend>
   <SLM:command>/system/bin/qvm-vmx</SLM:command>   <!-- qvm itself just dispatches to qvm-vmx/svm -->
   <SLM:args>@/data/velum/linux-velum.qvmconf</SLM:args>
