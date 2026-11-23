@@ -54,6 +54,8 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     if (status != _RESMGR_DEFAULT) return status;
     if (msg->i.dcmd != DCMD_VELUM_REQUEST) return ENOSYS;
     if (msg->i.nbytes < sizeof(struct velum_req)) return EINVAL;
+    /* Trust what actually arrived, not what the client claims. */
+    if (ctp->size < (ssize_t)(sizeof msg->i + sizeof(struct velum_req))) return EBADMSG;
 
     struct velum_req *r = _DEVCTL_DATA(msg->i);
     uint32_t verdict;
@@ -78,8 +80,11 @@ static void *resmgr_thread(void *arg)
 {
     dispatch_t *dpp = arg;
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+    if (ctp == NULL) { perror("dispatch_context_alloc"); exit(2); }
     for (;;) {
-        if ((ctp = dispatch_block(ctp)) == NULL) { perror("dispatch_block"); continue; }
+        dispatch_context_t *c = dispatch_block(ctp); /* on failure keep the old context */
+        if (c == NULL) { perror("dispatch_block"); continue; }
+        ctp = c;
         dispatch_handler(ctp);
     }
     return NULL;
@@ -113,6 +118,10 @@ int main(int argc, char **argv)
     if (argc > 2) g_stale_ms = atof(argv[2]);
     if (argc > 3) g_limit = atof(argv[3]);
     if (argc > 4) g_amax = atof(argv[4]);
+    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_limit >= 0.0) || !(g_amax > 0.0)) {
+        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [limit>=0] [amax>0]\n");
+        return 2;
+    }
     const uint64_t period = 1000000ull; /* 1 ms */
 
     if (start_gate() != 0) return 2;
