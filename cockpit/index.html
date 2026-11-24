@@ -37,8 +37,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 header { display: flex; align-items: center; justify-content: space-between; height: 30px; }
 .mark { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink-2); }
 .mark b { color: var(--ink); font-weight: 600; font-size: 17px; letter-spacing: 0.2em; }
+.mark .logo { height: 26px; width: auto; display: block; margin-right: 6px; }
 .mark .dot { width: 8px; height: 8px; border-radius: 50%; }
-.qnx .mark .dot { background: var(--drive); box-shadow: 0 0 12px var(--drive); }
 .linux .mark .dot { background: var(--linux); box-shadow: 0 0 12px var(--linux); }
 .badge { font: 500 12px var(--mono); letter-spacing: 0.08em; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); }
 .badge.live { color: var(--drive); border-color: oklch(82% 0.17 152 / 0.35); }
@@ -109,7 +109,39 @@ button.l .sw { background: var(--linux); }
 <div class="app">
   <section class="pane qnx" aria-label="QNX">
     <header>
-      <div class="mark"><span class="dot"></span><b>VELUM</b><span>QNX is in control</span></div>
+      <div class="mark"><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 126 28" role="img" aria-labelledby="velum-title">
+          <title id="velum-title">Velum</title>
+          <g id="fold" fill="#CBD5E1" transform="translate(1 1.3) scale(.055)">
+            <path fill-rule="evenodd" d="
+              M 502,0
+              C 448,70 429,96 414,168
+              C 402,225 397,268 357,312
+              C 323,350 258,382 215,430
+              Q 201,445 191,457
+              C 161,410 138,370 98,328
+              C 47,273 3,242 1,190
+              C -2,133 38,72 95,47
+              C 153,21 213,28 285,41
+              C 370,57 447,43 502,0 Z
+              M 466,46
+              C 411,100 362,119 293,137
+              C 239,151 172,164 132,192
+              C 103,212 87,236 92,268
+              C 98,307 135,326 165,351
+              C 183,365 194,381 198,402
+              C 195,375 182,344 184,312
+              C 186,260 217,236 261,221
+              C 307,205 335,203 373,164
+              C 405,132 437,82 466,46 Z"/>
+          </g>
+          <g id="wordmark" fill="#F1F5F9" transform="translate(37 6)">
+            <path d="M0 0H3.1L7.7 13.8 12.3 0H15.4L9.35 17H6.05Z"/>
+            <path d="M19.1 0H30.8V2.65H22V7.05H29.9V9.65H22V14.35H31.05V17H19.1Z"/>
+            <path d="M35.8 0H38.75V14.32H47.1V17H35.8Z"/>
+            <path d="M51.2 0H54.15V10.2C54.15 13.1 55.5 14.65 58.2 14.65S62.25 13.1 62.25 10.2V0H65.2V10.35C65.2 14.85 62.6 17.3 58.2 17.3S51.2 14.85 51.2 10.35Z"/>
+            <path d="M70.8 0H74.15L79.4 10.3 84.65 0H88V17H85.1V4.95L80.35 14.2H78.45L73.7 4.95V17H70.8Z"/>
+          </g>
+        </svg><span>QNX is in control</span></div>
       <span class="badge" id="source">CONNECTING</span>
     </header>
     <div class="stage">
