@@ -45,6 +45,7 @@
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <sys/trace.h>
+#include <secpol/secpol.h>
 #include <time.h>
 #include <unistd.h>
 #include "velum_gate.h"
@@ -53,7 +54,7 @@
 
 static double g_seconds = 40.0, g_stale_ms = 50.0;
 /* Kernel-trace user events (tracelogger/traceprinter), on state transitions only: never per tick. */
-enum { VT_GATE_UP = 1, VT_RESTORE, VT_ARM, VT_DISARM, VT_MRM, VT_STOPPED, VT_TRACK, VT_ZONE_ON, VT_ZONE_OFF };
+enum { VT_GATE_UP = 1, VT_RESTORE, VT_ARM, VT_DISARM, VT_MRM, VT_STOPPED, VT_TRACK, VT_ZONE_ON, VT_ZONE_OFF, VT_DENIED };
 static void vtrace(int code, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void vtrace(int code, const char *fmt, ...)
 {
@@ -76,6 +77,17 @@ static uint64_t g_req_t;
 static struct velum_plant2 g_cart = { 150.0, 500.0, 0.0, 0.0, VM_DISARMED };
 static int g_armed;                  /* 0 at start: the operator arms */
 static int g_fault;                  /* 1 = latched because commands stopped while armed (MRM); cleared by arm */
+
+/* QNX security policy: the policy, not this code, decides which client types may arm/disarm (velum:arm)
+ * and send cart commands (velum:request). With no policy loaded (a dev host), root is allowed, as before.
+ * The object type is this process's own type, so a rule reads "allow X velum_gate_t:velum { arm };". */
+static secpol_permission_t *g_perm_arm, *g_perm_request;
+static uint32_t g_self_type;
+static unsigned g_denied_arm, g_denied_request;
+static int permitted(resmgr_context_t *ctp, const secpol_permission_t *perm)
+{
+    return perm && secpol_check_permission(&ctp->info, g_self_type, perm) == 0;   /* no handle: fail closed */
+}
 static const char *g_disarm_why = "startup";
 
 static uint64_t now_ns(void)
@@ -100,6 +112,11 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     int status = iofunc_devctl_default(ctp, msg, ocb);
     if (status != _RESMGR_DEFAULT) return status;
     if (msg->i.dcmd != DCMD_VELUM_REQUEST) return ENOSYS;
+    if (!permitted(ctp, g_perm_request)) {                 /* only types the policy allows may command the cart */
+        if (g_denied_request++ % 1000 == 0)
+            printf("velum-safetyd: cart command DENIED by the security policy (pid %d, %u so far)\n", ctp->info.pid, g_denied_request), fflush(stdout);
+        return EPERM;
+    }
     if (msg->i.nbytes < sizeof(struct velum_req)) return EINVAL;
     /* Trust what actually arrived, not what the client claims. */
     if (ctp->size < (ssize_t)(sizeof msg->i + sizeof(struct velum_req))) return EBADMSG;
@@ -143,6 +160,12 @@ static int io_write_operator(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_
     int status = iofunc_write_verify(ctp, msg, ocb, NULL);
     if (status != EOK) return status;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
+    if (!permitted(ctp, g_perm_arm)) {                     /* arm/disarm: only the operator's type */
+        g_denied_arm++;
+        printf("velum-safetyd: arm/disarm DENIED by the security policy (pid %d)\n", ctp->info.pid); fflush(stdout);
+        vtrace(VT_DENIED, "DENIED arm/disarm from pid %d (security policy)", ctp->info.pid);
+        return EPERM;
+    }
     size_t nbytes = _IO_WRITE_GET_NBYTES(msg);
     char buf[32];
     size_t n = nbytes < sizeof buf - 1 ? nbytes : sizeof buf - 1;
@@ -262,6 +285,14 @@ int main(int argc, char **argv)
     for (uint32_t i = 0; i < tl.nzones; i++) {
         tl.zones[i][0] = (float)g_scene.z[i].cx; tl.zones[i][1] = (float)g_scene.z[i].cy; tl.zones[i][2] = (float)g_scene.z[i].r;
     }
+    g_self_type = secpol_type_id();
+    g_perm_arm = secpol_get_permission(NULL, "velum", "arm", 0);
+    g_perm_request = secpol_get_permission(NULL, "velum", "request", 0);
+    if (!g_perm_arm || !g_perm_request) perror("velum-safetyd: secpol_get_permission (checks will deny)");
+    uint32_t policy_id = 0;
+    if (secpol_get_policy_id(&policy_id) == 0 && (policy_id != 0 || g_self_type != 0))   /* id 0 and type 0: no policy */
+        printf("velum-safetyd: QNX security policy in use (id %#x, this process's type %u): arm and cart commands follow it\n", policy_id, g_self_type);
+    else printf("velum-safetyd: no QNX security policy loaded: root clients are allowed\n");
     if (start_gate() != 0) return 2;
 
     /* Finer kernel tick so a 1 ms period is meaningful (system-wide; fine on a test target). */
