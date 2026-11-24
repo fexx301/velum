@@ -33,6 +33,9 @@ header { display: flex; align-items: center; justify-content: space-between; }
 .badge { font: 500 12px var(--mono); letter-spacing: 0.08em; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); }
 .speed { color: var(--linux); border-color: oklch(78% 0.15 60 / 0.4); opacity: 0; transition: opacity 200ms var(--ease); }
 .speed.on { opacity: 1; }
+.key { display: flex; gap: 18px; margin-right: 10px; font-size: 15px; color: var(--ink-2); }
+.key i { display: inline-block; width: 26px; vertical-align: middle; margin-right: 8px; border-top: 3px solid var(--drive); border-radius: 2px; }
+.key i.ask { border-top: 3px dashed var(--linux); }
 .clock { font: 500 20px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
 
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; min-height: 0; align-content: center; }
@@ -63,7 +66,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 <div class="app">
   <header>
     <div class="title"><img src="../assets/velum-header.svg" alt="VELUM"><h1>Same start, same speed limits. Only the safety layer differs.</h1></div>
-    <div class="right"><span class="badge speed" id="speed">×4</span><span class="badge">SIMULATION · same safety code as the QNX gate</span><span class="clock" id="clock">0.0 s</span></div>
+    <div class="right"><span class="key"><span><i class="ask"></i>Planner asks</span><span><i></i>Safety layer allows</span></span><span class="badge speed" id="speed">×4</span><span class="badge">SIMULATION · same safety code as the QNX gate</span><span class="clock" id="clock">0.0 s</span></div>
   </header>
   <main>
   <div class="pair">
@@ -73,7 +76,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
       <div class="status">
         <div class="cell"><div class="k">Status</div><div class="v" id="st-estop">–</div></div>
         <div class="cell"><div class="k">Stops</div><div class="v num" id="n-estop">0</div></div>
-        <div class="cell"><div class="k">Closest to a zone</div><div class="v num" id="c-estop">–</div></div>
+        <div class="cell"><div class="k">Closest to an obstacle</div><div class="v num" id="c-estop">–</div></div>
       </div>
     </section>
     <section class="panel">
@@ -82,7 +85,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
       <div class="status">
         <div class="cell"><div class="k">Status</div><div class="v" id="st-velum">–</div></div>
         <div class="cell"><div class="k">Stops</div><div class="v num" id="n-velum">0</div></div>
-        <div class="cell"><div class="k">Closest to a zone</div><div class="v num" id="c-velum">–</div></div>
+        <div class="cell"><div class="k">Closest to an obstacle</div><div class="v num" id="c-velum">–</div></div>
       </div>
     </section>
   </div>
@@ -106,6 +109,7 @@ const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);
 const params = new URLSearchParams(location.search);
 const FAST = +(params.get("fast") || 4), END = 60;
 const SWITCH = O.result.velum.time + 1.5;                                // real time until VELUM has arrived, then fast
+$("speed").textContent = "×" + FAST;
 
 function panel(id, rows) { return { id, rows, cv: $("cv-" + id), g: $("cv-" + id).getContext("2d") }; }
 const P = [panel("estop", O.estop), panel("velum", O.velum)];
@@ -146,7 +150,12 @@ function draw(p) {
   }
   const stops = p.id === "estop" ? rows[n][9] : 0;                      // the simulator's own count (velum's are CBF corrections, not stops)
   g.fillStyle = alpha(C.stop, 0.75); g.strokeStyle = alpha(C.surface, 0.9); g.lineWidth = 1.5;   // each new stop leaves a mark
-  for (let i = 1; i <= n; i++) if (p.id === "estop" && rows[i][9] > rows[i - 1][9]) { g.beginPath(); g.arc(X(rows[i][1]), Y(rows[i][2]), 5, 0, 7); g.fill(); g.stroke(); }
+  let mx = -1e9, my = -1e9;
+  for (let i = 1; i <= n; i++) if (p.id === "estop" && rows[i][9] > rows[i - 1][9]) {
+    const sx = X(rows[i][1]), sy = Y(rows[i][2]);
+    if (Math.hypot(sx - mx, sy - my) < 3) continue;                      // repeats on the same spot: one mark
+    mx = sx; my = sy; g.beginPath(); g.arc(sx, sy, 5, 0, 7); g.fill(); g.stroke();
+  }
 
   const r = rows[n], cx = X(r[1]), cy = Y(r[2]), k = 1.4 * s, stopped = !!r[7];
   const done = p.id === "velum" && O.result.velum.reached && t >= O.result.velum.time;
@@ -181,9 +190,11 @@ function render() {
   $("st-estop").className = "v " + (eEnd || e.stopped ? "halt" : "go");
   $("st-velum").textContent = v.done ? `Arrived · ${R.velum.time.toFixed(1)} s` : "Driving";
   $("st-velum").className = "v go";
-  $("n-estop").textContent = e.stops; $("n-velum").textContent = v.stops;
-  $("c-estop").textContent = isFinite(e.minc) ? e.minc.toFixed(0) + " mm" : "–";
-  $("c-velum").textContent = isFinite(v.minc) ? v.minc.toFixed(0) + " mm" : "–";
+  // at the end, the simulator's exact 1 ms summary (the rows are 30 Hz samples)
+  $("n-estop").textContent = eEnd ? R.estop.stops : e.stops; $("n-velum").textContent = v.stops;
+  const ce = eEnd ? R.estop.min_clear : e.minc, cv = v.done ? R.velum.min_clear : v.minc;
+  $("c-estop").textContent = isFinite(ce) ? ce.toFixed(0) + " mm" : "–";
+  $("c-velum").textContent = isFinite(cv) ? cv.toFixed(0) + " mm" : "–";
   $("verdict").classList.toggle("on", t >= END);
 }
 
