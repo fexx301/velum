@@ -5,6 +5,9 @@ whitelisted operator actions. Binds 127.0.0.1 only; standard library only.
 Live, boot-to-demo image booted on the dev host (two ssh hops: Mac -> dev host -> QNX):
   cockpit/server.py --remote "ssh -i ~/.ssh/qnx-dev.pem ubuntu@HOST ssh -p 2222 -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1"
+Secure image (QNX security policy): arm/disarm go through the operator login, with its own key:
+  cockpit/server.py --remote "ssh ... ubuntu@HOST ssh -p 2222 ... root@127.0.0.1" \
+      --operator-remote "ssh ... ubuntu@HOST ssh -p 2222 -i ~/.ssh/velum_operator -o IdentitiesOnly=yes ... operator@127.0.0.1"
 Replay (no QNX needed; the page says REPLAY):
   cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz [--console some-console.log]
 Then open http://127.0.0.1:8077/
