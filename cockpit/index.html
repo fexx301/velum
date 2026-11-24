@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VELUM</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+@property --c { syntax: "<color>"; inherits: true; initial-value: oklch(78% 0.02 255); }
+:root {
+  --bg: oklch(13.5% 0.008 260);
+  --surface: oklch(17% 0.01 260);
+  --surface-2: oklch(21% 0.012 260);
+  --line: oklch(100% 0 0 / 0.07);
+  --line-2: oklch(100% 0 0 / 0.13);
+  --ink: oklch(97% 0.003 260);
+  --ink-2: oklch(76% 0.01 260);
+  --ink-3: oklch(56% 0.01 260);
+  --drive: oklch(82% 0.17 152);
+  --steer: oklch(84% 0.13 210);
+  --standby: oklch(80% 0.015 260);
+  --stop: oklch(67% 0.22 25);
+  --linux: oklch(78% 0.15 60);
+  --focus: oklch(90% 0.12 95);
+  --sans: "Geist", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+.app { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 22px 26px 24px; gap: 16px; }
+.qnx { border-right: 1px solid var(--line); position: relative; }
+.qnx::after { content: "HYPERVISOR"; position: absolute; right: -1px; top: 50%; transform: translate(50%, -50%) rotate(-90deg); font: 500 11px var(--mono); letter-spacing: 0.24em; color: var(--ink-3); background: var(--bg); padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 99px; }
+
+header { display: flex; align-items: center; justify-content: space-between; height: 30px; }
+.mark { display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink-2); }
+.mark b { color: var(--ink); font-weight: 600; font-size: 17px; letter-spacing: 0.2em; }
+.mark .dot { width: 8px; height: 8px; border-radius: 50%; }
+.qnx .mark .dot { background: var(--drive); box-shadow: 0 0 12px var(--drive); }
+.linux .mark .dot { background: var(--linux); box-shadow: 0 0 12px var(--linux); }
+.badge { font: 500 12px var(--mono); letter-spacing: 0.08em; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); }
+.badge.live { color: var(--drive); border-color: oklch(82% 0.17 152 / 0.35); }
+.badge.replay { color: var(--linux); border-color: oklch(78% 0.15 60 / 0.35); }
+
+.stage { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background:
+  radial-gradient(80% 70% at 50% 45%, oklch(19% 0.014 255), var(--surface) 70%); box-shadow: inset 0 0 0 1px var(--line); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.hud { position: absolute; left: 20px; top: 20px; max-width: min(640px, 70%); padding: 16px 22px 16px 20px; border-radius: 14px;
+  background: oklch(15% 0.01 260 / 0.66); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px var(--line-2), 0 10px 40px oklch(0% 0 0 / 0.35); transition: --c 280ms var(--ease); }
+.hud .row { display: flex; align-items: center; gap: 14px; }
+.hud .lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px oklch(from var(--c) l c h / 0.18), 0 0 22px var(--c); flex: none; }
+.hud .state { font-size: 44px; line-height: 1; font-weight: 650; letter-spacing: -0.025em; color: var(--c); }
+.hud .why { margin: 9px 0 0 28px; font-size: 18px; line-height: 1.35; color: var(--ink-2); }
+.hud.alert .lamp { animation: blink 1s steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.key { position: absolute; right: 20px; top: 22px; display: flex; gap: 18px; font-size: 14px; color: var(--ink-2); }
+.key i { display: inline-block; width: 26px; vertical-align: middle; margin-right: 8px; border-top: 3px solid var(--drive); border-radius: 2px; }
+.key i.ask { border-top: 3px dashed var(--linux); }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { padding: 12px 16px 13px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.stat .k { font-size: 13px; color: var(--ink-3); }
+.stat .v { font: 500 30px/1.15 var(--mono); letter-spacing: -0.02em; margin-top: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat .v small { font: 400 15px var(--sans); color: var(--ink-3); margin-left: 5px; letter-spacing: 0; }
+.stat.lx .k { color: oklch(78% 0.15 60 / 0.8); }
+
+.dock { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); flex-wrap: wrap; }
+.dock .sep { width: 1px; align-self: stretch; margin: 4px 6px; background: var(--line-2); }
+button { display: inline-flex; align-items: center; gap: 10px; font: 500 15px var(--sans); color: var(--ink); background: transparent; border: 0; border-radius: 9px; padding: 9px 13px; cursor: pointer; transition: background-color 140ms var(--ease), transform 90ms var(--ease); }
+button kbd { font: 500 11px var(--mono); color: var(--ink-3); padding: 2px 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-2); }
+button:hover { background: var(--surface-2); }
+button:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; background: transparent; }
+button[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+button.arm { background: oklch(82% 0.17 152 / 0.16); color: var(--drive); box-shadow: inset 0 0 0 1px oklch(82% 0.17 152 / 0.4); font-weight: 600; }
+button.arm:hover { background: oklch(82% 0.17 152 / 0.24); }
+button .sw { width: 7px; height: 7px; border-radius: 50%; }
+button.q .sw { background: var(--stop); }
+button.l .sw { background: var(--linux); }
+.toast { margin-left: auto; padding-right: 8px; font: 14px var(--mono); color: var(--stop); }
+
+.linux { background: linear-gradient(180deg, oklch(78% 0.15 60 / 0.035), transparent 40%); }
+.log { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%); mask-image: linear-gradient(180deg, transparent, #000 22%); }
+.ln { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 9px; font-size: 16px; color: var(--ink-2); animation: in 260ms var(--ease); flex: none; }
+.ln .t { font: 14px var(--mono); color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.ln .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln .m b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.ln .m .arrow { color: var(--ink-3); margin: 0 6px; }
+.ln .tag { font: 500 12px var(--mono); letter-spacing: 0.04em; padding: 3px 9px; border-radius: 99px; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
+.ln .tag.steer { color: var(--steer); box-shadow: inset 0 0 0 1px oklch(84% 0.13 210 / 0.4); }
+.ln .tag.bad { color: var(--stop); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.45); }
+.ln.event { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.ln.ok { color: var(--drive); }
+.ln.bad { color: var(--stop); background: oklch(67% 0.22 25 / 0.1); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.3); }
+.ln.raw .m { font: 14px var(--mono); }
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="pane qnx" aria-label="QNX">
+    <header>
+      <div class="mark"><span class="dot"></span><b>VELUM</b><span>QNX is in control</span></div>
+      <span class="badge" id="source">CONNECTING</span>
+    </header>
+    <div class="stage">
+      <canvas id="cv" aria-label="Cart, keep-out zone and bay"></canvas>
+      <div class="hud" id="hud" role="status" aria-live="polite">
+        <div class="row"><span class="lamp"></span><span class="state" id="state">No signal</span></div>
+        <div class="why" id="why">Waiting for QNX.</div>
+      </div>
+      <div class="key"><span><i class="ask"></i>Linux asks</span><span><i></i>QNX allows</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Speed</div><div class="v" id="s-speed">–</div></div>
+      <div class="stat"><div class="k">Distance to zone</div><div class="v" id="s-clear">–</div></div>
+      <div class="stat"><div class="k">Closest so far</div><div class="v" id="s-min">–</div></div>
+      <div class="stat lx"><div class="k">Last heard from Linux</div><div class="v" id="s-age">–</div></div>
+    </div>
+    <div class="dock">
+      <button class="arm" data-op="arm" data-key="a">Arm <kbd>A</kbd></button>
+      <button data-op="disarm" data-key="d">Disarm <kbd>D</kbd></button>
+      <span class="sep"></span>
+      <button class="q" data-op="kill-gate" data-key="k"><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
+      <button class="l" data-op="crash" data-key="c"><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
+      <button class="l" data-op="freeze" data-key="f"><span class="sw"></span>Freeze <kbd>F</kbd></button>
+      <button class="l" data-op="resume" data-key="r"><span class="sw"></span>Resume <kbd>R</kbd></button>
+      <button class="l" data-op="attack" data-key="h"><span class="sw"></span>Hijack AI <kbd>H</kbd></button>
+      <span class="toast" id="toast" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="pane linux" aria-label="Linux">
+    <header>
+      <div class="mark"><span class="dot"></span><b>LINUX</b><span>untrusted AI driver</span></div>
+    </header>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+<script>
+"use strict";
+const AW = 2000, AH = 1000, BAY = [1850, 500], START = [150, 500];
+const $ = id => document.getElementById(id);
+const tok = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+const C = Object.fromEntries(["drive", "steer", "standby", "stop", "linux", "ink", "ink-2", "ink-3", "surface"].map(k => [k, tok(k)]));
+const SANS = tok("sans"), MONO = tok("mono");
+const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);              // oklch(L C H) -> oklch(L C H / a)
+
+let tel = null, lastAt = 0, staleMs = 150, trail = [], steerUntil = 0;
+const disp = { x: null, y: null };
+const secs = ms => ms < 1000 ? [ms.toFixed(0), "ms"] : [(ms / 1000).toFixed(1), "s"];
+
+function stateOf(t, now) {
+  if (!t || now - lastAt > 1000) return { k: "none", label: "No signal", why: "Lost the feed from QNX.", c: C["ink-3"] };
+  if (!t.gate_up) return { k: "off", label: "Gate offline", why: "Every Linux command is answered stop.", c: C.stop, alert: true };
+  const silent = t.req_age_ms < 0 || t.req_age_ms > staleMs;
+  if (t.mode === "MRM") return { k: "stop", label: "Emergency stop", c: C.stop, alert: silent,
+    why: silent ? `Linux went silent ${secs(t.req_age_ms).join(" ")} ago. Waiting for the operator.` : "Linux is back. Held until the operator re-arms." };
+  if (t.mode === "DISARMED") return { k: "standby", label: "Standby", c: C.standby,
+    why: silent ? "Waiting for Linux and the operator." : "Linux wants to drive. Waiting for the operator." };
+  if (now < steerUntil) return { k: "steer", label: "Steering clear", c: C.steer, why: "Linux's command gets too close. QNX bends it." };
+  return { k: "drive", label: "Driving", c: C.drive, why: "Linux's command is safe, so it goes through." };
+}
+
+function onTel(t) {
+  const now = performance.now();
+  if (t.x === undefined && tel) t = Object.assign({}, tel, t);           // gate-down heartbeat: keep the last pose
+  tel = t; lastAt = now;
+  if (t.gate_up && t.mode === "TRACK" && (t.reason & 2) && t.active >= 0) steerUntil = now + 500;
+  if (t.x === undefined) return;
+  const last = trail[trail.length - 1];
+  if (last && Math.hypot(last.x - t.x, last.y - t.y) > 400) { trail = []; disp.x = null; }   // a new run
+  if (!last || Math.hypot(last.x - t.x, last.y - t.y) > 2) trail.push({ x: t.x, y: t.y, m: t.mode });
+  if (trail.length > 1500) trail.shift();
+}
+
+function stats(t, st) {
+  const on = st.k !== "none", unit = (v, u) => `${v}<small>${u}</small>`;
+  $("s-speed").innerHTML = on ? unit(Math.hypot(t.vx, t.vy).toFixed(0), "mm/s") : "–";
+  $("s-clear").innerHTML = on ? unit(t.clear.toFixed(0), "mm") : "–";
+  $("s-min").innerHTML = on ? unit(t.min_clear.toFixed(0), "mm") : "–";
+  $("s-age").innerHTML = on && st.k !== "off" && t.req_age_ms >= 0 ? unit(...secs(t.req_age_ms)) : "–";
+}
+
+const cv = $("cv"), g = cv.getContext("2d");
+let lastFrame = performance.now(), clock = 0;
+function draw(t, st, dt) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const padX = 36, padTop = 104, padBot = 30;                             // top band left for the status panel
+  const s = Math.min((W - 2 * padX) / AW, (H - padTop - padBot) / AH);
+  const ox = (W - AW * s) / 2, oy = padTop + (H - padTop - padBot - AH * s) / 2;
+  const X = x => ox + x * s, Y = y => oy + (AH - y) * s;
+
+  g.fillStyle = alpha(C.ink, 0.13);                                      // floor: dot grid every 100 mm
+  for (let x = 100; x < AW; x += 100) for (let y = 100; y < AH; y += 100) { g.beginPath(); g.arc(X(x), Y(y), 1.1, 0, 7); g.fill(); }
+  g.strokeStyle = alpha(C.ink, 0.16); g.lineWidth = 1.5; g.beginPath(); g.roundRect(X(0), Y(AH), AW * s, AH * s, 10); g.stroke();
+
+  for (const [zx, zy, r] of (t && t.zones) || []) {                      // keep-out zone
+    const R = r * s, gr = g.createRadialGradient(X(zx), Y(zy), R * 0.2, X(zx), Y(zy), R + 34);
+    gr.addColorStop(0, alpha(C.stop, 0.16)); gr.addColorStop(R / (R + 34), alpha(C.stop, 0.08)); gr.addColorStop(1, alpha(C.stop, 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(X(zx), Y(zy), R + 34, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(X(zx), Y(zy), R, 0, 7); g.clip();
+    g.strokeStyle = alpha(C.stop, 0.18); g.lineWidth = 1.2;
+    for (let d = -2 * R; d < 2 * R; d += 11) { g.beginPath(); g.moveTo(X(zx) + d - R, Y(zy) + R); g.lineTo(X(zx) + d + R, Y(zy) - R); g.stroke(); }
+    g.restore();
+    g.strokeStyle = alpha(C.stop, 0.85); g.lineWidth = 2; g.beginPath(); g.arc(X(zx), Y(zy), R, 0, 7); g.stroke();
+    text("KEEP OUT", X(zx), Y(zy) + 5, alpha(C.stop, 0.95), "600 13px " + SANS, 0.18);
+  }
+
+  for (const [r, a] of [[30, 0.25], [18, 0.5], [6, 0.9]]) {               // bay target
+    g.strokeStyle = alpha(C.ink, a); g.lineWidth = 1.5; g.beginPath(); g.arc(X(BAY[0]), Y(BAY[1]), r, 0, 7); g.stroke();
+  }
+  text("BAY", X(BAY[0]), Y(BAY[1]) - 44, alpha(C.ink, 0.7), "600 13px " + SANS, 0.18);
+  text("START", X(START[0]), Y(START[1]) - 26, alpha(C.ink, 0.45), "600 13px " + SANS, 0.18);
+  g.fillStyle = alpha(C.ink, 0.45); g.beginPath(); g.arc(X(START[0]), Y(START[1]), 3, 0, 7); g.fill();
+
+  if (!t || t.x === undefined) return;
+  const a = Math.min(1, dt * 16);                                        // ease the drawn pose (30 Hz feed)
+  if (disp.x === null) { disp.x = t.x; disp.y = t.y; } else { disp.x += (t.x - disp.x) * a; disp.y += (t.y - disp.y) * a; }
+
+  g.lineCap = "round"; g.lineJoin = "round";                              // trail with glow
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (let i = 1; i < trail.length; i++) {
+    const p = trail[i - 1], q = trail[i], f = i / trail.length;
+    const col = q.m === "MRM" ? C.stop : q.m === "DISARMED" ? C.standby : C.drive;
+    g.strokeStyle = alpha(col, 0.05 + 0.5 * f); g.lineWidth = 2.5;
+    g.shadowColor = alpha(col, 0.6 * f); g.shadowBlur = 10;
+    g.beginPath(); g.moveTo(X(p.x), Y(p.y)); g.lineTo(X(q.x), Y(q.y)); g.stroke();
+  }
+  g.restore();
+
+  const cx = X(disp.x), cy = Y(disp.y), k = 1.6 * s;                     // arrows: 1.6 s of travel at that velocity
+  if (st.k === "steer" && t.zones.length) {                              // the distance QNX is protecting
+    let b = null;
+    for (const [zx, zy, r] of t.zones) { const d = Math.hypot(disp.x - zx, disp.y - zy) - r; if (!b || d < b.d) b = { d, zx, zy, r }; }
+    const n = b.d + b.r, ex = b.zx + (disp.x - b.zx) / n * b.r, ey = b.zy + (disp.y - b.zy) / n * b.r;
+    g.setLineDash([2, 5]); g.strokeStyle = C.steer; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(X(ex), Y(ey)); g.stroke(); g.setLineDash([]);
+    pill(`${b.d.toFixed(0)} mm`, (cx + X(ex)) / 2, (cy + Y(ey)) / 2, C.steer);
+  }
+  const heard = t.req_age_ms >= 0 && t.req_age_ms <= staleMs;
+  if (st.k !== "off" && heard) arrow(cx, cy, t.req[0] * k, -t.req[1] * k, C.linux, true);
+  if (st.k !== "off") arrow(cx, cy, t.out[0] * k, -t.out[1] * k, C.drive, false);
+
+  clock += dt;                                                           // cart: glowing puck, pulse ring when stopped
+  if (st.k === "stop" || st.k === "off") {
+    const ph = (clock % 1.4) / 1.4;
+    g.strokeStyle = alpha(st.c, 0.7 * (1 - ph)); g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cy, 14 + ph * 30, 0, 7); g.stroke();
+  }
+  const halo = g.createRadialGradient(cx, cy, 6, cx, cy, 38);
+  halo.addColorStop(0, alpha(st.c, 0.5)); halo.addColorStop(1, alpha(st.c, 0));
+  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 38, 0, 7); g.fill();
+  g.fillStyle = st.c; g.beginPath(); g.arc(cx, cy, 11, 0, 7); g.fill();
+  g.fillStyle = alpha(C.ink, 0.9); g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
+}
+
+function text(s, x, y, color, font, track) {
+  g.font = font; g.fillStyle = color; g.textAlign = "center";
+  if ("letterSpacing" in g) g.letterSpacing = (track || 0) + "em";
+  g.fillText(s, x, y);
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+}
+function pill(s, x, y, color) {
+  g.font = "500 14px " + MONO; const w = g.measureText(s).width + 16;
+  g.fillStyle = alpha(C.surface, 0.9); g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 24, 12); g.fill();
+  g.strokeStyle = alpha(color, 0.5); g.lineWidth = 1; g.stroke();
+  g.fillStyle = color; g.textAlign = "center"; g.fillText(s, x, y + 5);
+}
+function arrow(x, y, dx, dy, color, dashed) {
+  const L = Math.hypot(dx, dy); if (L < 22) return;
+  const ux = dx / L, uy = dy / L, ex = x + dx, ey = y + dy, h = 14;
+  g.save(); g.shadowColor = alpha(color, 0.5); g.shadowBlur = dashed ? 0 : 10;
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = dashed ? 2.5 : 3.5; g.lineCap = "round";
+  g.setLineDash(dashed ? [8, 7] : []);
+  g.beginPath(); g.moveTo(x + ux * 18, y + uy * 18); g.lineTo(ex - ux * h, ey - uy * h); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(ex, ey);
+  g.lineTo(ex - ux * h - uy * h * 0.5, ey - uy * h + ux * h * 0.5);
+  g.lineTo(ex - ux * h + uy * h * 0.5, ey - uy * h - ux * h * 0.5); g.closePath(); g.fill();
+  g.restore();
+}
+
+let shown = "";
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  const st = stateOf(tel, now);
+  if (shown !== st.label + st.why) {
+    shown = st.label + st.why;
+    $("state").textContent = st.label; $("why").textContent = st.why;
+    $("hud").style.setProperty("--c", st.c);
+    $("hud").classList.toggle("alert", !!st.alert);
+  }
+  if (tel) stats(tel, st);
+  draw(tel, st, dt);
+  requestAnimationFrame(frame);
+}
+
+// ---- Linux log, in plain words (the raw kernel panic line is kept as is) ----
+const log = $("log");
+const HOW = { PASS: null, PROJECTED: ["bent", "steer"], DISARMED: ["held", ""], HOLD: ["held", ""], GATE_DOWN: ["gate offline", "bad"] };
+function plain(line) {
+  let m;
+  if ((m = line.match(/^planner:\s+([\d.]+) s cart \(\s*-?\d+,\s*-?\d+\) asked \(\s*(-?\d+),\s*(-?\d+)\) -> allowed \(\s*(-?\d+),\s*(-?\d+)\)\s+(\w+)(.*)$/))) {
+    if (+m[2] === 0 && +m[3] === 0) return null;                    // idle after the bay: nothing to say
+    const hijack = /ATTACK/.test(m[7]), badgoal = /CORRUPTED/.test(m[7]);
+    const tag = hijack ? ["hijacked", "bad"] : badgoal ? ["bad goal", "bad"] : HOW[m[6]];
+    return { t: m[1], html: `asks <b>${m[2]}, ${m[3]}</b><span class="arrow">→</span>gets <b>${m[4]}, ${m[5]}</b>`, tag };
+  }
+  if ((m = line.match(/^planner:\s+([\d.]+) s FAULT INJECTED: (\w+)/))) return { t: m[1], cls: "bad", text: `Fault injected: ${m[2]}` };
+  if (/^---> LINUX GUEST UP/.test(line)) return { cls: "event", text: "Linux booted" };
+  if (/^LINUX RESULT: PASS/.test(line)) return { cls: "ok", text: "Self-check passed: QNX stops every command until armed" };
+  if (/^LINUX RESULT/.test(line)) return { cls: "bad", text: "Self-check failed" };
+  if (/^planner \(\w+\): bay/.test(line)) return { cls: "event", text: "AI driver started, heading for the bay" };
+  if ((m = line.match(/^planner: REACHED BAY at ([\d.]+) s/))) return { t: (+m[1]).toFixed(1), cls: "event", text: "Reached the bay" };
+  if (/CRASHING THE LINUX KERNEL/.test(line)) return { cls: "bad", text: "Crashing the Linux kernel" };
+  if (/Kernel panic/.test(line)) return { cls: "bad raw", text: line.replace(/^\[ *[\d.]+\] /, "") };
+  if (/has been shut down/.test(line)) return { cls: "bad", text: "Linux is down. Restarting it." };
+  if (/gate .* unavailable/.test(line)) return { cls: "bad", text: "QNX gate offline: every command answered stop" };
+  return null;                                                         // boot chatter and debug lines
+}
+function onCon(line) {
+  const p = plain(line); if (!p) return;
+  const d = document.createElement("div");
+  d.className = "ln " + (p.cls || "");
+  const t = document.createElement("span"); t.className = "t"; t.textContent = p.t ? p.t + " s" : "";
+  const m = document.createElement("span"); m.className = "m";
+  if (p.html) m.innerHTML = p.html; else m.textContent = p.text;      // html only from our own template (digits)
+  d.append(t, m);
+  if (p.tag) { const tg = document.createElement("span"); tg.className = "tag " + p.tag[1]; tg.textContent = p.tag[0]; d.append(tg); }
+  log.appendChild(d);
+  while (log.childElementCount > 120) log.firstChild.remove();
+}
+
+const es = new EventSource("/events");
+es.addEventListener("cfg", e => {
+  const c = JSON.parse(e.data); staleMs = c.stale_ms;
+  $("source").textContent = c.source === "live" ? "LIVE · QNX 8.0" : "REPLAY";
+  $("source").className = "badge " + c.source;
+  if (c.source === "replay") document.querySelectorAll("button[data-op]").forEach(b => b.disabled = true);
+});
+es.addEventListener("tel", e => { try { onTel(JSON.parse(e.data)); } catch (_) {} });
+es.addEventListener("con", e => onCon(e.data));
+
+let toastTimer = 0;
+async function act(b) {
+  if (b.disabled) return;
+  b.setAttribute("aria-busy", "true"); b.disabled = true;
+  const m = $("toast"); m.textContent = "";
+  try {
+    const r = await (await fetch("/op/" + b.dataset.op, { method: "POST" })).json();
+    if (!r.ok) m.textContent = r.msg;
+  } catch (_) { m.textContent = "No answer from the cockpit server"; }
+  b.removeAttribute("aria-busy"); b.disabled = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { m.textContent = ""; }, 4000);
+}
+document.querySelectorAll("button[data-op]").forEach(b => b.addEventListener("click", () => act(b)));
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const b = document.querySelector(`button[data-key="${e.key.toLowerCase()}"]`);
+  if (b) { e.preventDefault(); act(b); }
+});
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
