@@ -1,0 +1,71 @@
+# step 7 cockpit, live on the boot-to-demo image: gate killed from the cockpit (K) mid-route. The cockpit showed
+# 'Gate restarted: QNX brought the gate back in 15 ms' (old gate's last telemetry publish -> new gate's loop start).
+# SLM's own timestamps agree: death 23.971, repair restart 23.977, spawned 23.979 (the 'waitfor done' at 24.080 is
+# SLM's 100 ms polling of /dev/velum/gate, not the gate's start). Cart restored and held, DISARMED.
+
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: Component 'velum-guest': repair restart
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'stopping'
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: [STOP] Component 'velum-guest'
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'dead'
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'starting'
+Nov 24 02:07:16.735                      slm.16386                  low      0  slm: [START] Component 'velum-guest'
+Nov 24 02:07:16.736                      slm.16386                  low      0  slm: Component 'velum-guest': Spawned process with pid 28037138
+Nov 24 02:07:16.736                      slm.16386                  low      0  slm: Set state of component 'velum-guest' to 'initialized'
+Nov 24 02:07:54.889                      slm.16386                  low      0  slm: Component 'velum-safetyd' (pid 26939429) died
+Nov 24 02:07:54.889                      slm.16386                  low      0  slm: [DEATH] Component 'velum-safetyd'
+Nov 24 02:07:54.889                      slm.16386                 high      0  slm: Component 'velum-safetyd' (pid 26939429) terminated by uncaught signal 15
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: Component 'velum-safetyd': repair restart
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'stopping'
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'dead'
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'starting'
+Nov 24 02:07:54.895                      slm.16386                  low      0  slm: [START] Component 'velum-safetyd'
+Nov 24 02:07:54.897                      slm.16386                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 35008547
+Nov 24 02:07:54.897                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'waiting'
+Nov 24 02:07:54.897                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 24 02:07:54.897                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry waitfor action
+Nov 24 02:07:54.997                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 24 02:07:54.997                      slm.16386                  low      0  slm: Component 'velum-safetyd': waitfor path '/dev/velum/gate' done
+Nov 24 02:07:54.997                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'initialized'
+Nov 24 02:08:23.971                      slm.16386                  low      0  slm: Component 'velum-safetyd' (pid 35008547) died
+Nov 24 02:08:23.971                      slm.16386                  low      0  slm: [DEATH] Component 'velum-safetyd'
+Nov 24 02:08:23.971                      slm.16386                 high      0  slm: Component 'velum-safetyd' (pid 35008547) terminated by uncaught signal 15
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: Component 'velum-safetyd': repair restart
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'stopping'
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: [STOP] Component 'velum-safetyd'
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'dead'
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'starting'
+Nov 24 02:08:23.977                      slm.16386                  low      0  slm: [START] Component 'velum-safetyd'
+Nov 24 02:08:23.979                      slm.16386                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 40087586
+Nov 24 02:08:23.979                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'waiting'
+Nov 24 02:08:23.979                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 24 02:08:23.979                      slm.16386                  low      0  slm: Component 'velum-safetyd': Retry waitfor action
+Nov 24 02:08:24.080                      slm.16386                  low      0  slm: [WAITFOR] Component 'velum-safetyd'
+Nov 24 02:08:24.080                      slm.16386                  low      0  slm: Component 'velum-safetyd': waitfor path '/dev/velum/gate' done
+Nov 24 02:08:24.080                      slm.16386                  low      0  slm: Set state of component 'velum-safetyd' to 'initialized'
+
+# velum-safetyd.log (status lines omitted)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[ 129.823 s] MRM: no command for 150.6 ms (last at 129.673 s), braking from (142.5,43.9) mm/s at (1316,331), clearance 158.4 mm; fault latched (MRM) until re-armed
+[ 130.122 s] MRM: stopped and holding at (1337,338), 22.2 mm after braking began (299.0 ms), clearance 174.3 mm
+velum-safetyd: ARMED by the operator
+[ 191.664 s] armed and commanded again after 61840.0 ms: TRACK
+velum-safetyd: restored cart from the actuator register at (1813,488), held (v = 0)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (1813,488)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+velum-safetyd: restored cart from the actuator register at (765,365), held (v = 0)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (765,365)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: restored cart from the actuator register at (765,365), held (v = 0)
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (765,365)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
