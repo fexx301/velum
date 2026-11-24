@@ -1,0 +1,23 @@
+<!-- VELUM with a QNX security policy: SLM starts each process under its policy type (SLM:type).
+     velum_gate_t serves /dev/velum/*; velum_guest_t is the hypervisor process hosting Linux. -->
+<SLM:component name="velum-safetyd">
+  <SLM:depend state="stateless">root-fs</SLM:depend>
+  <SLM:command>/data/velum/velum-safetyd</SLM:command>
+  <SLM:args>86400 150 150 500 bay</SLM:args>
+  <SLM:type>velum_gate_t</SLM:type>
+  <SLM:stdout iomode="a">/data/velum/velum-safetyd.log</SLM:stdout>
+  <SLM:stderr iomode="a">/data/velum/velum-safetyd.log</SLM:stderr>
+  <SLM:waitfor wait="pathname">/dev/velum/gate</SLM:waitfor>
+  <SLM:repair>restart</SLM:repair>
+</SLM:component>
+
+<SLM:component name="velum-guest">
+  <SLM:depend state="stateless">velum-safetyd</SLM:depend>   <!-- start order only: a gate restart mustn't restart the guest -->
+  <SLM:depend state="stateless">devc-pty</SLM:depend>
+  <SLM:command>/system/bin/qvm-vmx</SLM:command>   <!-- qvm itself just dispatches to qvm-vmx/svm -->
+  <SLM:args>@/data/velum/linux-velum.qvmconf</SLM:args>
+  <SLM:type>velum_guest_t</SLM:type>
+  <SLM:stdout iomode="a">/data/velum/guest-console.log</SLM:stdout>
+  <SLM:stderr iomode="a">/data/velum/guest-console.log</SLM:stderr>
+  <SLM:repair>restart</SLM:repair>
+</SLM:component>

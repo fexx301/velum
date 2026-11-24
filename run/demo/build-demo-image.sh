@@ -5,17 +5,22 @@
 # with:  echo arm > /dev/velum/operator   (ssh root@<qnx>; port 2222 with run-host.sh's user networking).
 # Usage: run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>
 #   e.g. run/demo/build-demo-image.sh ~/vm/demo ~/velum/x86_64 ~/linuxguest
+# QNX security policy (optional): SECPOL=develop records a policy while you exercise the demo (read it from
+# /dev/secpolgenerate/policy); SECPOL=secure POLICY=<file> builds an image that enforces <file>. With SECPOL set,
+# SLM starts velum-safetyd as velum_gate_t and the guest's qvm as velum_guest_t (slm-secpol.custom).
 set -euo pipefail
 IMG=${1:?image dir}; BIN=${2:?dir with velum-safetyd, velum-telemetry and vdev-velum.so}; LG=${3:?dir with bzImage and initrd.cpio.gz}
 HERE=$(cd "$(dirname "$0")" && pwd)
+SECPOL=${SECPOL:-no}; POLICY=${POLICY:-none}
+SEC_OPTS=(--secpol="$SECPOL"); [ "$POLICY" != none ] && SEC_OPTS+=(--policy="$(cd "$(dirname "$POLICY")" && pwd)/$(basename "$POLICY")")
 mkdir -p "$IMG"; cd "$IMG"
 set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -u
 # Initialise first: mkqnximage refuses a non-empty directory that isn't already an image.
-[ -d local ] || mkqnximage --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --noprompt \
+[ -d local ] || mkqnximage --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --noprompt "${SEC_OPTS[@]}" \
     --ssh-ident="${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}" --ram=4G --cpu=2 >/dev/null
 STAGE=$IMG/velum-files; mkdir -p "$STAGE"
 cp "$BIN/velum-safetyd" "$BIN/velum-telemetry" "$BIN/vdev-velum.so" "$LG/bzImage" "$LG/initrd.cpio.gz" "$HERE/linux-velum.qvmconf" "$STAGE/"
-cp "$HERE/slm.custom" local/snippets/slm.custom
+if [ "$SECPOL" = no ]; then cp "$HERE/slm.custom" local/snippets/slm.custom; else cp "$HERE/slm-secpol.custom" local/snippets/slm.custom; fi
 cat > local/snippets/data_files.custom <<DATA
 # VELUM files, baked into the data partition (/data/velum)
 [uid=0 gid=0 dperms=755 type=dir] velum
@@ -30,6 +35,6 @@ cat > local/snippets/system_files.custom <<SYS
 # VELUM vdev
 [perms=644] lib/dll/vdev-velum.so=$STAGE/vdev-velum.so
 SYS
-mkqnximage --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --build --noprompt \
+mkqnximage --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --build --noprompt "${SEC_OPTS[@]}" \
     --ssh-ident="${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}" --ram=4G --cpu=2
 echo "built: $IMG/output/ifs.bin + $IMG/output/disk-qemu.vmdk (boot with run/run-host.sh pointed at $IMG)"
