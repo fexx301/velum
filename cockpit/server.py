@@ -194,7 +194,9 @@ def main():
     ap.add_argument("--tel-cmd", default="/data/velum/velum-telemetry 30", help="remote telemetry reader")
     # QNX's tail -f needs xnotify, which the demo image's /data filesystem lacks: poll the size and print what's new.
     follow_log = ("f=/data/velum/guest-console.log; while [ ! -f $f ]; do sleep 0.5; done; "   # SLM creates it at boot
-                  "n=$(( $(wc -c < $f) - 6000 )); [ $n -lt 0 ] && n=0; "
+                  # start at the latest boot's banner, so earlier boots' lines never show; else the last 6 KB
+                  "n=$(grep -b 'LINUX GUEST UP' $f | tail -1 | cut -d: -f1); "
+                  "[ -z \"$n\" ] && n=$(( $(wc -c < $f) - 6000 )); [ $n -lt 0 ] && n=0; "
                   "while :; do s=$(wc -c < $f); [ $s -lt $n ] && n=0; "
                   "if [ $s -gt $n ]; then dd if=$f ibs=1 obs=4096 skip=$n count=$((s - n)) 2>/dev/null; n=$s; fi; sleep 0.2; done")
     ap.add_argument("--console-cmd", default=follow_log, help="remote console follower")
