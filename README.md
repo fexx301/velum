@@ -11,6 +11,24 @@ The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trappe
 
 Work in progress, MIT licensed. The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
 
+## See it run
+
+**Live on QNX 8.0, real time.** These clips come from the cockpit running against the secure image in a VM.
+
+<img src="assets/demo/hijack.gif" alt="Hijack: the planner demands 300 mm/s into the keep-out zone; QNX trims the command, holds the cart off the zone, then lets it slide around" width="720">
+
+**Hijack.** Linux is made to demand 300 mm/s straight into the zone. QNX trims each command (98, then 4, then stop) and holds the cart just off the zone. When released, the planner slides around the zone on the commands QNX corrected.
+
+<img src="assets/demo/crash.gif" alt="Crash: Linux panics at 149 mm/s; QNX stops the cart in 22 mm and holds it after Linux reboots" width="720">
+
+**Crash.** Linux panics at 149 mm/s. QNX stops the cart in 22 mm. When Linux reboots and asks to drive, QNX holds the cart until the operator re-arms. The 11 s reboot wait is cut out of the clip.
+
+**Simulation.** It uses the same safety code as the QNX gate.
+
+<img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="720">
+
+**Same start, same planner.** Only the safety layer differs. Stop-and-replan stops 205 times and never arrives. VELUM arrives in 17.4 s. You can replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/), or open `cockpit/compare.html`.
+
 ## How it fits together
 ```
 Linux guest (planner)                    QNX host
