@@ -75,7 +75,7 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
-- `run/demo/velum-secpol.txt`: the generated security policy; `run/demo/slm-secpol.custom`: SLM config with policy types. `tools/secpol-check.sh`, `tools/velum-gate-probe.c`: policy checks.
+- `run/demo/velum-secpol.txt`: the security policy (recorded by secpolgenerate, plus two `mount_point` lines); `run/demo/slm-secpol.custom`: SLM config with policy types. `tools/secpol-check.sh`, `tools/velum-gate-probe.c`: policy checks.
 - `cockpit/`: live view (`server.py`, `index.html`).
 - `velum_telemetry.h`, `velum-telemetry.c`: telemetry block (seqlock) and its JSON-lines reader. `tools/trace-excerpt.py`: kernel-trace excerpt around VELUM's markers.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
@@ -118,30 +118,32 @@ The server uses only the Python standard library, binds to 127.0.0.1 and runs on
 `cockpit/compare.html` (open it directly) replays one offset-map start from the benchmark side by side, with the same planner (the hand-written rule) on both sides, so only the safety layer differs. Stop-and-replan tries the gap, then gets trapped in the pocket between the big zone and the top wall: 205 stops, never arrives in 60 s. VELUM arrives in 17.4 s. Both stay clear: closest approaches 47.5 mm (to the top wall) and 43.9 mm (to a zone). It plays in real time until VELUM arrives, then at ×4 (labelled). The data comes from `tools/opener-traces.c`, using the same simulator, maps and seeds as `bench.c` (`cc -O2 -I. -o opener-traces tools/opener-traces.c -lm && ./opener-traces 1`). All 17 stop-and-replan failures on that map end in the same pocket, and the same planner through VELUM reaches the bay from all 17 (17.3–25.8 s).
 
 ## QNX security policy
-The boot-to-demo image can run under an enforcing QNX security policy (`run/demo/velum-secpol.txt`), so the QNX kernel, not VELUM's own code, decides who may do what:
+The boot-to-demo image can run under an enforcing QNX security policy (`run/demo/velum-secpol.txt`). The QNX kernel and the policy, not VELUM's own code, decide who may do what:
 
 | Who | May | Enforced by |
 |---|---|---|
-| `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` ability + `allow_attach`); the impostor test was stopped at the first (`dispatch_create`) |
+| `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` + `allow_attach`); the impostor test is stopped at the first (`dispatch_create`) |
 | `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | velum-safetyd asks the policy per message (`secpol_check_permission`) |
-| `velum_operator_t` (the operator role) | arm and disarm (`velum:arm`) | the same check |
-| a root login (`user_root_t`) | none of the above. It must take the operator role explicitly (`on -T velum_operator_t`) | kernel: no connection to the gate at all |
+| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
+| a root login (`user_root_t`) | none of the above: no connection to the gate, and no right to switch types | kernel |
 
-Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol`):
+Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol-operator`):
 - **Refused:**
-  - a root login arming, or sending a cart command ("Operation not permitted");
-  - a root login starting a second, impostor gate (`dispatch_create: Operation not permitted`);
-  - the operator role sending a cart command (refused by velum-safetyd's policy check).
-- **Accepted:** the operator role arming; the guest driving.
-- **The demo under the policy:** crash at speed, stop in 22.1 mm, SLM relaunches the guest in its type, re-arm, bay.
+  - a root login arming, switching to the operator's type, or sending a cart command ("Operation not permitted");
+  - a root login starting an impostor gate;
+  - the operator login sending a cart command (refused by velum-safetyd's own check, logged `DENIED`).
+- **Accepted:** the operator login arming; the guest driving.
+- **Cockpit rehearsal under the policy:** arm, hijack, release, kill the gate, arm after the gate restart, crash, arm after the reboot, disarm. All worked.
 
-**How the policy was made.** It was not written by hand: QNX's `secpolgenerate` recorded it while the demo ran on a develop-mode image (`SECPOL=develop`), and only the legitimate actions were exercised. To build:
-- an enforcing image: `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`;
-- the cockpit for that image: add `--operator-role velum_operator_t`.
+**How it was made.** QNX's `secpolgenerate` recorded the policy on a develop-mode image (`SECPOL=develop`) while only legitimate actions ran: the operator login arming, root doing maintenance (telemetry, faults, killing the gate). The final file is the union of two recordings, because the first missed the guest's reconnect after a gate restart (found by a rehearsal) and the second lost a few rules on a hard VM stop. Two lines are hand-added, both `mount_point`:
+- the operator login owns the operator node;
+- the gate node is open at the Unix layer, because who may reach it is decided by the kernel's channel rules.
 
-With no policy loaded (the dev-host runs), root is allowed as before.
+To build an enforcing image: `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`. The cockpit for it: `--operator-remote "<ssh chain to operator@...>"`. With no policy loaded (the dev-host runs), root is allowed as before.
 
-**Limits:** the `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs. In this policy a root login can also take the operator role; a deployment would gate that role behind `secpollaunch` and a token, as QNX's `rootish` example does.
+**Limits:**
+- The `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs.
+- The operator is authenticated by an SSH key. A deployment might add a second factor.
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
