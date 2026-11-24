@@ -87,7 +87,7 @@ def make_handler(cfg):
     ops = {
         "arm": "echo arm > /dev/velum/operator",
         "disarm": "echo disarm > /dev/velum/operator",
-        "kill-gate": "slay -f velum-safetyd",
+        "kill-gate": "slay -f velum-safetyd; [ $? -gt 0 ]",           # slay exits with the number it killed
         "crash": "echo crash > " + cfg.pty,
         "freeze": "echo freeze > " + cfg.pty,
         "resume": "echo resume > " + cfg.pty,
@@ -161,7 +161,11 @@ def main():
     ap.add_argument("--console", help="console text to replay alongside (replay mode)")
     ap.add_argument("--speed", type=float, default=1.0, help="replay speed")
     ap.add_argument("--tel-cmd", default="/data/velum/velum-telemetry 30", help="remote telemetry reader")
-    ap.add_argument("--console-cmd", default="tail -n 80 -f /data/velum/guest-console.log", help="remote console follower")
+    # QNX's tail -f needs xnotify, which the demo image's /data filesystem lacks: poll the size and print what's new.
+    follow_log = ("f=/data/velum/guest-console.log; n=$(( $(wc -c < $f) - 6000 )); [ $n -lt 0 ] && n=0; "
+                  "while :; do s=$(wc -c < $f); [ $s -lt $n ] && n=0; "
+                  "if [ $s -gt $n ]; then dd if=$f bs=1 skip=$n count=$((s - n)) 2>/dev/null; n=$s; fi; sleep 0.2; done")
+    ap.add_argument("--console-cmd", default=follow_log, help="remote console follower")
     ap.add_argument("--pty", default="/dev/ttyp1", help="QNX side of the guest's fault channel")
     ap.add_argument("--stale-ms", type=float, default=150.0, help="gate's stale_ms (requested arrow hides past it)")
     ap.add_argument("--port", type=int, default=8077)
