@@ -25,8 +25,8 @@ for line in open(path, errors="replace"):
     if m:
         cur = [int(m.group(1), 16), int(m.group(2)), m.group(3), m.group(4), m.group(5).strip()]
         events.append(cur)
-    elif cur is not None and line.startswith(" ") and not line.strip().startswith("info->") and len(cur[4]) < 200:
-        cur[4] += "  " + line.strip()
+    elif cur is not None and line.strip() and not line.strip().startswith("info->") and len(cur[4]) < 200:
+        cur[4] += ("  " if line.startswith(" ") else "\\n") + line.strip()  # column-0 lines continue a string like "arm\n"
 
 events.sort(key=lambda e: e[0])  # traceprinter prints per-CPU buffers; one timeline needs time order
 names = {}                      # pid -> process name
@@ -40,9 +40,9 @@ for e in events:
 def decode(text):
     m = re.search(r'STR:"([^"]*)"', text)
     if m:
-        return m.group(1)
+        return m.group(1).rstrip()  # drop the len % 4 padding space
     words = [int(w, 16) for w in re.findall(r"d\d+:0x([0-9a-f]+)", text)]
-    return struct.pack("<%dI" % len(words), *words).split(b"\0")[0].decode(errors="replace")
+    return struct.pack("<%dI" % len(words), *words).split(b"\0")[0].decode(errors="replace").rstrip()
 
 
 marks = [e for e in events if e[2] == "USREVENT"]
