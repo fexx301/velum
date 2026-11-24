@@ -1,27 +1,51 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="126" height="28" viewBox="0 0 126 28" role="img" aria-labelledby="velum-title">
   <title id="velum-title">Velum</title>
-  <g id="fold" fill="#CBD5E1" transform="translate(1 1.3) scale(.055)">
-    <path fill-rule="evenodd" d="
-      M 502,0
-      C 448,70 429,96 414,168
-      C 402,225 397,268 357,312
-      C 323,350 258,382 215,430
-      Q 201,445 191,457
-      C 161,410 138,370 98,328
-      C 47,273 3,242 1,190
-      C -2,133 38,72 95,47
-      C 153,21 213,28 285,41
-      C 370,57 447,43 502,0 Z
-      M 466,46
-      C 411,100 362,119 293,137
-      C 239,151 172,164 132,192
-      C 103,212 87,236 92,268
-      C 98,307 135,326 165,351
-      C 183,365 194,381 198,402
-      C 195,375 182,344 184,312
-      C 186,260 217,236 261,221
-      C 307,205 335,203 373,164
-      C 405,132 437,82 466,46 Z"/>
+  <defs>
+    <linearGradient id="velum-satin" gradientUnits="userSpaceOnUse" x1="62" y1="35" x2="285" y2="310">
+      <stop stop-color="#B1BAC7"/>
+      <stop offset=".20" stop-color="#ECF1F6"/>
+      <stop offset=".34" stop-color="#FFFFFF"/>
+      <stop offset=".52" stop-color="#C1CCD9"/>
+      <stop offset=".77" stop-color="#738093"/>
+      <stop offset="1" stop-color="#465062"/>
+    </linearGradient>
+    <linearGradient id="velum-return" gradientUnits="userSpaceOnUse" x1="194" y1="224" x2="367" y2="333">
+      <stop stop-color="#475365"/>
+      <stop offset=".23" stop-color="#748296"/>
+      <stop offset=".56" stop-color="#A4B2C2"/>
+      <stop offset=".78" stop-color="#E4EBF2"/>
+      <stop offset="1" stop-color="#9CAABD"/>
+    </linearGradient>
+    <linearGradient id="velum-rim" gradientUnits="userSpaceOnUse" x1="17" y1="230" x2="467" y2="65">
+      <stop stop-color="#CED7E1"/>
+      <stop offset=".28" stop-color="#FFFFFF"/>
+      <stop offset=".83" stop-color="#CFD8E3"/>
+      <stop offset="1" stop-color="#FAFCFF"/>
+    </linearGradient>
+  </defs>
+  <g id="fold" transform="translate(1 1.3) scale(.055)">
+    <!-- The two faces meet at the tips and share the original open counter. -->
+    <path fill="url(#velum-satin)" d="
+      M 502 0 C 447 43 370 57 285 41 C 213 28 153 21 95 47
+      C 38 72 -2 133 1 190 C 3 242 47 273 98 328
+      C 138 370 161 410 191 457 Q 198 425 198 402
+      C 194 381 183 365 165 351 C 135 326 98 307 92 268
+      C 87 236 103 212 132 192 C 172 164 239 151 293 137
+      C 362 119 411 100 466 46 Q 486 26 502 0 Z"/>
+    <path fill="url(#velum-return)" d="
+      M 502 0 C 448 70 429 96 414 168 C 402 225 397 268 357 312
+      C 323 350 258 382 215 430 Q 201 445 191 457 Q 198 425 198 402
+      C 195 375 182 344 184 312 C 186 260 217 236 261 221
+      C 307 205 335 203 373 164 C 405 132 437 82 466 46 Q 486 26 502 0 Z"/>
+    <!-- Tapered reflections follow the material edges. -->
+    <path fill="url(#velum-rim)" d="
+      M 1 190 C -2 133 38 72 95 47 C 153 21 213 28 285 41
+      C 370 57 447 43 502 0 C 449 46 370 62 284 46
+      C 210 32 155 25 97 51 C 43 75 2 136 1 190 Z"/>
+    <path fill="#D8E1EA" opacity=".8" d="
+      M 191 457 Q 201 445 215 430 C 258 382 323 350 357 312
+      C 397 268 402 225 414 168 C 405 222 401 270 360 314
+      C 323 355 261 385 218 431 Q 202 447 191 457 Z"/>
   </g>
   <g id="wordmark" fill="#F1F5F9" transform="translate(37 6)">
     <path d="M0 0H3.1L7.7 13.8 12.3 0H15.4L9.35 17H6.05Z"/>
