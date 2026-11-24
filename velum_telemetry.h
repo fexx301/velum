@@ -5,6 +5,7 @@
  */
 #ifndef VELUM_TELEMETRY_H
 #define VELUM_TELEMETRY_H
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -24,11 +25,15 @@ struct velum_telemetry {
     int32_t active;               /* binding constraint, -1 if none */
     uint32_t armed, fault;        /* operator arm, fault latch */
     uint32_t requests;            /* gate requests handled */
+    uint32_t req_age_ms;          /* time since the planner's last request (UINT32_MAX: none yet) */
     uint32_t updates, missed;     /* control-loop updates, missed updates (gap > 1.5 periods) */
     char map[16];                 /* map name */
     uint32_t nzones;
     float zones[8][3];            /* cx, cy, r (mm) */
 };
+
+/* The writer copies everything after magic/seq, i.e. from offset 8. */
+_Static_assert(offsetof(struct velum_telemetry, t_ns) == 8, "payload must start at offset 8");
 
 /* Writer: odd seq, release fence, payload, even seq (release). */
 static inline void velum_telemetry_publish(struct velum_telemetry *dst, const struct velum_telemetry *src)
