@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <title>VELUM</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 @property --c { syntax: "<color>"; inherits: true; initial-value: oklch(78% 0.02 255); }
 :root {
@@ -23,13 +21,13 @@
   --stop: oklch(67% 0.22 25);
   --linux: oklch(78% 0.15 60);
   --focus: oklch(90% 0.12 95);
-  --sans: "Geist", system-ui, sans-serif;
-  --mono: "Geist Mono", ui-monospace, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;   /* local fonts: no network at record time */
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
-.app { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+.app { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
 .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 22px 26px 24px; gap: 16px; }
 .qnx { border-right: 1px solid var(--line); position: relative; }
 .qnx::after { content: "HYPERVISOR"; position: absolute; right: -1px; top: 50%; transform: translate(50%, -50%) rotate(-90deg); font: 500 11px var(--mono); letter-spacing: 0.24em; color: var(--ink-3); background: var(--bg); padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 99px; }
@@ -92,7 +90,8 @@ button.l .sw { background: var(--linux); }
 .ln .t { font: 14px var(--mono); color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
 .ln .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln .m b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
-.ln .m .arrow { color: var(--ink-3); margin: 0 6px; }
+.ln .m .arrow { color: var(--ink-3); margin: 0 10px; }
+.ln .m .dir { display: inline-block; font-style: normal; width: 1.1em; text-align: center; margin-right: 5px; }
 .ln .m .n { margin-left: 10px; font: 13px var(--mono); color: var(--ink-3); }
 .ln .tag { font: 500 12px var(--mono); letter-spacing: 0.04em; padding: 3px 9px; border-radius: 99px; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
 .ln .tag.steer { color: var(--steer); box-shadow: inset 0 0 0 1px oklch(84% 0.13 210 / 0.4); }
@@ -195,7 +194,7 @@ button.l .sw { background: var(--linux); }
 
   <section class="pane linux" aria-label="Linux">
     <header>
-      <div class="mark"><span class="dot"></span><b>LINUX</b><span>untrusted AI driver</span></div>
+      <div class="mark"><span class="dot"></span><b>LINUX</b><span>untrusted AI driver · speeds in mm/s</span></div>
     </header>
     <div class="log" id="log"></div>
   </section>
@@ -210,6 +209,7 @@ const SANS = tok("sans"), MONO = tok("mono");
 const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);              // oklch(L C H) -> oklch(L C H / a)
 
 let tel = null, lastAt = 0, staleMs = 150, trail = [], steerUntil = 0;
+let pins = [], seenMrm = 0;                                            // trail pins: Linux lost, stopped, gate restarted
 let restartedUntil = 0, restartMs = 0, prevUpd = 0, prevT = 0;        // gate restarts are faster than the eye: hold a notice
 const disp = { x: null, y: null };
 const secs = ms => ms < 1000 ? [ms.toFixed(0), "ms"] : [(ms / 1000).toFixed(1), "s"];
@@ -234,14 +234,23 @@ function onTel(t) {
   tel = t; lastAt = now;
   if (t.gate_up && t.updates !== undefined) {                          // a new gate process counts its updates from zero
     if (prevT && t.updates < prevUpd) {                                  // downtime: old gate's last publish -> new gate's start
-      restartMs = Math.max(1, ((t.t - t.updates / 1000) - prevT) * 1000); restartedUntil = now + 4000;
+      restartMs = Math.max(1, ((t.t - t.updates / 1000) - prevT) * 1000); restartedUntil = now + 6000;
+      seenMrm = 0; pins.push({ k: "restart", x: t.x, y: t.y, ms: restartMs });
+    }
+    if (t.mrm_n > seenMrm) {                                             // exact braking start and speed from the 1 kHz loop
+      seenMrm = t.mrm_n;
+      if (t.mrm[2] >= 5) pins.push({ k: "lost", x: t.mrm[0], y: t.mrm[1], v: t.mrm[2] });
+    }
+    const lp = pins[pins.length - 1];
+    if (lp && lp.k === "lost" && !lp.done && t.stop_mm >= 0 && Math.hypot(t.vx, t.vy) < 1) {
+      lp.done = true; pins.push({ k: "stop", x: t.x, y: t.y, d: t.stop_mm, c: t.clear });
     }
     prevUpd = t.updates; prevT = t.t;
   }
   if (t.gate_up && t.mode === "TRACK" && (t.reason & 2) && t.active >= 0) steerUntil = now + 500;
   if (t.x === undefined) return;
   const last = trail[trail.length - 1];
-  if (last && Math.hypot(last.x - t.x, last.y - t.y) > 400) { trail = []; disp.x = null; }   // a new run
+  if (last && Math.hypot(last.x - t.x, last.y - t.y) > 400) { trail = []; pins = []; disp.x = null; }   // a new run
   if (!last || Math.hypot(last.x - t.x, last.y - t.y) > 2) trail.push({ x: t.x, y: t.y, m: t.mode });
   if (trail.length > 1500) trail.shift();
 }
@@ -260,7 +269,7 @@ function draw(t, st, dt) {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  const padX = 36, padTop = 104, padBot = 30;                             // top band left for the status panel
+  const padX = 24, padTop = 72, padBot = 24;                              // the status panel may overlap the empty top-left corner
   const s = Math.min((W - 2 * padX) / AW, (H - padTop - padBot) / AH);
   const ox = (W - AW * s) / 2, oy = padTop + (H - padTop - padBot - AH * s) / 2;
   const X = x => ox + x * s, Y = y => oy + (AH - y) * s;
@@ -303,6 +312,7 @@ function draw(t, st, dt) {
   }
   g.restore();
 
+  drawPins(X, Y);
   const cx = X(disp.x), cy = Y(disp.y), k = 1.6 * s;                     // arrows: 1.6 s of travel at that velocity
   if (st.k === "steer" && t.zones.length) {                              // the distance QNX is protecting
     let b = null;
@@ -313,8 +323,21 @@ function draw(t, st, dt) {
     pill(`${b.d.toFixed(0)} mm`, (cx + X(ex)) / 2, (cy + Y(ey)) / 2, C.steer);
   }
   const heard = t.req_age_ms >= 0 && t.req_age_ms <= staleMs;
-  if (st.k !== "off" && heard) arrow(cx, cy, t.req[0] * k, -t.req[1] * k, C.linux, true);
-  if (st.k !== "off") arrow(cx, cy, t.out[0] * k, -t.out[1] * k, C.drive, false);
+  if (st.k !== "off") {
+    const rx = t.req[0] * k, ry = -t.req[1] * k, ux = t.out[0] * k, uy = -t.out[1] * k;
+    const lr = Math.hypot(rx, ry), lu = Math.hypot(ux, uy);
+    const bent = heard && lr > 22 && (lu < 22 || Math.abs(Math.atan2(rx * uy - ry * ux, rx * ux + ry * uy)) > 0.12 || Math.abs(lr - lu) > 0.15 * lr);
+    if (bent) {                                                          // how much QNX took away from the request
+      g.fillStyle = alpha(C.steer, 0.16); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + rx, cy + ry); g.lineTo(cx + ux, cy + uy); g.closePath(); g.fill();
+    }
+    if (bent && lu >= 22) {                                              // QNX's limit: a bar across the allowed tip
+      const nx = -uy / lu, ny = ux / lu, ex = cx + ux, ey = cy + uy;
+      g.strokeStyle = C.steer; g.lineWidth = 3; g.lineCap = "round";
+      g.beginPath(); g.moveTo(ex + nx * 11, ey + ny * 11); g.lineTo(ex - nx * 11, ey - ny * 11); g.stroke();
+    }
+    arrow(cx, cy, ux, uy, C.drive, false);                               // allowed first, wide...
+    if (heard) arrow(cx, cy, rx, ry, C.linux, true);                     // ...request dashed on top: agreement shows both
+  }
 
   clock += dt;                                                           // cart: glowing puck, pulse ring when stopped
   if (st.k === "stop" || st.k === "off") {
@@ -329,6 +352,32 @@ function draw(t, st, dt) {
   g.fillStyle = alpha(C.ink, 0.9); g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
 }
 
+function chip(s, x, y, color) {
+  g.font = "600 14px " + SANS; const w = g.measureText(s).width + 20;
+  g.fillStyle = alpha(C.surface, 0.94); g.beginPath(); g.roundRect(x - w / 2, y - 13, w, 26, 13); g.fill();
+  g.strokeStyle = alpha(color, 0.55); g.lineWidth = 1; g.stroke();
+  g.fillStyle = color; g.textAlign = "center"; g.fillText(s, x, y + 5);
+}
+function drawPins(X, Y) {
+  for (let i = 0; i < pins.length; i++) {
+    const p = pins[i], px = X(p.x), py = Y(p.y);
+    if (p.k === "stop") {
+      const l = pins[i - 1];                                             // the braking distance, drawn
+      if (l && l.k === "lost") { g.strokeStyle = C.stop; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(X(l.x), Y(l.y)); g.lineTo(px, py); g.stroke(); }
+      g.fillStyle = C.stop; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+      g.strokeStyle = alpha(C.stop, 0.6); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py + 6); g.lineTo(px, py + 22); g.stroke();
+      chip(`Stopped in ${p.d.toFixed(0)} mm · ${p.c.toFixed(0)} mm clear`, px, py + 36, C.stop);
+    } else if (p.k === "lost") {
+      g.strokeStyle = C.linux; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, 7, 0, 7); g.stroke();
+      g.strokeStyle = alpha(C.linux, 0.6); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py - 8); g.lineTo(px, py - 22); g.stroke();
+      chip(`Linux lost at ${p.v.toFixed(0)} mm/s`, px, py - 36, C.linux);
+    } else {
+      g.fillStyle = C.steer; g.beginPath(); g.moveTo(px, py - 7); g.lineTo(px + 7, py); g.lineTo(px, py + 7); g.lineTo(px - 7, py); g.closePath(); g.fill();
+      g.strokeStyle = alpha(C.steer, 0.6); g.lineWidth = 1; g.beginPath(); g.moveTo(px, py - 8); g.lineTo(px, py - 22); g.stroke();
+      chip(`Gate restarted in ${p.ms < 1000 ? p.ms.toFixed(0) + " ms" : (p.ms / 1000).toFixed(1) + " s"}`, px, py - 36, C.steer);
+    }
+  }
+}
 function text(s, x, y, color, font, track) {
   g.font = font; g.fillStyle = color; g.textAlign = "center";
   if ("letterSpacing" in g) g.letterSpacing = (track || 0) + "em";
@@ -372,13 +421,20 @@ function frame(now) {
 // ---- Linux log, in plain words (the raw kernel panic line is kept as is) ----
 const log = $("log");
 const HOW = { PASS: null, PROJECTED: ["bent", "steer"], DISARMED: ["held", ""], HOLD: ["held", ""], GATE_DOWN: ["gate offline", "bad"] };
+function dir(vx, vy) {                                               // a velocity as an arrow pointing its way, plus its speed
+  const v = Math.hypot(vx, vy);
+  if (v < 1) return "<b>stop</b>";
+  const deg = -Math.atan2(vy, vx) * 180 / Math.PI;                     // arena y is up; CSS rotation is clockwise
+  return `<b><i class="dir" style="transform:rotate(${deg.toFixed(0)}deg)">→</i>${v.toFixed(0)}</b>`;
+}
 function plain(line) {
   let m;
   if ((m = line.match(/^planner:\s+([\d.]+) s cart \(\s*-?\d+,\s*-?\d+\) asked \(\s*(-?\d+),\s*(-?\d+)\) -> allowed \(\s*(-?\d+),\s*(-?\d+)\)\s+(\w+)(.*)$/))) {
     if (+m[2] === 0 && +m[3] === 0) return null;                    // idle after the bay: nothing to say
     const hijack = /ATTACK/.test(m[7]), badgoal = /CORRUPTED/.test(m[7]);
+    setHijack(hijack);                                               // the button follows what the planner reports
     const tag = hijack ? ["hijacked", "bad"] : badgoal ? ["bad goal", "bad"] : HOW[m[6]];
-    return { t: m[1], html: `asks <b>${m[2]}, ${m[3]}</b><span class="arrow">→</span>gets <b>${m[4]}, ${m[5]}</b>`, tag };
+    return { t: m[1], html: `asks ${dir(+m[2], +m[3])}<span class="arrow">·</span>gets ${dir(+m[4], +m[5])}`, tag };
   }
   if ((m = line.match(/^planner:\s+([\d.]+) s FAULT INJECTED: (\w+)/))) return { t: m[1], cls: "bad", text: `Fault injected: ${m[2]}` };
   if (/^---> LINUX GUEST UP/.test(line)) return { cls: "event", text: "Linux booted" };
@@ -425,6 +481,11 @@ es.addEventListener("cfg", e => {
 es.addEventListener("tel", e => { try { onTel(JSON.parse(e.data)); } catch (_) {} });
 es.addEventListener("con", e => onCon(e.data));
 
+function setHijack(on) {
+  const b = $("hijack");
+  b.dataset.op = on ? "resume" : "attack";
+  b.querySelector(".lbl").textContent = on ? "Release AI" : "Hijack AI";
+}
 let toastTimer = 0;
 async function act(b) {
   if (b.disabled) return;
@@ -433,11 +494,7 @@ async function act(b) {
   try {
     const r = await (await fetch("/op/" + b.dataset.op, { method: "POST" })).json();
     if (!r.ok) m.textContent = r.msg;
-    else if (b.id === "hijack") {                                    // toggle: hijack the AI, then release it
-      const on = b.dataset.op === "attack";
-      b.dataset.op = on ? "resume" : "attack";
-      b.querySelector(".lbl").textContent = on ? "Release AI" : "Hijack AI";
-    }
+    else if (b.id === "hijack") setHijack(b.dataset.op === "attack");  // until the planner's next line confirms it
   } catch (_) { m.textContent = "No answer from the cockpit server"; }
   b.removeAttribute("aria-busy"); b.disabled = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { m.textContent = ""; }, 4000);
