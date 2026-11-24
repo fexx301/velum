@@ -9,13 +9,15 @@
  *   nofeedback : ignores QNX's corrections and keeps asking for the straight line.
  * Stops (sends 0,0) within 30 mm of the bay and exits after 1 s parked there.
  *
- * Fault injection (the QNX operator writes lines to the guest's second serial port, ttyS1):
+ * Fault injection (the QNX operator writes lines to the guest's second serial port: /dev/ttyS1 on x86,
+ * or the device named by VELUM_FAULT_DEV, e.g. /dev/ttyAMA1 on an ARM64 guest):
  *   goal X Y   corrupt the mission: drive to (X,Y) instead (e.g. inside the keep-out zone)
  *   attack     drive straight into the nearest boundary at 2x the speed limit
  *   freeze     stop sending commands (a stalled planner)      resume  undo attack/freeze
  *   crash      crash the Linux kernel (sysrq c)
  * Times printed here are guest-clock times (the nested guest's clock can run slow).
  * Usage: velum-linux-planner [ai|feedback|nofeedback] [seconds=40] [bay_x=1850] [bay_y=500] [cruise=150]
+ * Environment: VELUM_BASE (the vdev's guest-physical address, default 0xc0000000), VELUM_FAULT_DEV (default /dev/ttyS1).
  */
 #include <stdlib.h>
 #include <string.h>
@@ -24,18 +26,20 @@
 #include "velum_guest.h"
 #include "velum_policy_weights.h"
 
-/* Fault channel: non-blocking reads of ttyS1, one command per line. */
+/* Fault channel: non-blocking reads of the second serial port, one command per line. */
 struct faults { int fd, attack, frozen; double gx, gy; int goal_set; char buf[128]; size_t n; };
 
 static void faults_open(struct faults *f)
 {
     memset(f, 0, sizeof *f);
-    f->fd = open("/dev/ttyS1", O_RDONLY | O_NONBLOCK | O_NOCTTY);
+    const char *dev = getenv("VELUM_FAULT_DEV");
+    if (dev == NULL || *dev == '\0') dev = "/dev/ttyS1";
+    f->fd = open(dev, O_RDONLY | O_NONBLOCK | O_NOCTTY);
     if (f->fd >= 0) {
         struct termios t;
         if (tcgetattr(f->fd, &t) == 0) { cfmakeraw(&t); cfsetispeed(&t, B115200); tcsetattr(f->fd, TCSANOW, &t); }
-        printf("planner: fault channel /dev/ttyS1 open\n");
-    } else printf("planner: no fault channel (/dev/ttyS1 unavailable)\n");
+        printf("planner: fault channel %s open\n", dev);
+    } else printf("planner: no fault channel (%s unavailable)\n", dev);
 }
 
 static void faults_poll(struct faults *f, double t)
@@ -78,7 +82,9 @@ int main(int argc, char **argv)
     double bx = argc > 3 ? atof(argv[3]) : 1850.0, by = argc > 4 ? atof(argv[4]) : 500.0;
     double cruise = argc > 5 ? atof(argv[5]) : 150.0, vmax = 150.0;
     const double bay_x = bx, bay_y = by;                 /* the real mission, to tag a corrupted goal */
-    volatile uint32_t *r = vg_open(0xc0000000);
+    const char *base_env = getenv("VELUM_BASE");      /* the vdev's address differs per guest (x86 0xc0000000) */
+    off_t base = base_env && *base_env ? (off_t)strtoull(base_env, NULL, 0) : 0xc0000000;
+    volatile uint32_t *r = vg_open(base);
     if (r == NULL) return 2;
 
     struct vg_reply o = vg_send(r, 0, 0);                /* read the starting state */

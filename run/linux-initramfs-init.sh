@@ -2,7 +2,7 @@
 # Linux-guest init. Scenario from the kernel command line: velum_scenario=ai|faults|recover|deliver|nofeedback|crash
 #   recover    : network planner, then idle (no crash). With panic=1 the kernel reboots after an injected crash and
 #                runs this again; QNX keeps the gate DISARMED (latched) until the operator re-arms
-#   faults     : network planner while the QNX operator injects faults over ttyS1 (see run/faults.txt); crash at the end
+#   faults     : network planner while the QNX operator injects faults over the fault port (ttyS1 / velum.fault) (see run/faults.txt); crash at the end
 #   ai         : the small neural-network planner drives to the bay; 2 s after it finishes, crash the kernel
 #   deliver    : hand-written feedback planner drives to the bay; 2 s after it finishes, crash the kernel
 #   nofeedback : planner ignores QNX's corrections for 25 s; then crash
@@ -10,8 +10,13 @@
 /bin/busybox --install -s /bin
 mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev 2>/dev/null
 SCN=$(sed -n 's/.*velum_scenario=\([a-z]*\).*/\1/p' /proc/cmdline); [ -z "$SCN" ] && SCN=deliver
-echo "---> LINUX GUEST UP: $(uname -sr), scenario $SCN"
-/bin/velum-linux-test 0xc0000000 150
+# Per-guest settings from the kernel command line (qvmconf cmdline), so a new address needs no initramfs rebuild:
+#   velum.base=0x...  the vdev's guest-physical address (x86 default 0xc0000000)
+#   velum.fault=ttyAMA1  the fault serial port (x86 default ttyS1)
+B=$(sed -n 's/.*velum\.base=\(0x[0-9a-fA-F]*\).*/\1/p' /proc/cmdline); export VELUM_BASE=${B:-0xc0000000}
+F=$(sed -n 's/.*velum\.fault=\([A-Za-z0-9]*\).*/\1/p' /proc/cmdline); export VELUM_FAULT_DEV=/dev/${F:-ttyS1}
+echo "---> LINUX GUEST UP: $(uname -sr), scenario $SCN, vdev $VELUM_BASE, faults $VELUM_FAULT_DEV"
+/bin/velum-linux-test $VELUM_BASE 150
 echo "---> LINUX TEST EXIT $?"
 echo 1 > /proc/sys/kernel/sysrq
 case "$SCN" in
