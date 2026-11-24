@@ -28,7 +28,8 @@ if [ "$SECPOL" != no ]; then
 import sys
 p = sys.argv[1]; s = open(p).read()
 start = s.index("etc/ssh/sshd_config={"); end = s.index("\n}", start)
-s = s[:end] + "\nMatch User operator\n\tAuthorizedKeysFile /system/etc/ssh/authorized_keys.operator" + s[end:]
+s = s[:end] + ("\nMatch User operator\n\tAuthorizedKeysFile /system/etc/ssh/authorized_keys.operator"
+               "\n\tAuthenticationMethods publickey\n\tKbdInteractiveAuthentication no\n\tPasswordAuthentication no") + s[end:]
 open(p, "w").write(s)
 PY
   grep -q "Match User operator" "$PRIV/tool_dir/inputs/system.build" || { echo "sshd_config template patch failed"; exit 1; }
@@ -39,7 +40,9 @@ PY
   MKQ="$PRIV/mkqnximage"
 fi
 SEC_OPTS=(--secpol="$SECPOL")
-[ "$SECPOL" != no ] && SEC_OPTS+=(--users=root:qnxuser:user1:user2:user3:user4:user5:user6:operator)
+# The operator gets a random password, never stored or shown (mkqnximage otherwise sets it to the user name), and
+# sshd accepts only its key anyway.
+[ "$SECPOL" != no ] && SEC_OPTS+=(--users=root:qnxuser:user1:user2:user3:user4:user5:user6:operator/$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 32))
 [ "$POLICY" != none ] && SEC_OPTS+=(--policy="$(cd "$(dirname "$POLICY")" && pwd)/$(basename "$POLICY")")
 mkdir -p "$IMG"; cd "$IMG"
 set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -u
@@ -65,14 +68,18 @@ cat > local/snippets/system_files.custom <<SYS
 [perms=644] lib/dll/vdev-velum.so=$STAGE/vdev-velum.so
 SYS
 # Policy images: the operator's key lives on the read-only system partition, root-owned, and sshd reads the
-# operator's key only from there (a Match block patched into the generated sshd_config below), never from the
-# writable /data home.
+# operator's key only from there (the Match block patched into the sshd_config template above), never from the
+# writable /data home. The gate's binary and the guest config go on /system too, so a root login can't swap the
+# program SLM relaunches as velum_gate_t.
 if [ "$SECPOL" != no ]; then
   [ -f "$OPERATOR_IDENT" ] || { echo "missing operator key $OPERATOR_IDENT (ssh-keygen -t ed25519 -f ${OPERATOR_IDENT%.pub})"; exit 1; }
   cmp -s "$OPERATOR_IDENT" "${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}" && { echo "the operator key must differ from root's"; exit 1; }
   cp "$OPERATOR_IDENT" "$STAGE/authorized_keys.operator"
   cat >> local/snippets/system_files.custom <<SYS
 [uid=0 gid=0 perms=444] etc/ssh/authorized_keys.operator=$STAGE/authorized_keys.operator
+[uid=0 gid=0 dperms=755 type=dir] velum
+[uid=0 gid=0 perms=755] velum/velum-safetyd=$STAGE/velum-safetyd
+[uid=0 gid=0 perms=644] velum/linux-velum.qvmconf=$STAGE/linux-velum.qvmconf
 SYS
 fi
 "$MKQ" --type=qemu --arch=x86_64 --qvm=yes --slm=yes --data-size=64 --build --noprompt "${SEC_OPTS[@]}" \
