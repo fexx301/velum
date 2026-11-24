@@ -124,7 +124,7 @@ The boot-to-demo image can run under an enforcing QNX security policy (`run/demo
 |---|---|---|
 | `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` + `allow_attach`); the impostor test is stopped at the first (`dispatch_create`) |
 | `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | velum-safetyd asks the policy per message (`secpol_check_permission`) |
-| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
+| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key, read by sshd only from the read-only system partition) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
 | a root login (`user_root_t`) | none of the above: no connection to the gate, and no right to switch types | kernel |
 
 Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol-operator`):
@@ -133,17 +133,27 @@ Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol-operator`):
   - a root login starting an impostor gate;
   - the operator login sending a cart command (refused by velum-safetyd's own check, logged `DENIED`).
 - **Accepted:** the operator login arming; the guest driving.
+- **Credentials (`step8a-secpol-credentials`), refused:**
+  - root's key logging in as the operator;
+  - the same after root plants its key in the operator's `/data` home ("Permission denied": sshd reads the operator's key only from `/system/etc/ssh/authorized_keys.operator`);
+  - root rewriting that file ("Read-only file system");
+  - root remounting `/system` writable (refused by the policy).
 - **Cockpit rehearsal under the policy:** arm, hijack, release, kill the gate, arm after the gate restart, crash, arm after the reboot, disarm. All worked.
 
 **How it was made.** QNX's `secpolgenerate` recorded the policy on a develop-mode image (`SECPOL=develop`) while only legitimate actions ran: the operator login arming, root doing maintenance (telemetry, faults, killing the gate). The final file is the union of two recordings, because the first missed the guest's reconnect after a gate restart (found by a rehearsal) and the second lost a few rules on a hard VM stop. Two lines are hand-added, both `mount_point`:
 - the operator login owns the operator node;
 - the gate node is open at the Unix layer, because who may reach it is decided by the kernel's channel rules.
 
-To build an enforcing image: `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`. The cockpit for it: `--operator-remote "<ssh chain to operator@...>"`. With no policy loaded (the dev-host runs), root is allowed as before.
+To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519 -f ~/.ssh/velum_operator`), then run `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`. The cockpit for it: `--operator-remote "<ssh chain to ... -i ~/.ssh/velum_operator -o IdentitiesOnly=yes operator@...>"`. With no policy loaded (the dev-host runs), root is allowed as before.
 
 **Limits:**
 - The `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs.
-- **The operator's credentials aren't separate from root's yet.** The build installs the same SSH key for root and the operator, so whoever holds root's key can log in as the operator. The operator's `authorized_keys` is also on the writable data partition, which a root login can probably edit (not tested). A root login can't arm or switch to the operator's type directly. A deployment would use a separate operator key, kept somewhere root can't write.
+- The operator's private key sits on the dev host, unencrypted so the cockpit can use it. Whoever holds that file can arm, as with any SSH key; a deployment would keep it on a hardware token.
+- Policy images are built with a private copy of mkqnximage (`~/.cache/velum-mkqnximage`) whose templates change two things:
+  - the operator's `Match` block in `sshd_config`;
+  - a read-only mount of `/system`.
+
+  mkqnximage has no snippet hook for either.
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
