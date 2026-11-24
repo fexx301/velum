@@ -102,9 +102,11 @@ def replay_console(path, rate):
 
 
 def make_handler(cfg):
+    # On a secure image only the operator role may arm: the command takes that type (on -T), as the policy allows.
+    role = (lambda c: "on -T %s /proc/boot/ksh -c %s" % (cfg.operator_role, shlex.quote(c))) if cfg.operator_role else (lambda c: c)
     ops = {
-        "arm": "echo arm > /dev/velum/operator",
-        "disarm": "echo disarm > /dev/velum/operator",
+        "arm": role("echo arm > /dev/velum/operator"),
+        "disarm": role("echo disarm > /dev/velum/operator"),
         "kill-gate": "slay -f velum-safetyd; [ $? -gt 0 ]",           # slay exits with the number it killed
         "crash": "echo crash > " + cfg.pty,
         "freeze": "echo freeze > " + cfg.pty,
@@ -195,6 +197,7 @@ def main():
     ap.add_argument("--console-cmd", default=follow_log, help="remote console follower")
     ap.add_argument("--pty", default="/dev/ttyp1", help="QNX side of the guest's fault channel")
     ap.add_argument("--stale-ms", type=float, default=150.0, help="gate's stale_ms (requested arrow hides past it)")
+    ap.add_argument("--operator-role", help="secure image: run arm/disarm as this policy type (velum_operator_t)")
     ap.add_argument("--port", type=int, default=8077)
     cfg = ap.parse_args()
     if not cfg.remote and not cfg.replay:
