@@ -110,7 +110,7 @@ python3 cockpit/server.py --remote "ssh -i KEY ubuntu@DEV_HOST ssh -p 2222 -o St
 python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz
 # open http://127.0.0.1:8077/
 ```
-The server uses only the Python standard library, binds to 127.0.0.1 and runs only its fixed list of actions. A gate restart is too quick to see, so the cockpit holds a "Gate restarted" notice with the measured downtime: 15 ms from the old gate's last update to the new gate's first, which matches SLM's own log (`step7-cockpit-gate-restart`).
+The server uses only the Python standard library, binds to 127.0.0.1 and runs only its fixed list of actions. Pins on the trail mark where Linux was lost (and at what speed), where the cart stopped (stopping distance and clearance, measured by the 1 kHz loop, not the browser), and where the gate restarted. When QNX trims a request, a wedge shows how far it bent the command and a bar marks its limit. A gate restart is too quick to see, so the cockpit holds a "Gate restarted" notice with the measured downtime: 15 ms from the old gate's last update to the new gate's first, which matches SLM's own log (`step7-cockpit-gate-restart`).
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
