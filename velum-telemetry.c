@@ -20,7 +20,7 @@ int main(int argc, char **argv)
     double hz = argc > 1 ? atof(argv[1]) : 20.0, seconds = argc > 2 ? atof(argv[2]) : 0.0;
     if (!(hz > 0 && hz <= 1000)) { fprintf(stderr, "usage: velum-telemetry [hz 1..1000] [seconds]\n"); return 2; }
     int fd = -1;
-    struct stat st;
+    struct stat st = { 0 };
     for (int i = 0; i < 300; i++) {          /* wait for the gate to create *and size* the block: mapping a short file means SIGBUS */
         if (fd < 0) fd = open(VELUM_TELEMETRY_PATH, O_RDONLY);
         if (fd >= 0 && fstat(fd, &st) == 0 && st.st_size >= (off_t)sizeof(struct velum_telemetry)) break;
