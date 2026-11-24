@@ -143,7 +143,7 @@ To build an enforcing image: `SECPOL=secure POLICY=run/demo/velum-secpol.txt run
 
 **Limits:**
 - The `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs.
-- The operator is authenticated by an SSH key. A deployment might add a second factor.
+- **The operator's credentials aren't separate from root's yet.** The build installs the same SSH key for root and the operator, so whoever holds root's key can log in as the operator. The operator's `authorized_keys` is also on the writable data partition, which a root login can probably edit (not tested). A root login can't arm or switch to the operator's type directly. A deployment would use a separate operator key, kept somewhere root can't write.
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
