@@ -59,7 +59,11 @@ static inline struct vg_reply vg_send(volatile uint32_t *r, int32_t vx, int32_t 
 {
     r[VG_CMD_VX] = (uint32_t)vx;
     r[VG_CMD_VY] = (uint32_t)vy;
+    /* Belt and braces for ARM64: the O_SYNC /dev/mem mapping is Device-nGnRnE and every access traps to the
+     * hypervisor in program order, so these fences only pin the order against compiler or future mapping changes. */
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
     r[VG_COMMIT] = 1u;
+    __atomic_thread_fence(__ATOMIC_SEQ_CST);
     struct vg_reply o = {
         r[VG_COUNT], r[VG_VERDICT], (int32_t)r[VG_ACTIVE], (int32_t)r[VG_OUT_VX], (int32_t)r[VG_OUT_VY],
         (int32_t)r[VG_H_MM], (int32_t)r[VG_GRAD_X], (int32_t)r[VG_GRAD_Y], (int32_t)r[VG_POS_X],
