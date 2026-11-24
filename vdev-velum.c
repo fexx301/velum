@@ -59,6 +59,7 @@
 
 struct velum_state {
     int      gate_fd;
+    int      open_errno;     /* errno of the last failed open (0: none yet) */
     int32_t  stage_vx, stage_vy;
     struct velum_req last;   /* latched reply */
     uint32_t down;     /* requests answered GATE_DOWN */
@@ -82,11 +83,12 @@ static void velum_forward(vdev_t *vdp, struct velum_state *st)
         if (now >= st->next_open_ns) {
             st->open_tries++;
             st->gate_fd = open(VELUM_GATE_PATH, O_RDWR);
-            if (st->gate_fd < 0) st->next_open_ns = now + GATE_RETRY_NS;
+            if (st->gate_fd < 0) { st->open_errno = errno; st->next_open_ns = now + GATE_RETRY_NS; }
+            else st->open_errno = 0;
         }
     }
     struct velum_req r = { .cmd_vx = st->stage_vx, .cmd_vy = st->stage_vy };
-    int rc = ENOENT;
+    int rc = st->open_errno ? st->open_errno : ENOENT;   /* the real reason the last open failed */
     if (st->gate_fd >= 0) {
         uint64_t t0 = ClockCycles(), to = GATE_TIMEOUT_NS;
         TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
@@ -123,6 +125,7 @@ static int velum_control(vdev_t *vdp, vdev_ctrl_options_t ctrl, const char *arg)
         break;
     case VDEV_CTRL_GUEST_CONFIGURED:
         st->gate_fd = open(VELUM_GATE_PATH, O_RDWR);
+        st->open_errno = st->gate_fd < 0 ? errno : 0;
         vdev_logf(QL_QVM_INFO, vdp, "velum: ready, base 0x%llx, gate %s %s",
                   (unsigned long long)vdp->v_block.location, VELUM_GATE_PATH,
                   st->gate_fd >= 0 ? "connected" : "not available yet (will answer stop)");
