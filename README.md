@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/velum-header.svg">
+  <img alt="VELUM" src="assets/velum-header-dark.svg" width="252">
+</picture>
+
 # VELUM (QNX Global Hackathon 2026)
 
 VELUM lets an untrusted Linux planner, here a small neural network, drive a machine, and keeps it safe.
