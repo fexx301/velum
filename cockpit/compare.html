@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VELUM · same start, two safety layers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Video opener: open this file directly (file://). Space: play/pause · R: restart. Data: tools/opener-traces.c -->
+<style>
+:root {
+  --bg: oklch(13.5% 0.008 260);
+  --surface: oklch(17% 0.01 260);
+  --line: oklch(100% 0 0 / 0.07);
+  --line-2: oklch(100% 0 0 / 0.13);
+  --ink: oklch(97% 0.003 260);
+  --ink-2: oklch(76% 0.01 260);
+  --ink-3: oklch(56% 0.01 260);
+  --drive: oklch(82% 0.17 152);
+  --stop: oklch(67% 0.22 25);
+  --linux: oklch(78% 0.15 60);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+.app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; padding: 26px 30px 28px; gap: 20px; }
+main { display: flex; flex-direction: column; justify-content: center; gap: 30px; min-height: 0; }
+header { display: flex; align-items: center; justify-content: space-between; }
+.title { display: flex; align-items: center; gap: 18px; }
+.title img { height: 26px; }
+.title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
+.right { display: flex; align-items: center; gap: 12px; }
+.badge { font: 500 12px var(--mono); letter-spacing: 0.08em; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); }
+.speed { color: var(--linux); border-color: oklch(78% 0.15 60 / 0.4); opacity: 0; transition: opacity 200ms var(--ease); }
+.speed.on { opacity: 1; }
+.clock { font: 500 20px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; min-height: 0; align-content: center; }
+.panel { display: flex; flex-direction: column; gap: 14px; min-height: 0; justify-content: center; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.head h2 { margin: 0; font-size: 38px; font-weight: 650; letter-spacing: -0.02em; }
+.head p { margin: 0; font-size: 19px; color: var(--ink-3); }
+.stage { position: relative; aspect-ratio: 2.08 / 1; max-height: 100%; border-radius: 16px; background: radial-gradient(80% 70% at 50% 45%, oklch(19% 0.014 255), var(--surface) 70%); box-shadow: inset 0 0 0 1px var(--line); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.status { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.cell { padding: 12px 16px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.cell .k { font-size: 15px; color: var(--ink-3); }
+.cell .v { font: 600 34px/1.2 var(--sans); margin-top: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cell .v.num { font: 500 34px/1.2 var(--mono); }
+.go { color: var(--drive); } .halt { color: var(--stop); }
+
+.verdict { display: flex; align-items: center; justify-content: center; gap: 38px; padding: 22px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); opacity: 0; transform: translateY(8px); transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
+.verdict.on { opacity: 1; transform: none; }
+.verdict .big { font-size: 40px; font-weight: 650; letter-spacing: -0.02em; }
+.verdict .score { font: 500 22px var(--sans); color: var(--ink-2); }
+.verdict .score b { font: 600 28px var(--mono); color: var(--ink); margin: 0 4px; }
+.verdict .score b.g { color: var(--drive); }
+.verdict .sep { width: 1px; height: 34px; background: var(--line-2); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="title"><img src="../assets/velum-header.svg" alt="VELUM"><h1>Same start, same speed limits. Only the safety layer differs.</h1></div>
+    <div class="right"><span class="badge speed" id="speed">×4</span><span class="badge">SIMULATION · same safety code as the QNX gate</span><span class="clock" id="clock">0.0 s</span></div>
+  </header>
+  <main>
+  <div class="pair">
+    <section class="panel">
+      <div class="head"><h2>Stop-and-replan</h2><p>a conventional e-stop: brake, pause, try again</p></div>
+      <div class="stage"><canvas id="cv-estop"></canvas></div>
+      <div class="status">
+        <div class="cell"><div class="k">Status</div><div class="v" id="st-estop">–</div></div>
+        <div class="cell"><div class="k">Stops</div><div class="v num" id="n-estop">0</div></div>
+        <div class="cell"><div class="k">Closest to a zone</div><div class="v num" id="c-estop">–</div></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="head"><h2>VELUM</h2><p>QNX bends each command and keeps moving</p></div>
+      <div class="stage"><canvas id="cv-velum"></canvas></div>
+      <div class="status">
+        <div class="cell"><div class="k">Status</div><div class="v" id="st-velum">–</div></div>
+        <div class="cell"><div class="k">Stops</div><div class="v num" id="n-velum">0</div></div>
+        <div class="cell"><div class="k">Closest to a zone</div><div class="v num" id="c-velum">–</div></div>
+      </div>
+    </section>
+  </div>
+  <div class="verdict" id="verdict">
+    <span class="big">Both stay safe. Only one arrives.</span>
+    <span class="sep"></span>
+    <span class="score">Across 50 starts: <b>33</b>/50 vs <b class="g">50</b>/50 arrive</span>
+    <span class="sep"></span>
+    <span class="score"><b>0</b> zone entries in 1,000 runs</span>
+  </div>
+  </main>
+</div>
+<script src="opener-data.js"></script>
+<script>
+"use strict";
+const O = window.OPENER, AW = 2000, AH = 1000;
+const $ = id => document.getElementById(id);
+const tok = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+const C = Object.fromEntries(["drive", "stop", "linux", "ink", "surface"].map(k => [k, tok(k)]));
+const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);
+const params = new URLSearchParams(location.search);
+const FAST = +(params.get("fast") || 4), END = 60;
+const SWITCH = O.result.velum.time + 1.5;                                // real time until VELUM has arrived, then fast
+
+function panel(id, rows) { return { id, rows, cv: $("cv-" + id), g: $("cv-" + id).getContext("2d") }; }
+const P = [panel("estop", O.estop), panel("velum", O.velum)];
+
+let t = 0, playing = false, last = 0;
+function idx(rows, time) { let lo = 0, hi = rows.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (rows[m][0] <= time) lo = m; else hi = m - 1; } return lo; }
+
+function draw(p) {
+  const g = p.g, dpr = devicePixelRatio || 1, W = p.cv.clientWidth, H = p.cv.clientHeight;
+  if (p.cv.width !== Math.round(W * dpr) || p.cv.height !== Math.round(H * dpr)) { p.cv.width = Math.round(W * dpr); p.cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const pad = 16, s = Math.min((W - 2 * pad) / AW, (H - 2 * pad) / AH), ox = (W - AW * s) / 2, oy = (H - AH * s) / 2;
+  const X = x => ox + x * s, Y = y => oy + (AH - y) * s;
+  g.fillStyle = alpha(C.ink, 0.12);
+  for (let x = 100; x < AW; x += 100) for (let y = 100; y < AH; y += 100) { g.beginPath(); g.arc(X(x), Y(y), 1, 0, 7); g.fill(); }
+  g.strokeStyle = alpha(C.ink, 0.16); g.lineWidth = 1.5; g.beginPath(); g.roundRect(X(0), Y(AH), AW * s, AH * s, 8); g.stroke();
+  g.save(); g.beginPath(); g.rect(X(0), Y(AH), AW * s, AH * s); g.clip();   // zones that cross a wall: only the inside matters
+  for (const [zx, zy, r] of O.zones) {
+    const R = r * s;
+    g.save(); g.beginPath(); g.arc(X(zx), Y(zy), R, 0, 7); g.clip();
+    g.fillStyle = alpha(C.stop, 0.08); g.fillRect(X(zx) - R, Y(zy) - R, 2 * R, 2 * R);
+    g.strokeStyle = alpha(C.stop, 0.2); g.lineWidth = 1;
+    for (let d = -2 * R; d < 2 * R; d += 9) { g.beginPath(); g.moveTo(X(zx) + d - R, Y(zy) + R); g.lineTo(X(zx) + d + R, Y(zy) - R); g.stroke(); }
+    g.restore();
+    g.strokeStyle = alpha(C.stop, 0.85); g.lineWidth = 2; g.beginPath(); g.arc(X(zx), Y(zy), R, 0, 7); g.stroke();
+  }
+  g.restore();
+  for (const [r, a] of [[24, 0.25], [14, 0.5], [5, 0.9]]) { g.strokeStyle = alpha(C.ink, a); g.lineWidth = 1.5; g.beginPath(); g.arc(X(O.bay[0]), Y(O.bay[1]), r, 0, 7); g.stroke(); }
+  g.font = "600 13px " + tok("sans"); g.textAlign = "center"; g.fillStyle = alpha(C.ink, 0.65); g.fillText("BAY", X(O.bay[0]), Y(O.bay[1]) - 34);
+  g.fillStyle = alpha(C.ink, 0.45); g.beginPath(); g.arc(X(O.start[0]), Y(O.start[1]), 3, 0, 7); g.fill();
+
+  const n = idx(p.rows, t), rows = p.rows;
+  g.lineCap = "round"; g.lineJoin = "round";                              // trail: glow then core
+  for (const [w, a] of [[8, 0.12], [2.5, 0.75]]) {
+    g.strokeStyle = alpha(C.drive, a); g.lineWidth = w; g.beginPath();
+    for (let i = 0; i <= n; i++) i ? g.lineTo(X(rows[i][1]), Y(rows[i][2])) : g.moveTo(X(rows[i][1]), Y(rows[i][2]));
+    g.stroke();
+  }
+  const stops = p.id === "estop" ? rows[n][9] : 0;                      // the simulator's own count (velum's are CBF corrections, not stops)
+  g.fillStyle = alpha(C.stop, 0.75); g.strokeStyle = alpha(C.surface, 0.9); g.lineWidth = 1.5;   // each new stop leaves a mark
+  for (let i = 1; i <= n; i++) if (p.id === "estop" && rows[i][9] > rows[i - 1][9]) { g.beginPath(); g.arc(X(rows[i][1]), Y(rows[i][2]), 5, 0, 7); g.fill(); g.stroke(); }
+
+  const r = rows[n], cx = X(r[1]), cy = Y(r[2]), k = 1.4 * s, stopped = !!r[7];
+  const done = p.id === "velum" && O.result.velum.reached && t >= O.result.velum.time;
+  if (!done) {
+    arrow(g, cx, cy, r[5] * k, -r[6] * k, C.drive, false);
+    arrow(g, cx, cy, r[3] * k, -r[4] * k, C.linux, true);
+  }
+  const col = stopped ? C.stop : C.drive;
+  const halo = g.createRadialGradient(cx, cy, 5, cx, cy, 32); halo.addColorStop(0, alpha(col, 0.5)); halo.addColorStop(1, alpha(col, 0));
+  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 32, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.fill();
+  g.fillStyle = alpha(C.ink, 0.9); g.beginPath(); g.arc(cx, cy, 3.5, 0, 7); g.fill();
+
+  let minc = Infinity; for (let i = 0; i <= n; i++) minc = Math.min(minc, rows[i][8]);
+  return { stops, stopped, done, minc };
+}
+
+function arrow(g, x, y, dx, dy, color, dashed) {
+  const L = Math.hypot(dx, dy); if (L < 18) return;
+  const ux = dx / L, uy = dy / L, ex = x + dx, ey = y + dy, h = 12;
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = dashed ? 2.2 : 3.2; g.setLineDash(dashed ? [7, 6] : []);
+  g.beginPath(); g.moveTo(x + ux * 15, y + uy * 15); g.lineTo(ex - ux * h, ey - uy * h); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - ux * h - uy * h * 0.5, ey - uy * h + ux * h * 0.5); g.lineTo(ex - ux * h + uy * h * 0.5, ey - uy * h - ux * h * 0.5); g.closePath(); g.fill();
+}
+
+function render() {
+  const e = draw(P[0]), v = draw(P[1]), R = O.result;
+  $("clock").textContent = t.toFixed(1) + " s";
+  $("speed").classList.toggle("on", playing && t >= SWITCH && t < END);
+  const eEnd = t >= END && !R.estop.reached;
+  $("st-estop").textContent = eEnd ? "Never arrived" : e.stopped ? "Stopped" : "Driving";
+  $("st-estop").className = "v " + (eEnd || e.stopped ? "halt" : "go");
+  $("st-velum").textContent = v.done ? `Arrived · ${R.velum.time.toFixed(1)} s` : "Driving";
+  $("st-velum").className = "v go";
+  $("n-estop").textContent = e.stops; $("n-velum").textContent = v.stops;
+  $("c-estop").textContent = isFinite(e.minc) ? e.minc.toFixed(0) + " mm" : "–";
+  $("c-velum").textContent = isFinite(v.minc) ? v.minc.toFixed(0) + " mm" : "–";
+  $("verdict").classList.toggle("on", t >= END);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { t = Math.min(END, t + dt * (t >= SWITCH ? FAST : 1)); if (t >= END) playing = false; }
+  render();
+}
+addEventListener("keydown", e => {
+  if (e.key === " ") { e.preventDefault(); if (t >= END) t = 0; playing = !playing; }
+  if (e.key.toLowerCase() === "r") { t = 0; playing = true; }
+});
+requestAnimationFrame(n => { last = n; frame(n); });
+setTimeout(() => { playing = true; }, 1000);                              // a beat on the start, then go
+</script>
+</body>
+</html>
