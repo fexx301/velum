@@ -103,15 +103,15 @@ def replay_console(path, rate):
 
 def make_handler(cfg):
     # On a secure image only the operator role may arm: the command takes that type (on -T), as the policy allows.
-    role = (lambda c: "on -T %s /proc/boot/ksh -c %s" % (cfg.operator_role, shlex.quote(c))) if cfg.operator_role else (lambda c: c)
+    role = (lambda c: "on -T %s /proc/boot/ksh -c %s" % (shlex.quote(cfg.operator_role), shlex.quote(c))) if cfg.operator_role else (lambda c: c)
     ops = {
         "arm": role("echo arm > /dev/velum/operator"),
         "disarm": role("echo disarm > /dev/velum/operator"),
         "kill-gate": "slay -f velum-safetyd; [ $? -gt 0 ]",           # slay exits with the number it killed
-        "crash": "echo crash > " + cfg.pty,
-        "freeze": "echo freeze > " + cfg.pty,
-        "resume": "echo resume > " + cfg.pty,
-        "attack": "echo attack > " + cfg.pty,
+        "crash": "echo crash > " + shlex.quote(cfg.pty),
+        "freeze": "echo freeze > " + shlex.quote(cfg.pty),
+        "resume": "echo resume > " + shlex.quote(cfg.pty),
+        "attack": "echo attack > " + shlex.quote(cfg.pty),
     }
 
     class H(http.server.BaseHTTPRequestHandler):
