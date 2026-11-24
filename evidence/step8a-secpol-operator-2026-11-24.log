@@ -1,0 +1,84 @@
+# step 8a (operator login): enforcing QNX security policy, final. The policy is the union of two secpolgenerate
+# recordings of legitimate demo runs (the second added the guest's reconnect after a gate restart), plus two hand-added
+# mount_point lines (operator node owned by the operator login; gate node open at the Unix layer).
+# 1) tools/secpol-check.sh on a fresh boot:
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+### 1. a root login arms directly
+    expect: refused (no permission to reach the gate)
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    got:    refused, exit 1
+### 2. a root login takes the operator login's type
+    expect: refused (root may not switch types)
+    got:    on: Operation not permitted refused, exit 1
+    got:    (/proc/boot/ksh)
+### 3. a root login sends a cart command
+    expect: refused
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+### 4. a root login starts a second gate (impostor)
+    expect: refused before it can serve /dev/velum/*
+    got:    dispatch_create: Operation not permitted
+### 5. the operator login sends a cart command
+    expect: refused by velum-safetyd's own policy check (velum:request)
+    got:    cart command: refused (Operation not permitted)
+### 6. the operator login arms
+    expect: accepted
+    got:    uid=1007(operator) gid=1007(operator) groups=1007(operator)
+    got:    accepted
+### 7. the guest still commands the cart
+    expect: telemetry shows TRACK and a moving cart
+    got:    {"t":49.919,"gate_up":true,"age_ms":0.0,"map":"bay","x":640.0,"y":500.4,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1
+### gate log (policy lines)
+    velum-safetyd: cart command DENIED by the security policy (pid 815128, 1 so far)
+    velum-safetyd: ARMED by the operator
+
+# 2) cockpit rehearsal on a fresh boot (server.py --remote root@ --operator-remote operator@):
+#    arm ok, hijack ok, release ok, kill gate ok, arm after the gate restart ok, crash ok, arm after the reboot ok, disarm ok
+#    (gate log and SLM lines below)
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: cart command DENIED by the security policy (pid 815128, 1 so far)
+velum-safetyd: ARMED by the operator
+[  59.377 s] MRM: no command for 150.3 ms (last at 59.227 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.2 mm; fault latched (MRM) until re-armed
+[  59.377 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.2 mm
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+velum-safetyd: restored cart from the actuator register at (850,716), held (v = 0)
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (850,716)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[   7.075 s] MRM: no command for 150.0 ms (last at 6.925 s), braking from (141.5,-47.8) mm/s at (1344,669), clearance 183.2 mm; fault latched (MRM) until re-armed
+[   7.374 s] MRM: stopped and holding at (1365,662), 22.2 mm after braking began (299.0 ms), clearance 199.3 mm
+velum-safetyd: ARMED by the operator
+[  47.364 s] armed and commanded again after 40289.0 ms: TRACK
+velum-safetyd: DISARMED by the operator
+[  49.868 s] DISARMED by the operator: braking from (140.4,-48.8) mm/s at (1699,551), clearance 301.4 mm
+
+# SLM (this boot)
+Nov 24 04:25:19.521                      slm.20482                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 106509
+Nov 24 04:25:19.652                      slm.20482                  low      0  slm: Component 'velum-guest': Spawned process with pid 110611
+Nov 24 04:26:15.174                      slm.20482                  low      0  slm: Component 'velum-safetyd': repair restart
+Nov 24 04:26:15.175                      slm.20482                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 1617933
+Nov 24 04:26:24.924                      slm.20482                  low      0  slm: Component 'velum-guest': repair restart
+Nov 24 04:26:24.926                      slm.20482                  low      0  slm: Component 'velum-guest': Spawned process with pid 2596883
+
+# guest console
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+planner: REACHED BAY at 30.08 s, cart (1822,490)
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+planner:  24.9 s FAULT INJECTED: attack
+planner:  26.9 s FAULT INJECTED: resume
+velum: gate /dev/velum/gate unavailable (Bad file descriptor): answering stop (#1, 0 reconnect attempts)
+planner:  32.4 s FAULT INJECTED: crash
+[   33.042000] Kernel panic - not syncing: sysrq triggered crash
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
