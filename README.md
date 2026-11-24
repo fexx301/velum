@@ -28,10 +28,10 @@ Linux guest (planner)                    QNX host
 - **Operator arm (latched).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate fault-latches (mode MRM, verdict DISARMED): every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
 - **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
-## Results so far (2026-11-23, nested x86 VM on AWS)
+## Results so far (2026-11-23 to 11-24, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
-| Enforcing QNX security policy | On a fresh boot of the secure image, a root login can't arm, can't send a cart command and can't start an impostor gate ("Operation not permitted"); the operator role arms; the guest drives; the whole demo runs under the policy | `step8a-secpol` |
+| Enforcing QNX security policy | On a fresh boot of the secure image, only the `operator` login (UID 1007, its own key, read from read-only `/system`, public key only) can arm. A root login can't arm, switch to the operator's type, `su` to it, send cart commands, start an impostor gate, or swap the gate's binary or the operator's key (`/system` is read-only and can't be remounted). The guest drives; the cockpit runs every action under the policy | `step8a-secpol-hardening`, `step8a-secpol-credentials`, `step8a-secpol-operator` |
 | Boot-to-demo image (SLM) | From a cold boot, QNX's System Launch Monitor starts the gate (DISARMED) and the Linux guest, and nothing moves until the operator arms. In one take: the gate is killed while the cart moves (velum answers stop; SLM restarts the gate, which restores the cart, DISARMED), then the operator re-arms. Linux is crashed while passing the zone at ~149 mm/s: the cart stops in 22.0 mm and the gate fault-latches (MRM). SLM relaunches Linux, the cart stays held until re-armed, then it finishes at the bay | `step6-boot-demo-final` |
 | Gate killed mid-route | velum fails closed (GATE_DOWN, stop) and reconnects; the restarted gate restores the cart and comes up DISARMED until re-armed | `step6-gate-kill` |
 | AI drives | The neural-network planner reaches the bay in 7.91 guest-s (the hand-written rule: 7.85), with 1 zone refusal and 54.7 mm clearance. Linux is then crashed: the cart brakes and holds | `step4-scenario-ai` |
@@ -124,7 +124,7 @@ The boot-to-demo image can run under an enforcing QNX security policy (`run/demo
 |---|---|---|
 | `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` + `allow_attach`); the impostor test is stopped at the first (`dispatch_create`) |
 | `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | velum-safetyd asks the policy per message (`secpol_check_permission`) |
-| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key, read by sshd only from the read-only system partition) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
+| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key, read by sshd only from the read-only system partition; public key only, random password) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
 | a root login (`user_root_t`) | none of the above: no connection to the gate, and no right to switch types | kernel |
 
 Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol-operator`):
@@ -133,6 +133,10 @@ Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol-operator`):
   - a root login starting an impostor gate;
   - the operator login sending a cart command (refused by velum-safetyd's own check, logged `DENIED`).
 - **Accepted:** the operator login arming; the guest driving.
+- **Hardening (`step8a-secpol-hardening`, 14 cases):**
+  - the operator logging in with a password is refused ("Permission denied (publickey)"). Before this fix, mkqnximage's default password (the user name) worked and armed the gate;
+  - root's `su operator` is refused;
+  - root overwriting the gate's binary is refused ("Read-only file system"). SLM relaunches it as `velum_gate_t` from `/system/velum`, as it does the guest config.
 - **Credentials (`step8a-secpol-credentials`), refused:**
   - root's key logging in as the operator;
   - the same after root plants its key in the operator's `/data` home ("Permission denied": sshd reads the operator's key only from `/system/etc/ssh/authorized_keys.operator`);
@@ -148,9 +152,10 @@ To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519
 
 **Limits:**
 - The `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs.
+- Linux's kernel and initrd stay on `/data`, where a root login could replace them; the guest is untrusted by design, and the gate checks whatever it sends.
 - The operator's private key sits on the dev host, unencrypted so the cockpit can use it. Whoever holds that file can arm, as with any SSH key; a deployment would keep it on a hardware token.
 - Policy images are built with a private copy of mkqnximage (`~/.cache/velum-mkqnximage`) whose templates change two things:
-  - the operator's `Match` block in `sshd_config`;
+  - the operator's `Match` block in `sshd_config` (its own key file, public key only);
   - a read-only mount of `/system`.
 
   mkqnximage has no snippet hook for either.
