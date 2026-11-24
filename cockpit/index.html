@@ -270,7 +270,7 @@ function stats(t, st) {
 const cv = $("cv"), g = cv.getContext("2d");
 let lastFrame = performance.now(), clock = 0;
 function draw(t, st, dt) {
-  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  const dpr = (devicePixelRatio || 1) * (parseFloat(getComputedStyle(document.documentElement).zoom) || 1), W = cv.clientWidth   /* page zoom too: a zoomed recording stays sharp */, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   const padX = 24, padTop = 72, padBot = 24;                              // the status panel may overlap the empty top-left corner
