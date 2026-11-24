@@ -69,6 +69,7 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `velum_policy.h`, `velum_policy_weights.h`, `train_policy.c`: the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
+- `cockpit/`: live view (`server.py`, `index.html`).
 - `velum_telemetry.h`, `velum-telemetry.c`: telemetry block (seqlock) and its JSON-lines reader. `tools/trace-excerpt.py`: kernel-trace excerpt around VELUM's markers.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
 - `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 7). `step3-*` is superseded by `step3b-*`.
@@ -93,6 +94,18 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 ## Telemetry and kernel trace
 - **Telemetry.** Every tick, `velum-safetyd` publishes the cart, the planner's request, what the cart follows, mode, verdict, reason, h, normal, clearance, arm and fault, the age of the planner's last request (`req_age_ms`, so a dead planner's last request isn't shown as live), and the map's zones. They go into `/dev/shmem/velum-telemetry` (`velum_telemetry.h`). It's a seqlock over a memory-mapped block, so the 1 kHz loop does plain stores and no system calls. Max compute was 90.9 µs with it on, in line with earlier runs (`step7-telemetry-only`). That run's max gap (5.94 ms) and jitter were higher than step 6's, which is nested-VM scheduling noise: compute, the part the loop controls, didn't change. `velum-telemetry [hz] [seconds]` prints it as JSON lines for the cockpit, which reads it over ssh. Each line says whether the gate is alive (`gate_up`: published within 50 ms); a killed gate shows `gate_up:false` within 50 ms instead of a frozen last frame. The file is world-readable for display; control stays on the owner-only operator node.
 - **Kernel trace markers.** On state transitions only, never per tick, `velum-safetyd` emits `TraceEvent()` user events: gate up, restore, arm, disarm, TRACK, zone projection begins and ends, MRM, stopped. `tracelogger` records them alongside the kernel's own events, and `tools/trace-excerpt.py` turns a `traceprinter` dump into one time-ordered timeline. For example, the operator's `echo arm` is a `MsgSend` from `sh`, the gate's resource manager receives it and reads `"arm"`, then the ARM marker fires, 7.4 µs from `sh`'s send to the marker. The MRM marker comes from the 1 kHz loop thread (priority 40), which then blocks in `MsgReceivePulse` for its next timer pulse (`step7-trace-excerpt`). Tracing itself costs loop time (instrumented-kernel logging: max compute 283.6 µs in the traced run), so it stays off outside of evidence runs.
+
+## Cockpit
+`cockpit/` is a live view of the run: the arena with Linux's request (dashed orange) against what QNX allows (green), one plain state (Driving, Steering clear, Standby, Emergency stop, Gate restarted, Gate offline), four numbers, and the Linux side as a plain-words log. The operator's controls sit under the arena, with keyboard shortcuts: **A** arm, **D** disarm, **K** kill the QNX gate, **C** crash Linux, **H** hijack the AI (press again to release).
+
+```
+# boot the demo image on the dev host (run/run-host.sh ~/vm/demo), then on your machine:
+python3 cockpit/server.py --remote "ssh -i KEY ubuntu@DEV_HOST ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@127.0.0.1"
+# or, with no QNX at all, replay recorded telemetry (labelled REPLAY, controls off):
+python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz
+# open http://127.0.0.1:8077/
+```
+The server uses only the Python standard library, binds to 127.0.0.1 and runs only its fixed list of actions. A gate restart is too quick to see, so the cockpit holds a "Gate restarted" notice with the measured downtime: 15 ms from the old gate's last update to the new gate's first, which matches SLM's own log (`step7-cockpit-gate-restart`).
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
