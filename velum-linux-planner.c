@@ -131,7 +131,9 @@ int main(int argc, char **argv)
         }
         usleep(10000);
     }
-    printf("planner: done (%s): %u commands, %u refused by QNX (zone), min binding h %.0f mm, %s\n",
-           mode, sent, refused, min_h, reached_at >= 0 ? "bay reached" : "bay NOT reached");
+    char hbuf[32];
+    if (min_h >= 1e8) snprintf(hbuf, sizeof hbuf, "none"); else snprintf(hbuf, sizeof hbuf, "%.0f mm", min_h);
+    printf("planner: done (%s): %u commands, %u refused by QNX (zone), min binding h %s, %s\n",
+           mode, sent, refused, hbuf, reached_at >= 0 ? "bay reached" : "bay NOT reached");
     return reached_at >= 0 ? 0 : 1;
 }
