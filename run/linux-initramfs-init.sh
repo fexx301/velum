@@ -17,7 +17,7 @@ echo 1 > /proc/sys/kernel/sysrq
 case "$SCN" in
   ai)         /bin/velum-linux-planner ai 40; sleep 2 ;;
   faults)     /bin/velum-linux-planner ai 80; sleep 2 ;;
-  recover)    /bin/velum-linux-planner ai 80; echo "---> planner finished; idling"; while :; do sleep 3600; done ;;
+  recover)    /bin/velum-linux-planner ai 900; echo "---> planner finished; idling"; while :; do sleep 3600; done ;;
   nofeedback) /bin/velum-linux-planner nofeedback 25 ;;
   crash)      /bin/velum-linux-planner feedback 40 & usleep 3500000 ;;
   *)          /bin/velum-linux-planner feedback 40; sleep 2 ;;
