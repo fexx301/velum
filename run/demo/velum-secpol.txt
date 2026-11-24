@@ -584,7 +584,7 @@ allow velum_guest_t__run velum_gate_t:velum {
 # mount_point ... /dev/qvm/linux-velum/ser8250_faults;
 # mount_point ... /dev/qvm/linux-velum/env;
 
-# VELUM (hand-added, the only manual line): the operator login (UID 1007, type user_operator_t) owns the
+# VELUM (hand-added, one of two mount_point lines): the operator login (UID 1007, type user_operator_t) owns the
 # operator node; velum-safetyd attaches it with secpol_resmgr_attach, so this rule sets its owner and mode.
 mount_point 1007:1007 { u::rw } /dev/velum/operator;
 # VELUM (hand-added): the gate node is open at the Unix layer; who may reach it is the kernel channel rules above,
