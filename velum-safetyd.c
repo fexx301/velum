@@ -34,6 +34,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -83,6 +84,7 @@ static int g_fault;                  /* 1 = latched because commands stopped whi
  * The object type is this process's own type, so a rule reads "allow X velum_gate_t:velum { arm };". */
 static secpol_permission_t *g_perm_arm, *g_perm_request;
 static uint32_t g_self_type;
+static int g_operator_uid = 0;          /* owner of /dev/velum/operator (root unless given) */
 static unsigned g_denied_arm, g_denied_request;
 static int permitted(resmgr_context_t *ctp, const secpol_permission_t *perm)
 {
@@ -213,7 +215,9 @@ static int start_gate(void)
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cfuncs, _RESMGR_IO_NFUNCS, &iofuncs);
     iofuncs.devctl = io_devctl;
     iofunc_attr_init(&attr, S_IFCHR | 0660, NULL, NULL);
-    if (resmgr_attach(dpp, NULL, VELUM_GATE_PATH, _FTYPE_ANY, 0, &cfuncs, &iofuncs, &attr) == -1) {
+    /* secpol_resmgr_attach: with a security policy, its mount_point rule may set the node's Unix permissions
+     * (the kernel's channel rules already limit who can connect); without one, this is resmgr_attach. */
+    if (secpol_resmgr_attach(NULL, dpp, NULL, VELUM_GATE_PATH, _FTYPE_ANY, 0, &cfuncs, &iofuncs, &attr, NULL) == -1) {
         perror("resmgr_attach " VELUM_GATE_PATH);
         return -1;
     }
@@ -223,10 +227,18 @@ static int start_gate(void)
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &ocfuncs, _RESMGR_IO_NFUNCS, &oiofuncs);
     oiofuncs.write = io_write_operator;
     iofunc_attr_init(&oattr, S_IFCHR | 0600, NULL, NULL);       /* owner only: the operator boundary */
-    if (resmgr_attach(dpp, NULL, VELUM_OPERATOR_PATH, _FTYPE_ANY, 0, &ocfuncs, &oiofuncs, &oattr) == -1) {
+    oattr.uid = (uid_t)g_operator_uid; oattr.gid = (gid_t)g_operator_uid;
+    /* With a security policy, its mount_point rule sets who owns the operator node (the operator login);
+     * without one this is resmgr_attach (root, 0600). */
+    bool perms_from_policy = false;
+    if (secpol_resmgr_attach(NULL, dpp, NULL, VELUM_OPERATOR_PATH, _FTYPE_ANY, 0, &ocfuncs, &oiofuncs, &oattr,
+                             &perms_from_policy) == -1) {
         perror("resmgr_attach " VELUM_OPERATOR_PATH);
         return -1;
     }
+    if (perms_from_policy)
+        printf("velum-safetyd: %s owner %u:%u, mode %o, set by the security policy\n", VELUM_OPERATOR_PATH,
+               (unsigned)oattr.uid, (unsigned)oattr.gid, (unsigned)(oattr.mode & 0777));
     pthread_t tid;
     if (pthread_create(&tid, NULL, resmgr_thread, dpp) != 0) { perror("pthread_create"); return -1; }
     return 0;
@@ -246,8 +258,9 @@ int main(int argc, char **argv)
     if (argc > 3) g_k.vmax = atof(argv[3]);
     if (argc > 4) g_k.amax = atof(argv[4]);
     if (argc > 5) g_map = argv[5];
+    if (argc > 6) g_operator_uid = atoi(argv[6]);   /* operator node owner; a security policy's mount_point overrides it */
     if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0)) {
-        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map]\n");
+        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map] [operator_uid]\n");
         return 2;
     }
     if (velum_map(g_map, &g_scene) != 0) { fprintf(stderr, "unknown map '%s' (open|bay|narrow|offset|blocked)\n", g_map); return 2; }
