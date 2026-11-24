@@ -44,6 +44,11 @@ static inline void sim_arena(struct velum_scene *sc)
     sc->w[2] = (struct velum_wall){ 0, 1, 0 };  sc->w[3] = (struct velum_wall){ 0, -1, -1000 };
 }
 
+/* Optional: called every simulated millisecond (for recording traces). NULL in the benchmark and trainer. */
+typedef void (*sim_step_fn)(int ms, const struct velum_plant2 *p, double rx, double ry, double ux, double uy, int stopped,
+                            int interventions);
+static sim_step_fn sim_on_step = NULL;
+
 /* Called for every planner tick with the features and the expert's heading (for training). */
 typedef void (*sim_record_fn)(const double f[VP_IN], double ex, double ey);
 
@@ -108,6 +113,7 @@ static inline struct sim_result sim_run(enum sim_planner pl, enum sim_safety sf,
             } else { ux = f.ux; uy = f.uy; }                       /* safe: only the speed cap applies */
         }
         velum_step2(&p, ux, uy, 1, k->amax, 0.001);
+        if (sim_on_step) sim_on_step(ms, &p, rx, ry, ux, uy, sf == SAFETY_ESTOP && estop, r.interventions);
         double c = velum_clearance(&p, &t->sc);
         if (c < r.min_clear) r.min_clear = c;
         if (ms > 300 && hypot(p.vx, p.vy) < 5.0) r.stopped_s += 0.001;
