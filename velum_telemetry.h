@@ -27,6 +27,9 @@ struct velum_telemetry {
     uint32_t requests;            /* gate requests handled */
     uint32_t req_age_ms;          /* time since the planner's last request (UINT32_MAX: none yet) */
     uint32_t updates, missed;     /* control-loop updates, missed updates (gap > 1.5 periods) */
+    uint32_t mrm_count;           /* braking episodes after lost commands, this gate process */
+    double mrm_x, mrm_y, mrm_v;   /* latest episode: where braking began and the speed then (1 kHz, exact) */
+    double stop_mm;               /* its stopping distance, -1 while still braking */
     char map[16];                 /* map name */
     uint32_t nzones;
     float zones[8][3];            /* cx, cy, r (mm) */

@@ -45,11 +45,13 @@ int main(int argc, char **argv)
             printf("{\"t\":%.3f,\"gate_up\":%s,\"age_ms\":%.1f,\"map\":\"%.15s\",\"x\":%.1f,\"y\":%.1f,\"vx\":%.1f,\"vy\":%.1f,"
                    "\"req\":[%.0f,%.0f],\"out\":[%.1f,%.1f],\"mode\":\"%s\",\"verdict\":%u,\"reason\":%u,\"active\":%d,"
                    "\"h\":%.1f,\"n\":[%.3f,%.3f],\"clear\":%.1f,\"min_clear\":%.1f,\"armed\":%u,\"fault\":%u,"
-                   "\"requests\":%u,\"req_age_ms\":%.0f,\"updates\":%u,\"missed\":%u,\"zones\":[",
+                   "\"requests\":%u,\"req_age_ms\":%.0f,\"updates\":%u,\"missed\":%u,"
+                   "\"mrm_n\":%u,\"mrm\":[%.1f,%.1f,%.1f],\"stop_mm\":%.1f,\"zones\":[",
                    s.t_ns / 1e9, age_ms < 50.0 ? "true" : "false", age_ms, s.map, s.x, s.y, s.vx, s.vy, s.req_x, s.req_y, s.out_x, s.out_y,
                    s.mode < 3 ? modes[s.mode] : "?", s.verdict, s.reason, s.active, s.h, s.nx, s.ny,
                    s.clear, s.min_clear, s.armed, s.fault, s.requests,
-                   s.req_age_ms == UINT32_MAX ? -1.0 : (double)s.req_age_ms, s.updates, s.missed);
+                   s.req_age_ms == UINT32_MAX ? -1.0 : (double)s.req_age_ms, s.updates, s.missed,
+                   s.mrm_count, s.mrm_x, s.mrm_y, s.mrm_v, s.stop_mm);
             for (uint32_t i = 0; i < s.nzones && i < 8; i++)
                 printf("%s[%.0f,%.0f,%.0f]", i ? "," : "", s.zones[i][0], s.zones[i][1], s.zones[i][2]);
             printf("]}\n");

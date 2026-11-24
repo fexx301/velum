@@ -297,7 +297,7 @@ int main(int argc, char **argv)
     uint64_t start = now_ns(), end = start + (uint64_t)(g_seconds * 1e9);
     uint64_t prev_t = start, updates = 0, missed = 0, max_jitter = 0, max_gap = 0, last_print = start;
     uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0, cmd_t_at_mrm = 0;
-    double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
+    double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, v_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
     unsigned mrm_episodes = 0, resumed = 0, zone_ticks = 0, speed_ticks = 0;
     uint32_t count = 0;
     int tracked = 0, overspeed = 0, zone_on = 0;
@@ -349,6 +349,8 @@ int main(int argc, char **argv)
             tl.active = f.active; tl.armed = (uint32_t)armed; tl.fault = (uint32_t)fault; tl.requests = count;
             tl.req_age_ms = last_cmd_t ? (uint32_t)fmin(velum_age(t, last_cmd_t) / 1e6, 4e9) : UINT32_MAX;
             tl.updates = (uint32_t)updates; tl.missed = (uint32_t)missed;
+            tl.mrm_count = mrm_episodes; tl.mrm_x = x_at_mrm; tl.mrm_y = y_at_mrm; tl.mrm_v = v_at_mrm;
+            tl.stop_mm = stop_t ? stop_dist : -1.0;
             velum_telemetry_publish(tel, &tl);
         }
         double compute_us = (double)(ClockCycles() - c0) * 1e6 / cps;
@@ -373,7 +375,7 @@ int main(int argc, char **argv)
             mrm_entry = t;
             cmd_t_at_mrm = last_cmd_t;
             stop_t = 0;
-            x_at_mrm = p.x; y_at_mrm = p.y;
+            x_at_mrm = p.x; y_at_mrm = p.y; v_at_mrm = hypot(p.vx, p.vy);
             mrm_episodes++;
             vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, hypot(p.vx, p.vy));
             /* marker first: it timestamps the transition, before the stdout IPC */
