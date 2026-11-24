@@ -1,15 +1,16 @@
 /*
- * Traces for the video's opening comparison: one of the benchmark's offset starts, driven by
- * stop-and-replan and by VELUM (the network through the CBF projection), from the same start, with
- * the same simulator, maps and limits as bench.c. Writes cockpit/opener-data.js (window.OPENER):
+ * Traces for the video's opening comparison: one of the benchmark's offset starts, driven by the same
+ * planner (the hand-written rule) through two safety layers, stop-and-replan and VELUM's CBF projection,
+ * with the same simulator, maps and limits as bench.c: only the safety layer differs. Writes cockpit/opener-data.js (window.OPENER):
  * 30 Hz rows [t, x, y, ask_x, ask_y, allowed_x, allowed_y, stopped, clearance, stops so far]. The stop count
  * comes from the simulator: stop-and-replan often re-stops within 1 ms of a stop clearing, so counting
  * edges of the 30 Hz 'stopped' flag would merge them (39 instead of 205 on start #1).
  *
  * Build: cc -O2 -I. -o opener-traces tools/opener-traces.c -lm && ./opener-traces [start index=1] [out]
- * The start index is the benchmark's run number on the offset map (0..49); all 17 stop-and-replan
- * failures there are the same stop-start loop by the gap (about 200 stops, ~43 s of 60 standing still),
- * so any of them is representative.
+ * The start index is the benchmark's run number on the offset map (0..49). All 17 stop-and-replan
+ * failures there end the same way: after trying the gap, it is trapped in the pocket between the big
+ * zone and the top wall, ~200 stops at about (790, 950). The same planner through VELUM arrives from
+ * all 17 (17.3 to 25.8 s), so any of them is representative.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,7 +65,7 @@ int main(int argc, char **argv)
         fprintf(out, "%s[%.0f,%.0f,%.0f]", i ? "," : "", task.sc.z[i].cx, task.sc.z[i].cy, task.sc.z[i].r);
     fprintf(out, "],\n");
     struct sim_result e = run("estop", SIM_EXPERT, SAFETY_ESTOP);
-    struct sim_result v = run("velum", SIM_NET, SAFETY_CBF);
+    struct sim_result v = run("velum", SIM_EXPERT, SAFETY_CBF);
     fprintf(out, "  result: { estop: { reached: %d, time: %.2f, stops: %d, stopped: %.1f, min_clear: %.1f },\n"
                  "            velum: { reached: %d, time: %.2f, min_clear: %.1f } }\n};\n",
             e.reached, e.time_s, e.interventions, e.stopped_s, e.min_clear, v.reached, v.time_s, v.min_clear);
