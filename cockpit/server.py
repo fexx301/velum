@@ -6,10 +6,11 @@ Live, boot-to-demo image booted on the dev host (two ssh hops: Mac -> dev host -
   cockpit/server.py --remote "ssh -i ~/.ssh/qnx-dev.pem ubuntu@HOST ssh -p 2222 -o StrictHostKeyChecking=no \
       -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1"
 Replay (no QNX needed; the page says REPLAY):
-  cockpit/server.py --replay evidence/step7-telemetry-2026-11-23.jsonl.gz [--console some-console.log]
+  cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz [--console some-console.log]
 Then open http://127.0.0.1:8077/
 """
 import argparse
+import atexit
 import gzip
 import http.server
 import json
@@ -17,13 +18,16 @@ import os
 import queue
 import re
 import shlex
+import signal
 import subprocess
+import sys
 import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 clients, clients_lock = set(), threading.Lock()
 backlog = []                                    # recent console lines for clients that connect later
+procs = set()                                   # remote followers: ended on exit, so QNX isn't left running them
 CTRL = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")
 
 
@@ -33,7 +37,14 @@ def broadcast(kind, data):
         del backlog[:-200]
     with clients_lock:
         for q in list(clients):
-            q.put((kind, data))
+            try:
+                q.put_nowait((kind, data))
+            except queue.Full:                      # a stalled tab: drop its oldest, keep the newest
+                try:
+                    q.get_nowait()
+                    q.put_nowait((kind, data))
+                except (queue.Empty, queue.Full):
+                    pass
 
 
 def remote_argv(remote, cmd):
@@ -50,12 +61,19 @@ def follow(remote, cmd, kind):
     while True:
         p = subprocess.Popen(remote_argv(remote, cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, text=True, errors="replace")
+        procs.add(p)
         for line in p.stdout:
             line = CTRL.sub("", line.rstrip("\r\n"))
             if line:
                 broadcast(kind, line)
         p.wait()
+        procs.discard(p)
         time.sleep(1.0)
+
+
+def stop_followers():
+    for p in list(procs):
+        p.terminate()                               # ssh closes, so the remote reader gets EOF/SIGPIPE and exits
 
 
 def replay(path, speed):
@@ -117,7 +135,7 @@ def make_handler(cfg):
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            q = queue.Queue()
+            q = queue.Queue(maxsize=256)
             q.put(("cfg", json.dumps({"source": "replay" if cfg.replay else "live", "stale_ms": cfg.stale_ms})))
             for line in list(backlog):
                 q.put(("con", line))
@@ -146,7 +164,15 @@ def make_handler(cfg):
             try:
                 r = subprocess.run(remote_argv(cfg.remote, ops[name]), capture_output=True, text=True, timeout=15)
                 ok = r.returncode == 0
-                msg = "done" if ok else ("refused: Linux isn't sending yet" if name == "arm" else (r.stderr.strip() or "failed")[:120])
+                err = r.stderr.strip()
+                if ok:
+                    msg = "done"
+                elif r.returncode == 255:                   # ssh itself failed
+                    msg = "no connection to QNX" + (": " + err[:100] if err else "")
+                elif name == "arm" and r.returncode == 1 and not err:
+                    msg = "refused: Linux isn't sending yet"  # the gate's EAGAIN: QNX's sh prints nothing, exits 1
+                else:
+                    msg = (err or "failed (exit %d)" % r.returncode)[:120]
             except subprocess.TimeoutExpired:
                 ok, msg = False, "timed out"
             self.send(200, json.dumps({"ok": ok, "msg": msg}))
@@ -162,9 +188,10 @@ def main():
     ap.add_argument("--speed", type=float, default=1.0, help="replay speed")
     ap.add_argument("--tel-cmd", default="/data/velum/velum-telemetry 30", help="remote telemetry reader")
     # QNX's tail -f needs xnotify, which the demo image's /data filesystem lacks: poll the size and print what's new.
-    follow_log = ("f=/data/velum/guest-console.log; n=$(( $(wc -c < $f) - 6000 )); [ $n -lt 0 ] && n=0; "
+    follow_log = ("f=/data/velum/guest-console.log; while [ ! -f $f ]; do sleep 0.5; done; "   # SLM creates it at boot
+                  "n=$(( $(wc -c < $f) - 6000 )); [ $n -lt 0 ] && n=0; "
                   "while :; do s=$(wc -c < $f); [ $s -lt $n ] && n=0; "
-                  "if [ $s -gt $n ]; then dd if=$f bs=1 skip=$n count=$((s - n)) 2>/dev/null; n=$s; fi; sleep 0.2; done")
+                  "if [ $s -gt $n ]; then dd if=$f ibs=1 obs=4096 skip=$n count=$((s - n)) 2>/dev/null; n=$s; fi; sleep 0.2; done")
     ap.add_argument("--console-cmd", default=follow_log, help="remote console follower")
     ap.add_argument("--pty", default="/dev/ttyp1", help="QNX side of the guest's fault channel")
     ap.add_argument("--stale-ms", type=float, default=150.0, help="gate's stale_ms (requested arrow hides past it)")
@@ -179,9 +206,14 @@ def main():
     else:
         threading.Thread(target=follow, args=(cfg.remote, cfg.tel_cmd, "tel"), daemon=True).start()
         threading.Thread(target=follow, args=(cfg.remote, cfg.console_cmd, "con"), daemon=True).start()
+    atexit.register(stop_followers)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))                  # run atexit on kill too
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", cfg.port), make_handler(cfg))
     print("VELUM cockpit (%s): http://127.0.0.1:%d/" % ("replay" if cfg.replay else "live", cfg.port), flush=True)
-    srv.serve_forever()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == "__main__":
