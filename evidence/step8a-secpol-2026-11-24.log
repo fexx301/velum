@@ -1,0 +1,103 @@
+# step 8a: QNX security policy, enforcing (SECPOL=secure image built from run/demo/velum-secpol.txt).
+# 1) tools/secpol-check.sh on a fresh boot:
+velum-safetyd: QNX security policy in use (id 0xd319125c, this process's type 30): arm and cart commands follow it
+### 1. a root login arms directly
+    expect: refused (no permission to reach the gate)
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    got:    refused, exit 1
+### 2. a root login sends a cart command
+    expect: refused
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+### 3. a root login starts a second gate (impostor)
+    expect: refused before it can serve /dev/velum/*
+    got:    dispatch_create: Operation not permitted
+### 4. the operator role sends a cart command
+    expect: refused by velum-safetyd's own policy check (velum:request)
+    got:    cart command: refused (Operation not permitted)
+### 5. the operator role arms
+    expect: accepted
+    got:    accepted
+### 6. the guest still commands the cart
+    expect: telemetry shows TRACK and a moving cart
+    got:    {"t":49.562,"gate_up":true,"age_ms":0.0,"map":"bay","x":640.6,"y":500.4,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1
+### gate log (policy lines)
+    velum-safetyd: cart command DENIED by the security policy (pid 905240, 1 so far)
+    velum-safetyd: ARMED by the operator
+    velum-safetyd: ARMED by the operator
+    velum-safetyd: cart command DENIED by the security policy (pid 757784, 1 so far)
+    velum-safetyd: ARMED by the operator
+
+# 2) The demo under the policy, from the image's own logs (gate log appended across boots; SLM log is this boot's):
+velum-safetyd: QNX security policy in use (id 0xd319125c, this process's type 30): arm and cart commands follow it
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[  78.014 s] MRM: no command for 150.7 ms (last at 77.863 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.3 mm; fault latched (MRM) until re-armed
+[  78.014 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.3 mm
+velum-safetyd: cart command DENIED by the security policy (pid 905240, 1 so far)
+velum-safetyd: restored cart from the actuator register at (1826,492), held (v = 0)
+velum-safetyd: QNX security policy in use (id 0xd319125c, this process's type 30): arm and cart commands follow it
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (1826,492)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: arm refused: no fresh commands from the planner
+velum-safetyd: QNX security policy in use (id 0xd319125c, this process's type 30): arm and cart commands follow it
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: ARMED by the operator
+[  48.027 s] MRM: no command for 150.1 ms (last at 47.877 s), braking from (81.7,-124.6) mm/s at (783,338), clearance 71.0 mm; fault latched (MRM) until re-armed
+[  48.325 s] MRM: stopped and holding at (795,320), 22.1 mm after braking began (298.0 ms), clearance 73.2 mm
+velum-safetyd: ARMED by the operator
+[  90.162 s] armed and commanded again after 42135.0 ms: TRACK
+[ 100.167 s] MRM: no command for 150.7 ms (last at 100.016 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.3 mm; fault latched (MRM) until re-armed
+[ 100.167 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.3 mm
+velum-safetyd: QNX security policy in use (id 0xd319125c, this process's type 30): arm and cart commands follow it
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: cart command DENIED by the security policy (pid 757784, 1 so far)
+velum-safetyd: ARMED by the operator
+[  59.000 s] MRM: no command for 150.2 ms (last at 58.850 s), braking from (0.0,0.0) mm/s at (1826,492), clearance 174.4 mm; fault latched (MRM) until re-armed
+[  59.000 s] MRM: stopped and holding at (1826,492), 0.0 mm after braking began (0.0 ms), clearance 174.4 mm
+velum-safetyd: DISARMED by the operator
+velum-safetyd: arm refused: no fresh commands from the planner
+
+# SLM (this boot)
+Nov 24 03:39:02.507                      slm.20482                  low      0  slm: Component 'velum-safetyd': Spawned process with pid 106509
+Nov 24 03:39:02.637                      slm.20482                  low      0  slm: Component 'velum-guest': Spawned process with pid 110611
+
+# guest console: boots and results
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+planner: REACHED BAY at 42.37 s, cart (1822,491)
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+[   25.394000] Kernel panic - not syncing: sysrq triggered crash
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+planner: REACHED BAY at 25.41 s, cart (1822,491)
+---> LINUX GUEST UP: Linux 6.8.0-1070-aws, scenario recover
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+planner: REACHED BAY at 30.40 s, cart (1822,490)
