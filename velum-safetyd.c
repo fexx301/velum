@@ -259,7 +259,7 @@ int main(int argc, char **argv)
     if (argc > 4) g_k.amax = atof(argv[4]);
     if (argc > 5) g_map = argv[5];
     if (argc > 6) g_operator_uid = atoi(argv[6]);   /* operator node owner; a security policy's mount_point overrides it */
-    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0)) {
+    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0) || g_operator_uid < 0) {
         fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map] [operator_uid]\n");
         return 2;
     }
