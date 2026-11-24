@@ -102,11 +102,10 @@ def replay_console(path, rate):
 
 
 def make_handler(cfg):
-    # On a secure image only the operator role may arm: the command takes that type (on -T), as the policy allows.
-    role = (lambda c: "on -T %s /proc/boot/ksh -c %s" % (shlex.quote(cfg.operator_role), shlex.quote(c))) if cfg.operator_role else (lambda c: c)
+    # On a secure image only the operator login may arm: arm/disarm go through --operator-remote (operator@...).
     ops = {
-        "arm": role("echo arm > /dev/velum/operator"),
-        "disarm": role("echo disarm > /dev/velum/operator"),
+        "arm": "echo arm > /dev/velum/operator",
+        "disarm": "echo disarm > /dev/velum/operator",
         "kill-gate": "slay -f velum-safetyd; [ $? -gt 0 ]",           # slay exits with the number it killed
         "crash": "echo crash > " + shlex.quote(cfg.pty),
         "freeze": "echo freeze > " + shlex.quote(cfg.pty),
@@ -164,7 +163,8 @@ def make_handler(cfg):
             if cfg.replay:
                 return self.send(200, json.dumps({"ok": False, "msg": "replay: actions are disabled"}))
             try:
-                r = subprocess.run(remote_argv(cfg.remote, ops[name]), capture_output=True, text=True, timeout=15)
+                remote = cfg.operator_remote if cfg.operator_remote and name in ("arm", "disarm") else cfg.remote
+                r = subprocess.run(remote_argv(remote, ops[name]), capture_output=True, text=True, timeout=15)
                 ok = r.returncode == 0
                 err = r.stderr.strip()
                 if ok:
@@ -197,7 +197,7 @@ def main():
     ap.add_argument("--console-cmd", default=follow_log, help="remote console follower")
     ap.add_argument("--pty", default="/dev/ttyp1", help="QNX side of the guest's fault channel")
     ap.add_argument("--stale-ms", type=float, default=150.0, help="gate's stale_ms (requested arrow hides past it)")
-    ap.add_argument("--operator-role", help="secure image: run arm/disarm as this policy type (velum_operator_t)")
+    ap.add_argument("--operator-remote", help="secure image: ssh chain that logs in as the 'operator' user, for arm/disarm")
     ap.add_argument("--port", type=int, default=8077)
     cfg = ap.parse_args()
     if not cfg.remote and not cfg.replay:
