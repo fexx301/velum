@@ -1,0 +1,65 @@
+# step 8a (hardening): operator is publickey-only with a random password; the gate's binary and guest config are on
+# read-only /system. Before the fix, 'operator' logged in with the password 'operator' (mkqnximage's default) and armed.
+# 1) tools/secpol-check.sh on a fresh boot (14 cases; 12-14 are deliberate failed logins, run last):
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+### 1. a root login arms directly
+    expect: refused (no permission to reach the gate)
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    got:    refused, exit 1
+### 2. a root login takes the operator login's type
+    expect: refused (root may not switch types)
+    got:    on: Operation not permitted (/proc/boot/ksh)
+    got:    refused, exit 1
+### 3. a root login sends a cart command
+    expect: refused
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+### 4. a root login starts a second gate (impostor)
+    expect: refused before it can serve /dev/velum/*
+    got:    dispatch_create: Operation not permitted
+### 5. the operator login sends a cart command
+    expect: refused by velum-safetyd's own policy check (velum:request)
+    got:    cart command: refused (Operation not permitted)
+### 6. the operator login arms
+    expect: accepted
+    got:    uid=1007(operator) gid=1007(operator) groups=1007(operator)
+    got:    accepted
+### 7. the guest still commands the cart
+    expect: telemetry shows TRACK and a moving cart
+    got:    {"t":49.684,"gate_up":true,"age_ms":0.0,"map":"bay","x":640.4,"y":500.4,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1
+### 8. root rewrites the operator's key file on /system
+    expect: refused (read-only file system)
+    got:    refused, exit 1
+    got:    sh: cannot create /system/etc/ssh/authorized_keys.operator: Read-only file system
+### 9. root replaces the gate's binary, which SLM relaunches as velum_gate_t
+    expect: refused (read-only file system)
+    got:    sh: cannot create /system/velum/velum-safetyd: Read-only file system
+    got:    refused, exit 1
+### 10. root remounts /system writable
+    expect: refused
+    got:    mount: Can't remount /system (type default) 
+    got:    mount: Possible reason: Permission denied 
+    got:    refused, exit 1
+### 11. root su's to the operator
+    expect: refused (root may not switch to the operator's identity)
+    got:    refused, exit 1
+### gate log (policy lines)
+    velum-safetyd: cart command DENIED by the security policy (pid 876568, 1 so far)
+    velum-safetyd: ARMED by the operator
+    velum-safetyd: cart command DENIED by the security policy (pid 831512, 1 so far)
+    velum-safetyd: ARMED by the operator
+### 12. root's key logs in as the operator
+    expect: refused (the operator has its own key)
+    got:    operator@127.0.0.1: Permission denied (publickey).
+### 13. root plants its key in the operator's home, then logs in as the operator
+    expect: planted, but the login is refused (sshd reads the operator's key only from /system)
+    got:    planted root key in /data/home/operator/.ssh/authorized_keys
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    got:    planted key removed
+### 14. the operator logs in with a password (mkqnximage's default would be the user name)
+    expect: refused: publickey only
+    got:    operator@127.0.0.1: Permission denied (publickey).
+
+# 2) fresh boot, cockpit (copied from the session console): arm ok, kill-gate ok (SLM 'repair restart', 'Spawned process'
+#    from /system/velum/velum-safetyd), arm after the gate restart ok, crash ok -> 'MRM: stopped and holding at (1006,242), 22.0 mm
+#    after braking began (298.0 ms), clearance 57.8 mm', arm after the reboot ok, disarm ok.
