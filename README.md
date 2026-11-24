@@ -121,6 +121,6 @@ The server uses only the Python standard library, binds to 127.0.0.1 and runs on
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
 - If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code).
 - While the gate is down, the simulated cart simply holds its last position (restored with v = 0). A real actuator would need its own brake-on-lost-heartbeat for that.
-- The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain. There's no visual cockpit yet.
+- The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain.
 - The comparison table is host simulation on the same core (1 ms plant, 10 ms planner, fixed timing); the QNX runs are single runs in a noisy VM.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
