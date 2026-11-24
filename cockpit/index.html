@@ -228,27 +228,31 @@ function stateOf(t, now) {
   return { k: "drive", label: "Driving", c: C.drive, why: "Linux's command is safe, so it goes through." };
 }
 
-function onTel(t) {
+function onTel(raw) {
   const now = performance.now();
-  if (t.x === undefined && tel) t = Object.assign({}, tel, t);           // gate-down heartbeat: keep the last pose
-  tel = t; lastAt = now;
-  if (t.gate_up && t.updates !== undefined) {                          // a new gate process counts its updates from zero
-    if (prevT && t.updates < prevUpd) {                                  // downtime: old gate's last publish -> new gate's start
-      restartMs = Math.max(1, ((t.t - t.updates / 1000) - prevT) * 1000); restartedUntil = now + 6000;
-      seenMrm = 0; pins.push({ k: "restart", x: t.x, y: t.y, ms: restartMs });
-    }
-    if (t.mrm_n > seenMrm) {                                             // exact braking start and speed from the 1 kHz loop
-      seenMrm = t.mrm_n;
-      if (t.mrm[2] >= 5) pins.push({ k: "lost", x: t.mrm[0], y: t.mrm[1], v: t.mrm[2] });
-    }
-    const lp = pins[pins.length - 1];
-    if (lp && lp.k === "lost" && !lp.done && t.stop_mm >= 0 && Math.hypot(t.vx, t.vy) < 1) {
-      lp.done = true; pins.push({ k: "stop", x: t.x, y: t.y, d: t.stop_mm, c: t.clear });
-    }
-    prevUpd = t.updates; prevT = t.t;
+  let restarted = false;
+  if (raw.updates !== undefined) {                                      // raw frame: a heartbeat merged below would carry stale counters
+    if (prevT && raw.t < prevT - 0.5) { prevUpd = prevT = 0; trail = []; pins = []; disp.x = null; seenMrm = 0; }  // replay wrap or QNX rebooted
+    if (raw.gate_up) {
+      if (prevT && raw.updates < prevUpd) {                             // a new gate counts its updates from zero
+        restartMs = Math.max(1, ((raw.t - raw.updates / 1000) - prevT) * 1000); restartedUntil = now + 6000; seenMrm = 0; restarted = true;
+      }
+      prevUpd = raw.updates; prevT = raw.t;
+    } else if (raw.updates >= prevUpd) prevT = Math.max(prevT, raw.t);  // the dead gate's last frame: its exact final time
   }
+  const t = raw.x === undefined && tel ? Object.assign({}, tel, raw) : raw;   // gate-down heartbeat: keep the last pose
+  tel = t; lastAt = now;
   if (t.gate_up && t.mode === "TRACK" && (t.reason & 2) && t.active >= 0) steerUntil = now + 500;
   if (t.x === undefined) return;
+  if (restarted) pins.push({ k: "restart", x: t.x, y: t.y, ms: restartMs });
+  if (t.gate_up && t.mrm_n > seenMrm) {                                 // exact braking start and speed from the 1 kHz loop
+    seenMrm = t.mrm_n;
+    if (t.mrm[2] >= 5) pins.push({ k: "lost", x: t.mrm[0], y: t.mrm[1], v: t.mrm[2] });
+  }
+  const lp = pins[pins.length - 1];
+  if (lp && lp.k === "lost" && !lp.done && t.stop_mm >= 0 && Math.hypot(t.vx, t.vy) < 1) {
+    lp.done = true; pins.push({ k: "stop", x: t.x, y: t.y, d: t.stop_mm, c: t.clear });
+  }
   const last = trail[trail.length - 1];
   if (last && Math.hypot(last.x - t.x, last.y - t.y) > 400) { trail = []; pins = []; disp.x = null; }   // a new run
   if (!last || Math.hypot(last.x - t.x, last.y - t.y) > 2) trail.push({ x: t.x, y: t.y, m: t.mode });
@@ -256,7 +260,7 @@ function onTel(t) {
 }
 
 function stats(t, st) {
-  const on = st.k !== "none", unit = (v, u) => `${v}<small>${u}</small>`;
+  const on = st.k !== "none" && t.clear !== undefined, unit = (v, u) => `${v}<small>${u}</small>`;
   $("s-speed").innerHTML = on ? unit(Math.hypot(t.vx, t.vy).toFixed(0), "mm/s") : "–";
   $("s-clear").innerHTML = on ? unit(t.clear.toFixed(0), "mm") : "–";
   $("s-min").innerHTML = on ? unit(t.min_clear.toFixed(0), "mm") : "–";
@@ -301,26 +305,42 @@ function draw(t, st, dt) {
   const a = Math.min(1, dt * 16);                                        // ease the drawn pose (30 Hz feed)
   if (disp.x === null) { disp.x = t.x; disp.y = t.y; } else { disp.x += (t.x - disp.x) * a; disp.y += (t.y - disp.y) * a; }
 
-  g.lineCap = "round"; g.lineJoin = "round";                              // trail with glow
+  g.lineCap = "round"; g.lineJoin = "round";                              // trail: 8 age buckets x mode, one path each
   g.save(); g.globalCompositeOperation = "lighter";
+  const buckets = new Map();
   for (let i = 1; i < trail.length; i++) {
-    const p = trail[i - 1], q = trail[i], f = i / trail.length;
-    const col = q.m === "MRM" ? C.stop : q.m === "DISARMED" ? C.standby : C.drive;
-    g.strokeStyle = alpha(col, 0.05 + 0.5 * f); g.lineWidth = 2.5;
-    g.shadowColor = alpha(col, 0.6 * f); g.shadowBlur = 10;
-    g.beginPath(); g.moveTo(X(p.x), Y(p.y)); g.lineTo(X(q.x), Y(q.y)); g.stroke();
+    const q = trail[i], key = q.m + ":" + Math.min(7, Math.floor(8 * i / trail.length));
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(trail[i - 1], q);
+  }
+  for (const [key, segs] of buckets) {
+    const [m, b] = key.split(":"), f = (+b + 1) / 8;
+    const col = m === "MRM" ? C.stop : m === "DISARMED" ? C.standby : C.drive;
+    g.beginPath();
+    for (let j = 0; j < segs.length; j += 2) { g.moveTo(X(segs[j].x), Y(segs[j].y)); g.lineTo(X(segs[j + 1].x), Y(segs[j + 1].y)); }
+    g.strokeStyle = alpha(col, 0.12 * f); g.lineWidth = 8; g.stroke();   // glow
+    g.strokeStyle = alpha(col, 0.05 + 0.5 * f); g.lineWidth = 2.5; g.stroke();
   }
   g.restore();
 
   drawPins(X, Y);
   const cx = X(disp.x), cy = Y(disp.y), k = 1.6 * s;                     // arrows: 1.6 s of travel at that velocity
-  if (st.k === "steer" && t.zones.length) {                              // the distance QNX is protecting
-    let b = null;
-    for (const [zx, zy, r] of t.zones) { const d = Math.hypot(disp.x - zx, disp.y - zy) - r; if (!b || d < b.d) b = { d, zx, zy, r }; }
-    const n = b.d + b.r, ex = b.zx + (disp.x - b.zx) / n * b.r, ey = b.zy + (disp.y - b.zy) / n * b.r;
+  if (st.k === "steer" && t.active >= 0) {                             // the constraint QNX is holding the cart off
+    const nz = (t.zones || []).length; let ex, ey;
+    if (t.active < nz) {
+      const [zx, zy, r] = t.zones[t.active], dd = Math.hypot(disp.x - zx, disp.y - zy) || 1;
+      ex = zx + (disp.x - zx) / dd * r; ey = zy + (disp.y - zy) / dd * r;
+    } else {                                                             // an arena wall: its inward normal says which
+      const [nx, ny] = t.n;
+      if (Math.abs(nx) > Math.abs(ny)) { ex = nx > 0 ? 0 : AW; ey = disp.y; } else { ex = disp.x; ey = ny > 0 ? 0 : AH; }
+    }
+    const d = Math.hypot(disp.x - ex, disp.y - ey);
     g.setLineDash([2, 5]); g.strokeStyle = C.steer; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(cx, cy); g.lineTo(X(ex), Y(ey)); g.stroke(); g.setLineDash([]);
-    pill(`${b.d.toFixed(0)} mm`, (cx + X(ex)) / 2, (cy + Y(ey)) / 2, C.steer);
+    let lx = (cx + X(ex)) / 2, ly = (cy + Y(ey)) / 2;
+    const sl = Math.hypot(X(ex) - cx, Y(ey) - cy);
+    if (sl < 60) { const px = sl ? -(Y(ey) - cy) / sl : 0, py = sl ? (X(ex) - cx) / sl : -1; lx += px * 46; ly += py * 46; }  // short: beside the cart
+    pill(`${d.toFixed(0)} mm`, lx, ly, C.steer);
   }
   const heard = t.req_age_ms >= 0 && t.req_age_ms <= staleMs;
   if (st.k !== "off") {
@@ -405,6 +425,7 @@ function arrow(x, y, dx, dy, color, dashed) {
 
 let shown = "";
 function frame(now) {
+  requestAnimationFrame(frame);                                          // first: an exception below must not stop the loop
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   const st = stateOf(tel, now);
   if (shown !== st.label + st.why) {
@@ -415,7 +436,6 @@ function frame(now) {
   }
   if (tel) stats(tel, st);
   draw(tel, st, dt);
-  requestAnimationFrame(frame);
 }
 
 // ---- Linux log, in plain words (the raw kernel panic line is kept as is) ----
@@ -437,7 +457,7 @@ function plain(line) {
     return { t: m[1], html: `asks ${dir(+m[2], +m[3])}<span class="arrow">·</span>gets ${dir(+m[4], +m[5])}`, tag };
   }
   if ((m = line.match(/^planner:\s+([\d.]+) s FAULT INJECTED: (\w+)/))) return { t: m[1], cls: "bad", text: `Fault injected: ${m[2]}` };
-  if (/^---> LINUX GUEST UP/.test(line)) return { cls: "event", text: "Linux booted" };
+  if (/^---> LINUX GUEST UP/.test(line)) { setHijack(false); return { cls: "event", text: "Linux booted" }; }
   if (/^LINUX RESULT: PASS/.test(line)) return { cls: "ok", text: "Self-check passed: QNX stops every command until armed" };
   if (/^LINUX RESULT/.test(line)) return { cls: "bad", text: "Self-check failed" };
   if (/^planner \(\w+\): bay/.test(line)) return { cls: "event", text: "AI driver started, heading for the bay" };
