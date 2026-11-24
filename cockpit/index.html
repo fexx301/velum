@@ -93,6 +93,7 @@ button.l .sw { background: var(--linux); }
 .ln .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln .m b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
 .ln .m .arrow { color: var(--ink-3); margin: 0 6px; }
+.ln .m .n { margin-left: 10px; font: 13px var(--mono); color: var(--ink-3); }
 .ln .tag { font: 500 12px var(--mono); letter-spacing: 0.04em; padding: 3px 9px; border-radius: 99px; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
 .ln .tag.steer { color: var(--steer); box-shadow: inset 0 0 0 1px oklch(84% 0.13 210 / 0.4); }
 .ln .tag.bad { color: var(--stop); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.45); }
@@ -121,7 +122,7 @@ button.l .sw { background: var(--linux); }
     </div>
     <div class="stats">
       <div class="stat"><div class="k">Speed</div><div class="v" id="s-speed">–</div></div>
-      <div class="stat"><div class="k">Distance to zone</div><div class="v" id="s-clear">–</div></div>
+      <div class="stat"><div class="k">Nearest obstacle</div><div class="v" id="s-clear">–</div></div>
       <div class="stat"><div class="k">Closest so far</div><div class="v" id="s-min">–</div></div>
       <div class="stat lx"><div class="k">Last heard from Linux</div><div class="v" id="s-age">–</div></div>
     </div>
@@ -131,9 +132,7 @@ button.l .sw { background: var(--linux); }
       <span class="sep"></span>
       <button class="q" data-op="kill-gate" data-key="k"><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
       <button class="l" data-op="crash" data-key="c"><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
-      <button class="l" data-op="freeze" data-key="f"><span class="sw"></span>Freeze <kbd>F</kbd></button>
-      <button class="l" data-op="resume" data-key="r"><span class="sw"></span>Resume <kbd>R</kbd></button>
-      <button class="l" data-op="attack" data-key="h"><span class="sw"></span>Hijack AI <kbd>H</kbd></button>
+      <button class="l" data-op="attack" data-key="h" id="hijack"><span class="sw"></span><span class="lbl">Hijack AI</span> <kbd>H</kbd></button>
       <span class="toast" id="toast" aria-live="polite"></span>
     </div>
   </section>
@@ -155,6 +154,7 @@ const SANS = tok("sans"), MONO = tok("mono");
 const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);              // oklch(L C H) -> oklch(L C H / a)
 
 let tel = null, lastAt = 0, staleMs = 150, trail = [], steerUntil = 0;
+let restartedUntil = 0, restartMs = 0, prevUpd = 0, prevT = 0;        // gate restarts are faster than the eye: hold a notice
 const disp = { x: null, y: null };
 const secs = ms => ms < 1000 ? [ms.toFixed(0), "ms"] : [(ms / 1000).toFixed(1), "s"];
 
@@ -162,6 +162,8 @@ function stateOf(t, now) {
   if (!t || now - lastAt > 1000) return { k: "none", label: "No signal", why: "Lost the feed from QNX.", c: C["ink-3"] };
   if (!t.gate_up) return { k: "off", label: "Gate offline", why: "Every Linux command is answered stop.", c: C.stop, alert: true };
   const silent = t.req_age_ms < 0 || t.req_age_ms > staleMs;
+  if (now < restartedUntil && t.mode === "DISARMED") return { k: "restarted", label: "Gate restarted", c: C.steer,
+    why: `QNX brought the gate back in ${secs(restartMs).join(" ")}. Standby until the operator arms.` };
   if (t.mode === "MRM") return { k: "stop", label: "Emergency stop", c: C.stop, alert: silent,
     why: silent ? `Linux went silent ${secs(t.req_age_ms).join(" ")} ago. Waiting for the operator.` : "Linux is back. Held until the operator re-arms." };
   if (t.mode === "DISARMED") return { k: "standby", label: "Standby", c: C.standby,
@@ -174,6 +176,12 @@ function onTel(t) {
   const now = performance.now();
   if (t.x === undefined && tel) t = Object.assign({}, tel, t);           // gate-down heartbeat: keep the last pose
   tel = t; lastAt = now;
+  if (t.gate_up && t.updates !== undefined) {                          // a new gate process counts its updates from zero
+    if (prevT && t.updates < prevUpd) {                                  // downtime: old gate's last publish -> new gate's start
+      restartMs = Math.max(1, ((t.t - t.updates / 1000) - prevT) * 1000); restartedUntil = now + 4000;
+    }
+    prevUpd = t.updates; prevT = t.t;
+  }
   if (t.gate_up && t.mode === "TRACK" && (t.reason & 2) && t.active >= 0) steerUntil = now + 500;
   if (t.x === undefined) return;
   const last = trail[trail.length - 1];
@@ -328,16 +336,26 @@ function plain(line) {
   if (/gate .* unavailable/.test(line)) return { cls: "bad", text: "QNX gate offline: every command answered stop" };
   return null;                                                         // boot chatter and debug lines
 }
+let lastKey = "", lastRow = null, repeats = 1;
 function onCon(line) {
   const p = plain(line); if (!p) return;
+  const key = (p.html || p.text) + "|" + (p.tag ? p.tag[0] : "");
+  if (p.t && key === lastKey && lastRow) {                            // same message again: one row, with a count
+    repeats++;
+    lastRow.querySelector(".t").textContent = p.t + " s";
+    lastRow.querySelector(".n").textContent = "×" + repeats;
+    return;
+  }
+  lastKey = key; repeats = 1;
   const d = document.createElement("div");
   d.className = "ln " + (p.cls || "");
   const t = document.createElement("span"); t.className = "t"; t.textContent = p.t ? p.t + " s" : "";
   const m = document.createElement("span"); m.className = "m";
   if (p.html) m.innerHTML = p.html; else m.textContent = p.text;      // html only from our own template (digits)
+  const n = document.createElement("span"); n.className = "n"; m.append(n);
   d.append(t, m);
   if (p.tag) { const tg = document.createElement("span"); tg.className = "tag " + p.tag[1]; tg.textContent = p.tag[0]; d.append(tg); }
-  log.appendChild(d);
+  log.appendChild(d); lastRow = d;
   while (log.childElementCount > 120) log.firstChild.remove();
 }
 
@@ -359,6 +377,11 @@ async function act(b) {
   try {
     const r = await (await fetch("/op/" + b.dataset.op, { method: "POST" })).json();
     if (!r.ok) m.textContent = r.msg;
+    else if (b.id === "hijack") {                                    // toggle: hijack the AI, then release it
+      const on = b.dataset.op === "attack";
+      b.dataset.op = on ? "resume" : "attack";
+      b.querySelector(".lbl").textContent = on ? "Release AI" : "Hijack AI";
+    }
   } catch (_) { m.textContent = "No answer from the cockpit server"; }
   b.removeAttribute("aria-busy"); b.disabled = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { m.textContent = ""; }, 4000);
