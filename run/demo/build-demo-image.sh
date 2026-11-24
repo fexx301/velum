@@ -7,12 +7,16 @@
 #   e.g. run/demo/build-demo-image.sh ~/vm/demo ~/velum/x86_64 ~/linuxguest
 # QNX security policy (optional): SECPOL=develop records a policy while you exercise the demo (read it from
 # /dev/secpolgenerate/policy); SECPOL=secure POLICY=<file> builds an image that enforces <file>. With SECPOL set,
-# SLM starts velum-safetyd as velum_gate_t and the guest's qvm as velum_guest_t (slm-secpol.custom).
+# SLM starts velum-safetyd as velum_gate_t and the guest's qvm as velum_guest_t (slm-secpol.custom), and the image
+# gets an 'operator' login (UID 1007, the same ssh key) whose session type, user_operator_t, is the one the policy
+# lets arm. Root logins can't arm or take that type.
 set -euo pipefail
 IMG=${1:?image dir}; BIN=${2:?dir with velum-safetyd, velum-telemetry and vdev-velum.so}; LG=${3:?dir with bzImage and initrd.cpio.gz}
 HERE=$(cd "$(dirname "$0")" && pwd)
 SECPOL=${SECPOL:-no}; POLICY=${POLICY:-none}
-SEC_OPTS=(--secpol="$SECPOL"); [ "$POLICY" != none ] && SEC_OPTS+=(--policy="$(cd "$(dirname "$POLICY")" && pwd)/$(basename "$POLICY")")
+SEC_OPTS=(--secpol="$SECPOL")
+[ "$SECPOL" != no ] && SEC_OPTS+=(--users=root:qnxuser:user1:user2:user3:user4:user5:user6:operator)
+[ "$POLICY" != none ] && SEC_OPTS+=(--policy="$(cd "$(dirname "$POLICY")" && pwd)/$(basename "$POLICY")")
 mkdir -p "$IMG"; cd "$IMG"
 set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -u
 # Initialise first: mkqnximage refuses a non-empty directory that isn't already an image.
@@ -30,6 +34,10 @@ cat > local/snippets/data_files.custom <<DATA
 [perms=644] velum/initrd.cpio.gz=$STAGE/initrd.cpio.gz
 [perms=644] velum/linux-velum.qvmconf=$STAGE/linux-velum.qvmconf
 DATA
+# The operator login (policy images): UID 1007 is its place after the default users (qnxuser 1000 .. user6 1006).
+[ "$SECPOL" != no ] && cat >> local/snippets/data_files.custom <<OPS
+[uid=1007 gid=1007 perms=600] home/operator/.ssh/authorized_keys=${SSH_IDENT:-$HOME/.ssh/id_ed25519.pub}
+OPS
 # The vdev goes where qvm's stock vdevs live (/system/lib/dll), so qvm finds it without environment tweaks.
 cat > local/snippets/system_files.custom <<SYS
 # VELUM vdev
