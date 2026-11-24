@@ -31,6 +31,7 @@ Linux guest (planner)                    QNX host
 ## Results so far (2026-11-23, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
+| Enforcing QNX security policy | On a fresh boot of the secure image, a root login can't arm, can't send a cart command and can't start an impostor gate ("Operation not permitted"); the operator role arms; the guest drives; the whole demo runs under the policy | `step8a-secpol` |
 | Boot-to-demo image (SLM) | From a cold boot, QNX's System Launch Monitor starts the gate (DISARMED) and the Linux guest, and nothing moves until the operator arms. In one take: the gate is killed while the cart moves (velum answers stop; SLM restarts the gate, which restores the cart, DISARMED), then the operator re-arms. Linux is crashed while passing the zone at ~149 mm/s: the cart stops in 22.0 mm and the gate fault-latches (MRM). SLM relaunches Linux, the cart stays held until re-armed, then it finishes at the bay | `step6-boot-demo-final` |
 | Gate killed mid-route | velum fails closed (GATE_DOWN, stop) and reconnects; the restarted gate restores the cart and comes up DISARMED until re-armed | `step6-gate-kill` |
 | AI drives | The neural-network planner reaches the bay in 7.91 guest-s (the hand-written rule: 7.85), with 1 zone refusal and 54.7 mm clearance. Linux is then crashed: the cart brakes and holds | `step4-scenario-ai` |
@@ -78,7 +79,7 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `cockpit/`: live view (`server.py`, `index.html`).
 - `velum_telemetry.h`, `velum-telemetry.c`: telemetry block (seqlock) and its JSON-lines reader. `tools/trace-excerpt.py`: kernel-trace excerpt around VELUM's markers.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
-- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 7). `step3-*` is superseded by `step3b-*`.
+- `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 8a). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```
@@ -121,7 +122,7 @@ The boot-to-demo image can run under an enforcing QNX security policy (`run/demo
 
 | Who | May | Enforced by |
 |---|---|---|
-| `velum_gate_t` (velum-safetyd, started by SLM) | register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`allow_attach`) |
+| `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` ability + `allow_attach`); the impostor test was stopped at the first (`dispatch_create`) |
 | `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | velum-safetyd asks the policy per message (`secpol_check_permission`) |
 | `velum_operator_t` (the operator role) | arm and disarm (`velum:arm`) | the same check |
 | a root login (`user_root_t`) | none of the above. It must take the operator role explicitly (`on -T velum_operator_t`) | kernel: no connection to the gate at all |
@@ -140,7 +141,7 @@ Checked on a fresh boot (`tools/secpol-check.sh`, `step8a-secpol`):
 
 With no policy loaded (the dev-host runs), root is allowed as before.
 
-**Limit:** in this policy a root login can take the operator role. A deployment would gate that role behind `secpollaunch` and a token, as QNX's `rootish` example does.
+**Limits:** the `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs. In this policy a root login can also take the operator role; a deployment would gate that role behind `secpollaunch` and a token, as QNX's `rootish` example does.
 
 ## Boot-to-demo image
 `run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
