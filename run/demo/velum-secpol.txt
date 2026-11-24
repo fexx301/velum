@@ -42,11 +42,11 @@ type slogger2_t;
 type slogger2_t__run;
 type ssh_t;
 type ssh_t__privsep;
+type user_operator_t;
 type user_root_t;
 type velum_gate_t;
 type velum_guest_t;
 type velum_guest_t__run;
-type velum_operator_t;
 
 ability iofunc/dup allow { root };
 ability vfs/mount-blk allow { root };
@@ -272,7 +272,7 @@ derive_type io_sock_t run io_sock_t__run;
 allow io_sock_t__run self:ability {
     nonroot
     getid
-    channel_connect:devb_t
+    channel_connect:devb_t,io_usb_t
 };
 
 # === Rules for type io_usb_t ============
@@ -435,7 +435,7 @@ allow slogger2_t self:ability {
     prot_exec
     map_fixed
     public_channel
-    xprocess_query:0,38
+    xprocess_query:0,38,1007
     channel_connect:random_t
     settypeid:slogger2_t__run
 };
@@ -444,13 +444,18 @@ derive_type slogger2_t run slogger2_t__run;
 # === Rules for type slogger2_t__run ============
 allow slogger2_t__run self:ability {
     nonroot
-    xprocess_query:0,38
+    xprocess_query:0,38,1007
     channel_connect:random_t
 };
 
 # === Rules for type ssh_t ============
 allow ssh_t self:ability {
-    setgid:0
+    nonroot
+    channel_connect:devb_t
+};
+allow ssh_t self:ability {
+    setuid:1007
+    setgid:0,1007
     spawn
     fork
     prot_exec
@@ -458,7 +463,7 @@ allow ssh_t self:ability {
     map_fixed
     chroot:0
     channel_connect:slogger2_t,devb_t,random_t,pipe_t,io_sock_t
-    settypeid:ssh_t__privsep,user_root_t
+    settypeid:ssh_t__privsep,user_root_t,user_operator_t
     network/privport
     network/jailroot
 };
@@ -468,6 +473,27 @@ derive_type ssh_t privsep ssh_t__privsep;
 allow ssh_t__privsep self:ability {
     setuid:15
     setgid:15
+};
+
+# === Rules for type user_operator_t ============
+allow user_operator_t self:ability {
+    nonroot
+    setgid:1007
+    spawn
+    fork
+    prot_exec
+    pgrp
+    map_fixed
+    channel_connect:slogger2_t,devb_t,pipe_t,velum_gate_t
+};
+allow user_operator_t self:ability {
+    setuid:1007
+    setgid:1007
+    channel_connect:devb_t,io_sock_t
+    network/jailroot
+};
+allow user_operator_t velum_gate_t:velum {
+    arm
 };
 
 # === Rules for type user_root_t ============
@@ -480,7 +506,6 @@ allow user_root_t self:ability {
     map_fixed
     xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,48
     channel_connect:slogger2_t,devb_t,pipe_t,devc_pty_t,io_sock_t
-    settypeid:velum_operator_t
     network/jailroot
 };
 
@@ -530,16 +555,6 @@ allow velum_guest_t__run velum_gate_t:velum {
     request
 };
 
-# === Rules for type velum_operator_t ============
-allow velum_operator_t self:ability {
-    prot_exec
-    map_fixed
-    channel_connect:devb_t,pipe_t,velum_gate_t
-};
-allow velum_operator_t velum_gate_t:velum {
-    arm
-};
-
 # === Mount point permission rules ============
 # These represent uses of secpol_resmgr_attach(). By using mount_point
 # rules you can set the permissions used for these mount points.
@@ -562,8 +577,16 @@ allow velum_operator_t velum_gate_t:velum {
 # mount_point ... /dev/bpf;
 # mount_point ... /dev/netmap;
 # mount_point ... /dev/pfil;
+# mount_point ... /dev/velum/operator;
 # mount_point ... /dev/pf;
 # mount_point ... /dev/fsmgr;
 # mount_point ... /dev/fsnotify;
 # mount_point ... /dev/qvm/linux-velum/ser8250_faults;
 # mount_point ... /dev/qvm/linux-velum/env;
+
+# VELUM (hand-added, the only manual line): the operator login (UID 1007, type user_operator_t) owns the
+# operator node; velum-safetyd attaches it with secpol_resmgr_attach, so this rule sets its owner and mode.
+mount_point 1007:1007 { u::rw } /dev/velum/operator;
+# VELUM (hand-added): the gate node is open at the Unix layer; who may reach it is the kernel channel rules above,
+# and what they may do is velum-safetyd's per-message check (velum:request / velum:arm).
+mount_point 0:0 { u::rw g::rw o::rw } /dev/velum/gate;
