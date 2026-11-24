@@ -347,6 +347,7 @@ int main(int argc, char **argv)
             tl.h = isfinite(f.h) ? f.h : 1e9; tl.nx = f.gx; tl.ny = f.gy; tl.clear = cl; tl.min_clear = min_clear;
             tl.mode = (uint32_t)p.mode; tl.verdict = armed ? (uint32_t)f.verdict : VELUM_DISARMED; tl.reason = f.reason;
             tl.active = f.active; tl.armed = (uint32_t)armed; tl.fault = (uint32_t)fault; tl.requests = count;
+            tl.req_age_ms = last_cmd_t ? (uint32_t)fmin(velum_age(t, last_cmd_t) / 1e6, 4e9) : UINT32_MAX;
             tl.updates = (uint32_t)updates; tl.missed = (uint32_t)missed;
             velum_telemetry_publish(tel, &tl);
         }
@@ -367,26 +368,27 @@ int main(int argc, char **argv)
         }
         if (prev == VM_TRACK && p.mode == VM_DISARMED) /* the operator disarmed: not a fault */
             printf("[%8.3f s] DISARMED by the operator: braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm\n",
-                   (t - start) / 1e9, p.vx, p.vy, p.x, p.y, cl);
+                   (t - start) / 1e9, p.vx, p.vy, p.x, p.y, cl), fflush(stdout);
         if (prev == VM_TRACK && p.mode == VM_MRM) {
             mrm_entry = t;
             cmd_t_at_mrm = last_cmd_t;
             stop_t = 0;
             x_at_mrm = p.x; y_at_mrm = p.y;
             mrm_episodes++;
+            vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, hypot(p.vx, p.vy));
+            /* marker first: it timestamps the transition, before the stdout IPC */
             printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; fault latched (MRM) until re-armed\n",
                        (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
                        p.vx, p.vy, p.x, p.y, cl);
             fflush(stdout);
-            vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, hypot(p.vx, p.vy));
         }
         if (p.mode == VM_MRM && mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) { /* only after a fault */
             stop_t = t;
             stop_dist = hypot(p.x - x_at_mrm, p.y - y_at_mrm);
+            vtrace(VT_STOPPED, "STOPPED %.1f mm after braking began, clearance %.0f mm", stop_dist, cl);
             printf("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
                    (t - start) / 1e9, p.x, p.y, stop_dist, (t - mrm_entry) / 1e6, cl);
             fflush(stdout);
-            vtrace(VT_STOPPED, "STOPPED %.1f mm after braking began, clearance %.0f mm", stop_dist, cl);
         }
         prev = p.mode;
 
