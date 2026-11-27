@@ -9,7 +9,7 @@ VELUM lets an untrusted Linux planner, here a small neural network, drive a mach
 
 The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trapped by a custom virtual device (`vdev-velum`) and goes, by QNX message passing, to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine. It corrects unsafe commands with a control barrier function (CBF), tells the planner what it changed and why, and brakes to a safe stop if Linux goes silent or crashes.
 
-Work in progress, MIT licensed. The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
+MIT licensed. The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
 
 ## See it run
 
@@ -46,7 +46,7 @@ Linux guest (planner)                    QNX host
 - **Operator arm (latched).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate fault-latches (mode MRM, verdict DISARMED): every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
 - **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
-## Results so far (2026-11-23 to 11-24, nested x86 VM on AWS)
+## Results (2026-11-23 to 11-24, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
 | Enforcing QNX security policy | On a fresh boot of the secure image, only the `operator` login (UID 1007, its own key, read from read-only `/system`, public key only) can arm. A root login can't arm, switch to the operator's type, `su` to it, send cart commands, start an impostor gate, or swap the gate's binary or the operator's key (`/system` is read-only and can't be remounted). The guest drives; the cockpit runs every action under the policy | `step8a-secpol-hardening`, `step8a-secpol-credentials`, `step8a-secpol-operator` |
@@ -94,7 +94,7 @@ The earlier `step3-scenario-*` logs are superseded. A rounding bug made the plan
 - `test_core.c`: host self-check, including the safety property test. Run `cc -O2 test_core.c -lm && ./a.out`.
 - `velum_sim.h`, `bench.c`, `velum_maps.h`: the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
 - `run/demo/velum-secpol.txt`: the security policy (recorded by secpolgenerate, plus two `mount_point` lines); `run/demo/slm-secpol.custom`: SLM config with policy types. `tools/secpol-check.sh`, `tools/velum-gate-probe.c`: policy checks.
-- `cockpit/`: live view (`server.py`, `index.html`).
+- `cockpit/`: live view (`server.py`, `index.html`) and standalone side-by-side opener (`compare.html`, `opener-data.js`).
 - `velum_telemetry.h`, `velum-telemetry.c`: telemetry block (seqlock) and its JSON-lines reader. `tools/trace-excerpt.py`: kernel-trace excerpt around VELUM's markers.
 - `run/`: QEMU launcher, guest init (`velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors (`velum-supervise.sh`, `velum-guest-supervise.sh`), schedules (`arm.txt`, `faults.txt`, `gatekill.txt`, `recover.txt`), `demo/` (boot image), qvm config (including the ttyS1 fault channel on a QNX pty), `run-scenario.sh` (with an optional fault schedule, e.g. `run/faults.txt`).
 - `evidence/`: logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 8a). `step3-*` is superseded by `step3b-*`.
@@ -179,11 +179,15 @@ To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519
   mkqnximage has no snippet hook for either.
 
 ## Boot-to-demo image
-`run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum`. Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
+`run/demo/build-demo-image.sh <image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies (`run/demo/slm.custom`). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum` (on `SECPOL` images, `velum-safetyd`, `linux-velum.qvmconf`, and the operator's SSH key live on read-only `/system`). Boot it with `run/run-host.sh <image dir>`, then replay the recovery demo with `run/demo/demo-sequence.sh`. The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
+
+## From simulation to physical hardware
+- **Trusted sensing and actuation on QNX.** On a real mobile robot or clinical delivery platform, safety-rated wheel/joint encoders, 2-D safety LiDAR/ToF scanners, and motor controllers (with a hardware brake-on-lost-heartbeat covering the 15–19 ms gate-restart window) attach directly to the QNX host, while Linux runs untrusted perception and high-level planning. Only the plant/sensor adapter changes; `vdev-velum.so`, the 1 kHz CBF core, SLM supervision, and the enforcing `secpol` architecture remain unchanged.
+- **Planner-agnostic boundary.** The 498-weight DAgger network is a reproducible stand-in that runs statically in a nested guest without a GPU. Because safety is enforced at the Hypervisor MMIO register wall, a full ROS 2 navigation stack or a larger VLA model in the Linux guest crosses the exact same QNX gate.
 
 ## Known limits
 - At this nesting depth (AWS Nitro → KVM → QNX qvm → guest), stock qvm crashes when a guest starts networking, with or without velum. Guests run without networking (`pci=off`, plus the clock options in the qvm config).
-- The vdev uses `0xc0000000`, because `0xe0000000` is taken in the x86 guest layout. In the dev-host `run-scenario.sh` setup the kernel and initrd load from `/dev/shmem`, because that host image's data partition is small; the boot-to-demo image loads them from `/data/velum`.
+- The vdev defaults to `0xc0000000` (configurable via `VELUM_BASE` / `velum.base=`), because `0xe0000000` is taken in the x86 guest layout. In the dev-host `run-scenario.sh` setup the kernel and initrd load from `/dev/shmem`, because that host image's data partition is small; the boot-to-demo image loads them from `/data/velum`.
 - Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
 - If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code).
 - While the gate is down, the simulated cart simply holds its last position (restored with v = 0). A real actuator would need its own brake-on-lost-heartbeat for that.
