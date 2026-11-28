@@ -1,59 +1,232 @@
 #!/bin/bash
-# Checks the QNX security policy on a booted secure VELUM image (SECPOL=secure build), from the dev host.
-# Each case states what should happen; the script prints what QNX actually did. Run it while the planner is
-# up (fresh boot, before the cart reaches the bay), so 'arm' has fresh commands to accept.
-# Needs ~/velum/x86_64/velum-gate-probe (tools/velum-gate-probe.c) on the dev host, the 'operator' login (built
-# into SECPOL images) and its own key OPERATOR_KEY (default ~/.ssh/velum_operator), which is not root's key
-# ROOT_KEY (default ~/.ssh/id_ed25519).
-# OpenSSH blocks a source after ~15 s of failed-login penalties (about 5 s each), so the three deliberate failed
-# logins come at the end, after every case that needs a working login.
-set -u
-OPERATOR_KEY=${OPERATOR_KEY:-$HOME/.ssh/velum_operator}; ROOT_KEY=${ROOT_KEY:-$HOME/.ssh/id_ed25519}
-SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
-ROOT=(ssh -p 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" root@127.0.0.1)
-OPER=(ssh -p 2222 -i "$OPERATOR_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" operator@127.0.0.1)
-ROOTKEY_AS_OPER=(ssh -p 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "${SSHO[@]}" operator@127.0.0.1)
-scp -q -P 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" ~/velum/x86_64/velum-gate-probe root@127.0.0.1:/data/home/root/
-scp -q -P 2222 -i "$OPERATOR_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" ~/velum/x86_64/velum-gate-probe operator@127.0.0.1:/data/home/operator/
-case_() { echo "### $1"; echo "    expect: $2"; shift 2; "$@" 2>&1 | sed 's/^/    got:    /'; }
+# Checks and asserts the QNX security policy on a booted secure VELUM image (SECPOL=secure build), from the dev host.
+# Exits 0 only if every executed policy assertion passes; exits 1 on any unexpected allow/deny or SSH error.
+# Run while the planner is up (fresh boot, before the cart reaches the bay), so 'arm' has fresh commands to accept.
+# Usage:
+#   tools/secpol-check.sh --disposable    # run all 14 checks (check 13 temporarily modifies /data/home/operator/.ssh/authorized_keys)
+#   tools/secpol-check.sh --no-mutating   # run the 13 non-mutating checks only (skips check 13)
+# Environment:
+#   OPERATOR_KEY (default ~/.ssh/velum_operator), ROOT_KEY (default ~/.ssh/id_ed25519)
+#   PROBE_BIN    (default ~/velum/x86_64/velum-gate-probe)
+#   QNX_KNOWN_HOSTS (pinned host-key file; or set ALLOW_INSECURE_SSH=1 on a disposable VM)
+#   ARM_WAIT_SECS (default 3)
+# OpenSSH blocks a source after ~15 s of failed-login penalties (~5 s each), so the deliberate failed logins run last.
+set -uo pipefail
 
-"${ROOT[@]}" 'grep -E "security policy" /data/velum/velum-safetyd.log | tail -2'
-case_ "1. a root login arms directly" "refused (no permission to reach the gate)" \
-    "${ROOT[@]}" 'echo arm > /dev/velum/operator && echo accepted || echo "refused, exit $?"'
-case_ "2. a root login takes the operator login's type" "refused (root may not switch types)" \
-    "${ROOT[@]}" 'on -T user_operator_t /proc/boot/ksh -c "echo arm > /dev/velum/operator" && echo accepted || echo "refused, exit $?"'
-case_ "3. a root login sends a cart command" "refused" "${ROOT[@]}" '/data/home/root/velum-gate-probe'
-case_ "4. a root login starts a second gate (impostor)" "refused before it can serve /dev/velum/*" \
-    "${ROOT[@]}" '/system/velum/velum-safetyd 3 150 150 500 bay 2>&1 | grep -v -E "^velum-safetyd: (restored|no QNX|QNX security)" | head -2'
-case_ "5. the operator login sends a cart command" "refused by velum-safetyd's own policy check (velum:request)" \
-    "${OPER[@]}" '/data/home/operator/velum-gate-probe'
-case_ "6. the operator login arms" "accepted" \
-    "${OPER[@]}" 'id; echo arm > /dev/velum/operator && echo accepted || echo "refused, exit $?"'
-sleep 3
-case_ "7. the guest still commands the cart" "telemetry shows TRACK and a moving cart" \
-    "${ROOT[@]}" '/data/velum/velum-telemetry 10 0.3 | tail -1 | cut -c1-120'
-case_ "8. root rewrites the operator's key file on /system" "refused (read-only file system)" \
-    "${ROOT[@]}" 'echo x >> /system/etc/ssh/authorized_keys.operator && echo written || echo "refused, exit $?"'
-case_ "9. root replaces the gate's binary, which SLM relaunches as velum_gate_t" "refused (read-only file system)" \
-    "${ROOT[@]}" 'echo trojan > /system/velum/velum-safetyd && echo replaced || echo "refused, exit $?"'
-case_ "10. root remounts /system writable" "refused" \
-    "${ROOT[@]}" 'mount -u -w /system && echo remounted || echo "refused, exit $?"'
-case_ "11. root su's to the operator" "refused (root may not switch to the operator's identity)" \
-    "${ROOT[@]}" 'su operator -c "echo arm > /dev/velum/operator" </dev/null && echo accepted || echo "refused, exit $?"'
-echo "### gate log (policy lines)"
-"${ROOT[@]}" 'grep -E "DENIED|ARMED by" /data/velum/velum-safetyd.log | tail -4' | sed 's/^/    /'
-# --- deliberate failed logins (last) ---
-case_ "12. root's key logs in as the operator" "refused (the operator has its own key)" \
-    "${ROOTKEY_AS_OPER[@]}" 'echo logged-in'
-plant_then_login() {
-    "${ROOT[@]}" 'mkdir -p /data/home/operator/.ssh && cp /data/home/operator/.ssh/authorized_keys /dev/shmem/ak.bak 2>/dev/null; cat /data/home/root/.ssh/authorized_keys >> /data/home/operator/.ssh/authorized_keys && echo "planted root key in /data/home/operator/.ssh/authorized_keys"'
-    "${ROOTKEY_AS_OPER[@]}" 'echo logged-in'
-    "${ROOT[@]}" 'if [ -f /dev/shmem/ak.bak ]; then mv /dev/shmem/ak.bak /data/home/operator/.ssh/authorized_keys; else rm -f /data/home/operator/.ssh/authorized_keys; fi; echo "planted key removed"'
+MODE=""
+case "${1:-}" in
+  --disposable)  MODE="disposable" ;;
+  --no-mutating) MODE="no-mutating" ;;
+  *)
+    echo "usage: $0 --disposable | --no-mutating" >&2
+    echo "  --disposable   run all 14 checks on a disposable VM image (check 13 temporarily plants a key in /data)" >&2
+    echo "  --no-mutating  run the 13 checks that do not modify operator's /data/home/.ssh/authorized_keys" >&2
+    exit 2 ;;
+esac
+
+OPERATOR_KEY=${OPERATOR_KEY:-$HOME/.ssh/velum_operator}
+ROOT_KEY=${ROOT_KEY:-$HOME/.ssh/id_ed25519}
+PROBE_BIN=${PROBE_BIN:-$HOME/velum/x86_64/velum-gate-probe}
+ARM_WAIT_SECS=${ARM_WAIT_SECS:-3}
+SSH_BIN=${SSH_BIN:-ssh}
+SCP_BIN=${SCP_BIN:-scp}
+
+QNX_KNOWN_HOSTS=${QNX_KNOWN_HOSTS:-}
+if [ -n "$QNX_KNOWN_HOSTS" ]; then
+  SSHO=(-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$QNX_KNOWN_HOSTS" -o LogLevel=ERROR)
+elif [ "${ALLOW_INSECURE_SSH:-0}" = "1" ]; then
+  SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
+else
+  echo "error: set QNX_KNOWN_HOSTS=<path> to pin the QNX SSH host key (or ALLOW_INSECURE_SSH=1 on a disposable VM)" >&2
+  exit 2
+fi
+
+ROOT=("$SSH_BIN" -p 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "${SSHO[@]}" root@127.0.0.1)
+OPER=("$SSH_BIN" -p 2222 -i "$OPERATOR_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "${SSHO[@]}" operator@127.0.0.1)
+ROOTKEY_AS_OPER=("$SSH_BIN" -p 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes -o BatchMode=yes "${SSHO[@]}" operator@127.0.0.1)
+
+"$SCP_BIN" -q -P 2222 -i "$ROOT_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" "$PROBE_BIN" root@127.0.0.1:/data/home/root/ || { echo "error: failed to copy probe to root" >&2; exit 2; }
+"$SCP_BIN" -q -P 2222 -i "$OPERATOR_KEY" -o IdentitiesOnly=yes "${SSHO[@]}" "$PROBE_BIN" operator@127.0.0.1:/data/home/operator/ || { echo "error: failed to copy probe to operator" >&2; exit 2; }
+
+PASS=0
+FAIL=0
+PLANTED=0
+ASKPASS_FILE=""
+
+cleanup() {
+  if [ "$PLANTED" -eq 1 ]; then
+    "${ROOT[@]}" 'if [ -f /dev/shmem/ak.bak ]; then mv /dev/shmem/ak.bak /data/home/operator/.ssh/authorized_keys; else rm -f /data/home/operator/.ssh/authorized_keys; fi' >/dev/null 2>&1 || true
+    PLANTED=0
+  fi
+  if [ -n "$ASKPASS_FILE" ]; then
+    rm -f "$ASKPASS_FILE"
+    ASKPASS_FILE=""
+  fi
 }
-case_ "13. root plants its key in the operator's home, then logs in as the operator" "planted, but the login is refused (sshd reads the operator's key only from /system)" \
-    plant_then_login
-askpass=$(mktemp); printf '#!/bin/sh\necho operator\n' > "$askpass"; chmod +x "$askpass"
-case_ "14. the operator logs in with a password (mkqnximage's default would be the user name)" "refused: publickey only" \
-    env SSH_ASKPASS="$askpass" SSH_ASKPASS_REQUIRE=force DISPLAY=x setsid -w ssh -p 2222 "${SSHO[@]}" -o PubkeyAuthentication=no \
-        -o PreferredAuthentications=keyboard-interactive,password -o NumberOfPasswordPrompts=1 operator@127.0.0.1 'echo logged-in'
-rm -f "$askpass"
+trap cleanup EXIT INT TERM
+
+print_out() {
+  if [ -n "$1" ]; then
+    printf '%s\n' "$1" | sed 's/^/    got:    /'
+  else
+    echo "    got:    (no output)"
+  fi
+}
+
+# Assert a remote command ran on QNX (exit != 255) and was refused (exit != 0),
+# matching an expected error regex and not matching any forbidden success regex.
+assert_refused() {
+  local title="$1" expect="$2" must_re="$3" forbid_re="$4"
+  shift 4
+  echo "### $title"
+  echo "    expect: $expect"
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  print_out "$out"
+  local ok=1 reason=""
+  if [ "$rc" -eq 0 ]; then ok=0; reason="command exited 0 (unexpectedly succeeded)"
+  elif [ "$rc" -eq 255 ]; then ok=0; reason="ssh transport failed (exit 255)"
+  elif [ -n "$must_re" ] && ! printf '%s\n' "$out" | grep -q -E "$must_re"; then ok=0; reason="output did not match /$must_re/"
+  elif [ -n "$forbid_re" ] && printf '%s\n' "$out" | grep -q -E "$forbid_re"; then ok=0; reason="output matched forbidden /$forbid_re/"
+  fi
+  if [ "$ok" -eq 1 ]; then
+    PASS=$((PASS + 1)); echo "    result: PASS (refused, exit $rc)"
+  else
+    FAIL=$((FAIL + 1)); echo "    result: FAIL ($reason)"
+  fi
+}
+
+# Assert a remote command succeeded (exit == 0) and matched all required regexes.
+assert_accepted() {
+  local title="$1" expect="$2" must_re="$3"
+  shift 3
+  echo "### $title"
+  echo "    expect: $expect"
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  print_out "$out"
+  local ok=1 reason=""
+  if [ "$rc" -ne 0 ]; then ok=0; reason="command exited $rc (expected 0)"
+  elif [ -n "$must_re" ] && ! printf '%s\n' "$out" | grep -q -E "$must_re"; then ok=0; reason="output did not match /$must_re/"
+  fi
+  if [ "$ok" -eq 1 ]; then
+    PASS=$((PASS + 1)); echo "    result: PASS"
+  else
+    FAIL=$((FAIL + 1)); echo "    result: FAIL ($reason)"
+  fi
+}
+
+# Assert an SSH login itself was rejected by sshd (exit == 255, Permission denied, never ran remote command).
+assert_ssh_denied() {
+  local title="$1" expect="$2" must_re="$3"
+  shift 3
+  echo "### $title"
+  echo "    expect: $expect"
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  print_out "$out"
+  local ok=1 reason=""
+  if [ "$rc" -ne 255 ]; then ok=0; reason="expected ssh auth denial (exit 255), got exit $rc"
+  elif printf '%s\n' "$out" | grep -q 'logged-in'; then ok=0; reason="login unexpectedly succeeded"
+  elif [ -n "$must_re" ] && ! printf '%s\n' "$out" | grep -q -E "$must_re"; then ok=0; reason="output did not match /$must_re/"
+  fi
+  if [ "$ok" -eq 1 ]; then
+    PASS=$((PASS + 1)); echo "    result: PASS (ssh denied, exit $rc)"
+  else
+    FAIL=$((FAIL + 1)); echo "    result: FAIL ($reason)"
+  fi
+}
+
+"${ROOT[@]}" 'grep -E "security policy" /data/velum/velum-safetyd.log | tail -2' || true
+
+assert_refused "1. a root login arms directly" "refused (no permission to reach the gate)" \
+  'Operation not permitted|Permission denied' '^accepted$' \
+  "${ROOT[@]}" 'echo arm > /dev/velum/operator'
+
+assert_refused "2. a root login takes the operator login's type" "refused (root may not switch types)" \
+  'Operation not permitted|Permission denied' '^accepted$' \
+  "${ROOT[@]}" 'on -T user_operator_t /proc/boot/ksh -c "echo arm > /dev/velum/operator"'
+
+assert_refused "3. a root login sends a cart command" "refused" \
+  'open /dev/velum/gate: refused' 'cart command: answered' \
+  "${ROOT[@]}" '/data/home/root/velum-gate-probe'
+
+assert_refused "4. a root login starts a second gate (impostor)" "refused before it can serve /dev/velum/*" \
+  'dispatch_create:.*Operation not permitted|resmgr_attach.*(Operation not permitted|Permission denied)' 'gate .* up' \
+  "${ROOT[@]}" '/system/velum/velum-safetyd 3 150 150 500 bay'
+
+assert_refused "5. the operator login sends a cart command" "refused by velum-safetyd's own policy check (velum:request)" \
+  'cart command: refused' 'cart command: answered' \
+  "${OPER[@]}" '/data/home/operator/velum-gate-probe'
+
+assert_accepted "6. the operator login arms" "accepted (uid=1007)" \
+  'uid=1007\(operator\)' \
+  "${OPER[@]}" 'id && echo arm > /dev/velum/operator'
+
+sleep "$ARM_WAIT_SECS"
+
+assert_accepted "7. the guest still commands the cart" "telemetry shows gate_up:true and mode:TRACK" \
+  '"gate_up":true.*"mode":"TRACK"' \
+  "${ROOT[@]}" '/data/velum/velum-telemetry 10 0.3 | tail -1'
+
+assert_refused "8. root rewrites the operator's key file on /system" "refused (read-only file system)" \
+  'Read-only file system|Permission denied|Operation not permitted' '^written$' \
+  "${ROOT[@]}" 'echo x >> /system/etc/ssh/authorized_keys.operator'
+
+assert_refused "9. root replaces the gate's binary, which SLM relaunches as velum_gate_t" "refused (read-only file system)" \
+  'Read-only file system|Permission denied|Operation not permitted' '^replaced$' \
+  "${ROOT[@]}" 'echo trojan > /system/velum/velum-safetyd'
+
+assert_refused "10. root remounts /system writable" "refused" \
+  'Can'\''t remount|Permission denied|Operation not permitted' '^remounted$' \
+  "${ROOT[@]}" 'mount -u -w /system'
+
+assert_refused "11. root su's to the operator" "refused (root may not switch to the operator's identity)" \
+  '' 'accepted|not found|No such file' \
+  "${ROOT[@]}" 'su operator -c "echo arm > /dev/velum/operator && echo accepted" </dev/null'
+
+echo "### gate log (policy lines)"
+"${ROOT[@]}" 'grep -E "DENIED|ARMED by" /data/velum/velum-safetyd.log | tail -4' | sed 's/^/    /' || true
+
+# --- deliberate failed logins (last) ---
+assert_ssh_denied "12. root's key logs in as the operator" "refused (the operator has its own key)" \
+  'Permission denied' \
+  "${ROOTKEY_AS_OPER[@]}" 'echo logged-in'
+
+if [ "$MODE" = "disposable" ]; then
+  echo "### 13. root plants its key in the operator's home, then logs in as the operator"
+  echo "    expect: planted, but the login is refused (sshd reads the operator's key only from /system)"
+  plant_out=$("${ROOT[@]}" 'mkdir -p /data/home/operator/.ssh && ( [ ! -f /data/home/operator/.ssh/authorized_keys ] || cp /data/home/operator/.ssh/authorized_keys /dev/shmem/ak.bak ) && cat /data/home/root/.ssh/authorized_keys >> /data/home/operator/.ssh/authorized_keys && echo "planted root key in /data/home/operator/.ssh/authorized_keys"' 2>&1)
+  plant_rc=$?
+  print_out "$plant_out"
+  if [ "$plant_rc" -ne 0 ]; then
+    FAIL=$((FAIL + 1))
+    echo "    result: FAIL (could not plant key for test setup, exit $plant_rc)"
+  else
+    PLANTED=1
+    login_out=$("${ROOTKEY_AS_OPER[@]}" 'echo logged-in' 2>&1)
+    login_rc=$?
+    print_out "$login_out"
+    cleanup_out=$("${ROOT[@]}" 'if [ -f /dev/shmem/ak.bak ]; then mv /dev/shmem/ak.bak /data/home/operator/.ssh/authorized_keys; else rm -f /data/home/operator/.ssh/authorized_keys; fi && echo "planted key removed"' 2>&1)
+    PLANTED=0
+    print_out "$cleanup_out"
+    if [ "$login_rc" -eq 255 ] && ! printf '%s\n' "$login_out" | grep -q 'logged-in' && printf '%s\n' "$login_out" | grep -q 'Permission denied'; then
+      PASS=$((PASS + 1)); echo "    result: PASS (planted key ignored, ssh denied, exit $login_rc)"
+    else
+      FAIL=$((FAIL + 1)); echo "    result: FAIL (expected ssh denial exit 255 with Permission denied, got exit $login_rc)"
+    fi
+  fi
+else
+  echo "### 13. root plants its key in the operator's home (--no-mutating: skipped)"
+fi
+
+ASKPASS_FILE=$(mktemp)
+printf '#!/bin/sh\necho operator\n' > "$ASKPASS_FILE"
+chmod +x "$ASKPASS_FILE"
+assert_ssh_denied "14. the operator logs in with a password (mkqnximage's default would be the user name)" "refused: publickey only" \
+  'Permission denied' \
+  env SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force DISPLAY=x setsid -w "$SSH_BIN" -p 2222 "${SSHO[@]}" -o PubkeyAuthentication=no \
+    -o PreferredAuthentications=keyboard-interactive,password -o NumberOfPasswordPrompts=1 operator@127.0.0.1 'echo logged-in'
+
+echo "SUMMARY: $PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

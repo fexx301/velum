@@ -182,12 +182,12 @@ button.l .sw { background: var(--linux); }
       <div class="stat lx"><div class="k">Last heard from Linux</div><div class="v" id="s-age">–</div></div>
     </div>
     <div class="dock">
-      <button class="arm" data-op="arm" data-key="a">Arm <kbd>A</kbd></button>
-      <button data-op="disarm" data-key="d">Disarm <kbd>D</kbd></button>
+      <button class="arm" data-op="arm" data-key="a" disabled>Arm <kbd>A</kbd></button>
+      <button data-op="disarm" data-key="d" disabled>Disarm <kbd>D</kbd></button>
       <span class="sep"></span>
-      <button class="q" data-op="kill-gate" data-key="k"><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
-      <button class="l" data-op="crash" data-key="c"><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
-      <button class="l" data-op="attack" data-key="h" id="hijack"><span class="sw"></span><span class="lbl">Hijack AI</span> <kbd>H</kbd></button>
+      <button class="q" data-op="kill-gate" data-key="k" data-fault="1" disabled><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
+      <button class="l" data-op="crash" data-key="c" data-fault="1" disabled><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
+      <button class="l" data-op="attack" data-key="h" data-fault="1" id="hijack" disabled><span class="sw"></span><span class="lbl">Hijack AI</span> <kbd>H</kbd></button>
       <span class="toast" id="toast" aria-live="polite"></span>
     </div>
   </section>
@@ -491,12 +491,59 @@ function onCon(line) {
   while (log.childElementCount > 120) log.firstChild.remove();
 }
 
+let authToken = "", csrfToken = "", isLive = false, allowFaults = false, authed = false;
+{
+  const hm = location.hash.match(/(?:^#|&)token=([^&]+)/);
+  if (hm) {
+    authToken = decodeURIComponent(hm[1]);
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+}
+function syncControls() {
+  document.querySelectorAll("button[data-op]").forEach(b => {
+    const isFault = b.dataset.fault === "1";
+    const enabled = isLive && authed && (!isFault || allowFaults);
+    b.disabled = !enabled;
+    if (isLive && authed && isFault && !allowFaults) b.title = "Start cockpit/server.py with --allow-faults to enable";
+    else b.removeAttribute("title");
+  });
+}
+async function authenticate() {
+  if (!isLive || authed) return;
+  if (!authToken) {
+    $("toast").textContent = "Open the tokenized URL printed by server.py to enable live controls";
+    syncControls();
+    return;
+  }
+  try {
+    const resp = await fetch("/auth", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Velum-Token": authToken },
+    });
+    const r = await resp.json();
+    if (resp.ok && r.ok && r.csrf) {
+      csrfToken = r.csrf;
+      authed = true;
+      $("toast").textContent = "";
+    } else {
+      $("toast").textContent = r.msg || "Operator authentication failed";
+    }
+  } catch (_) {
+    $("toast").textContent = "Could not authenticate with the cockpit server";
+  }
+  syncControls();
+}
+
 const es = new EventSource("/events");
 es.addEventListener("cfg", e => {
   const c = JSON.parse(e.data); staleMs = c.stale_ms;
-  $("source").textContent = c.source === "live" ? "LIVE · QNX 8.0" : "REPLAY";
+  isLive = c.source === "live";
+  allowFaults = !!c.allow_faults;
+  $("source").textContent = isLive ? "LIVE · QNX 8.0" : "REPLAY";
   $("source").className = "badge " + c.source;
-  if (c.source === "replay") document.querySelectorAll("button[data-op]").forEach(b => b.disabled = true);
+  syncControls();
+  if (isLive) authenticate();
 });
 es.addEventListener("tel", e => { try { onTel(JSON.parse(e.data)); } catch (_) {} });
 es.addEventListener("con", e => onCon(e.data));
@@ -508,15 +555,20 @@ function setHijack(on) {
 }
 let toastTimer = 0;
 async function act(b) {
-  if (b.disabled) return;
+  if (b.disabled || !authed) return;
   b.setAttribute("aria-busy", "true"); b.disabled = true;
   const m = $("toast"); m.textContent = "";
   try {
-    const r = await (await fetch("/op/" + b.dataset.op, { method: "POST" })).json();
+    const r = await (await fetch("/op/" + b.dataset.op, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Velum-Token": authToken, "X-Velum-CSRF": csrfToken },
+    })).json();
     if (!r.ok) m.textContent = r.msg;
     else if (b.id === "hijack") setHijack(b.dataset.op === "attack");  // until the planner's next line confirms it
   } catch (_) { m.textContent = "No answer from the cockpit server"; }
-  b.removeAttribute("aria-busy"); b.disabled = false;
+  b.removeAttribute("aria-busy");
+  syncControls();
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { m.textContent = ""; }, 4000);
 }
 document.querySelectorAll("button[data-op]").forEach(b => b.addEventListener("click", () => act(b)));
