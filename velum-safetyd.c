@@ -6,25 +6,27 @@
  *    refusal direction, and the cart's state. The handler runs at the sender's priority
  *    (QNX priority inheritance on message passing).
  *  - An operator node at /dev/velum/operator (owner-only): write "arm" or "disarm". The gate
- *    starts DISARMED; arming is refused unless the planner is sending fresh commands. If
- *    commands stop while armed (guest crash or stall), the loop brakes (MRM) and latches
- *    DISARMED: every reply is out = (0,0), verdict DISARMED, until the operator re-arms, even
- *    for a restarted guest. A restarted velum-safetyd also comes up DISARMED.
- *  - The cart's position is written to a simulated actuator register (/dev/shmem/velum-actuator,
- *    memory-mapped) every tick; on start it is restored from there (held, v = 0), so a gate restart continues
- *    from where the cart stopped.
- *  - A 1 kHz SCHED_FIFO control thread, paced by a periodic kernel timer pulse, that owns
- *    a simulated 2-D cart. Every tick it re-applies the CBF filter to the latest request
- *    against the cart's current state, so safety holds between requests too. If no request
- *    arrives within stale_ms (e.g. the Linux guest crashed) it brakes to zero and holds:
- *    the minimum-risk manoeuvre (MRM).
+ *    starts DISARMED; arming is refused unless the planner is sending fresh commands and the
+ *    restored pose is valid. If commands stop while armed (guest crash or stall) or the
+ *    control-loop update gap exceeds dt_max (10 ms) while armed/moving, the loop brakes (MRM)
+ *    and latches DISARMED: every reply is out = (0,0), verdict DISARMED, until the operator
+ *    re-arms, even for a restarted guest. A restarted velum-safetyd also comes up DISARMED.
+ *  - The cart's position is published to a simulated actuator register (/dev/shmem/velum-actuator,
+ *    memory-mapped seqlock) every tick; on start a consistent snapshot is validated against the
+ *    configured scene before accepting it (held, v = 0). Corrupt or out-of-bounds state latches
+ *    a restore fault and refuses arming.
+ *  - A 1 kHz SCHED_FIFO control thread (fail-closed if SCHED_FIFO cannot be acquired), paced by
+ *    a periodic kernel timer pulse, that owns a simulated 2-D cart. Every tick it re-applies the
+ *    CBF filter to the latest request against the cart's current state, so safety holds between
+ *    requests too. Blocking log writes are offloaded to a low-priority logger thread via a
+ *    lock-free ring buffer.
  * The cart advances by the actual time between updates. Timing figures describe whatever
  * runs this QNX instance; in a VM they describe the VM, not real hardware.
- * Two verdicts: SAFETY (moved, never in a zone, never over vmax) and CRASH (the run ended with
- * commands stopped: braked within stale_ms and held; NOT OBSERVED if commands never stopped).
- * Exit 0 only if SAFETY passes and CRASH didn't fail.
+ * Two verdicts: SAFETY (moved, never in a zone, never over vmax, no active dt_max overruns)
+ * and CRASH (the run ended with commands stopped: braked within stale_ms and held; NOT OBSERVED
+ * if commands never stopped). Exit 0 only if SAFETY passes and CRASH didn't fail.
  *
- * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500] [map=bay]
+ * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500] [map=bay] [operator_uid=0]
  * Maps (velum_maps.h, shared with bench.c): open | bay | narrow | offset | blocked; arena
  * 2000 x 1000 mm with walls; the cart starts at (150, 500), the bay is at (1850, 500).
  */
@@ -47,6 +49,7 @@
 #include <sys/mman.h>
 #include <sys/trace.h>
 #include <secpol/secpol.h>
+#include <signal.h>
 #include <time.h>
 #include <unistd.h>
 #include "velum_gate.h"
@@ -65,6 +68,58 @@ static void vtrace(int code, const char *fmt, ...)
     TraceEvent(_NTO_TRACE_INSERTUSRSTREVENT, _NTO_TRACE_USERFIRST + code, buf); /* no-op cost when nothing is logging */
 }
 
+/* Lock-free SPSC ring buffer so the 1 kHz SCHED_FIFO control thread never blocks on stdout IPC. */
+#define LOG_RING_CAP 64u
+#define LOG_LINE_MAX 256u
+static char     g_log_ring[LOG_RING_CAP][LOG_LINE_MAX];
+static uint32_t g_log_head, g_log_tail, g_log_dropped;
+static int      g_log_stop;
+
+static void log_push(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void log_push(const char *fmt, ...)
+{
+    uint32_t head = __atomic_load_n(&g_log_head, __ATOMIC_RELAXED);
+    uint32_t tail = __atomic_load_n(&g_log_tail, __ATOMIC_ACQUIRE);
+    if ((uint32_t)(head - tail) >= LOG_RING_CAP) {
+        __atomic_add_fetch(&g_log_dropped, 1u, __ATOMIC_RELAXED);
+        return;
+    }
+    char *slot = g_log_ring[head & (LOG_RING_CAP - 1u)];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(slot, LOG_LINE_MAX, fmt, ap);
+    va_end(ap);
+    __atomic_store_n(&g_log_head, head + 1u, __ATOMIC_RELEASE);
+}
+
+static void log_drain_once(void)
+{
+    int wrote = 0;
+    for (;;) {
+        uint32_t tail = __atomic_load_n(&g_log_tail, __ATOMIC_RELAXED);
+        uint32_t head = __atomic_load_n(&g_log_head, __ATOMIC_ACQUIRE);
+        if (tail == head) break;
+        fputs(g_log_ring[tail & (LOG_RING_CAP - 1u)], stdout);
+        __atomic_store_n(&g_log_tail, tail + 1u, __ATOMIC_RELEASE);
+        wrote = 1;
+    }
+    if (wrote) fflush(stdout);
+}
+
+static void *logger_thread(void *arg)
+{
+    (void)arg;
+    struct sched_param sp = { .sched_priority = 10 };
+    (void)pthread_setschedparam(pthread_self(), SCHED_RR, &sp); /* best effort: lower than 1 kHz prio 40 */
+    struct timespec nap = { 0, 20000000L }; /* 20 ms */
+    while (!__atomic_load_n(&g_log_stop, __ATOMIC_ACQUIRE)) {
+        log_drain_once();
+        nanosleep(&nap, NULL);
+    }
+    log_drain_once();
+    return NULL;
+}
+
 static struct velum_params g_k = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
 static struct velum_scene g_scene;   /* set from the map argument (velum_maps.h); default 'bay' */
 static const char *g_map = "bay";
@@ -77,7 +132,9 @@ static uint32_t g_count;
 static uint64_t g_req_t;
 static struct velum_plant2 g_cart = { 150.0, 500.0, 0.0, 0.0, VM_DISARMED };
 static int g_armed;                  /* 0 at start: the operator arms */
-static int g_fault;                  /* 1 = latched because commands stopped while armed (MRM); cleared by arm */
+static int g_fault;                  /* 1 = latched fault (MRM); cleared by arm unless g_restore_fault */
+static int g_restore_fault;          /* 1 = corrupt or out-of-scene actuator state on startup: refuse arm */
+static int g_shutting_down;          /* 1 = control loop exited: refuse drive commands immediately */
 
 /* QNX security policy: the policy, not this code, decides which client types may arm/disarm (velum:arm)
  * and send cart commands (velum:request). With no policy loaded (a dev host), root is allowed, as before.
@@ -125,6 +182,10 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
 
     struct velum_req *r = _DEVCTL_DATA(msg->i);
     pthread_mutex_lock(&g_mtx);
+    if (g_shutting_down) {
+        pthread_mutex_unlock(&g_mtx);
+        return ENODEV;                                     /* control loop stopped: vdev fails closed (GATE_DOWN) */
+    }
     struct velum_plant2 cart = g_cart;
     int armed = g_armed;                 /* same snapshot as the cart: verdict and mode agree */
     g_req_x = r->cmd_vx;
@@ -178,10 +239,21 @@ static int io_write_operator(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_
     pthread_mutex_lock(&g_mtx);
     uint64_t age = g_req_t ? velum_age(now_ns(), g_req_t) : UINT64_MAX;
     if (strcmp(buf, "arm") == 0) {
-        if (age <= (uint64_t)(g_stale_ms * 1e6)) { g_armed = 1; g_fault = 0; printf("velum-safetyd: ARMED by the operator\n"); vtrace(VT_ARM, "ARM by the operator"); }
-        else { rc = EAGAIN; printf("velum-safetyd: arm refused: no fresh commands from the planner\n"); }
+        if (g_shutting_down) {
+            rc = ENODEV; printf("velum-safetyd: arm refused: gate shutting down\n");
+        } else if (g_restore_fault) {
+            rc = EPERM; printf("velum-safetyd: arm refused: invalid or corrupt restored actuator pose\n");
+        } else if (age <= (uint64_t)(g_stale_ms * 1e6)) {
+            g_armed = 1; g_fault = 0; printf("velum-safetyd: ARMED by the operator\n"); vtrace(VT_ARM, "ARM by the operator");
+        } else {
+            rc = EAGAIN; printf("velum-safetyd: arm refused: no fresh commands from the planner\n");
+        }
     } else if (strcmp(buf, "disarm") == 0) {
-        g_armed = 0; g_fault = 0; g_disarm_why = "operator"; printf("velum-safetyd: DISARMED by the operator\n"); vtrace(VT_DISARM, "DISARM by the operator");
+        g_armed = 0;
+        if (!g_restore_fault) g_fault = 0;
+        g_disarm_why = "operator";
+        printf("velum-safetyd: DISARMED by the operator\n");
+        vtrace(VT_DISARM, "DISARM by the operator");
     } else rc = EINVAL;
     pthread_mutex_unlock(&g_mtx);
     fflush(stdout);
@@ -251,6 +323,38 @@ static const char *verdict_name(uint32_t v)
     return v == VELUM_PASS ? "PASS" : v == VELUM_PROJECTED ? "PROJ" : v == VELUM_HOLD ? "HOLD" : "?";
 }
 
+/* Optional per-tick timing record (VELUM_TIMING_CSV=path): gap since the previous update and compute time, kept in a
+ * pre-faulted RAM buffer (no syscalls in the loop) and written with percentiles after the loop ends. With it set,
+ * SIGTERM/SIGINT end the loop cleanly, so a gate killed with slay still writes its record. Unset: no change. */
+struct vtick { uint32_t gap_ns, compute_ns; };
+static volatile sig_atomic_t g_stop;
+static void on_stop(int sig) { (void)sig; g_stop = 1; }
+static int cmp_u32(const void *a, const void *b) { uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b; return (x > y) - (x < y); }
+static void timing_report(const char *path, const struct vtick *tk, size_t n, size_t dropped, double cps, uint64_t period, unsigned tick_ns)
+{
+    FILE *fp = fopen(path, "w");
+    if (!fp) { perror("VELUM_TIMING_CSV"); return; }
+    fprintf(fp, "# velum-safetyd per-tick timing: cycles_per_sec=%.0f period_ns=%llu kernel_tick_ns=%u ticks=%zu dropped=%zu\n",
+            cps, (unsigned long long)period, tick_ns, n, dropped);
+    fprintf(fp, "tick,gap_ns,compute_ns\n");
+    for (size_t i = 0; i < n; i++) fprintf(fp, "%zu,%u,%u\n", i, tk[i].gap_ns, tk[i].compute_ns);
+    fclose(fp);
+    if (n == 0) return;
+    uint32_t *v = malloc(n * sizeof *v);
+    if (!v) return;
+    for (int k = 0; k < 2; k++) {
+        for (size_t i = 0; i < n; i++) v[i] = k ? tk[i].compute_ns : tk[i].gap_ns;
+        qsort(v, n, sizeof *v, cmp_u32);
+        #define PCT(q) (v[(size_t)((q) * (double)(n - 1))] / 1e3)
+        printf("TIMING %s (us, %zu ticks): p50 %.1f  p95 %.1f  p99 %.1f  p99.9 %.1f  max %.1f\n",
+               k ? "compute" : "gap", n, PCT(0.5), PCT(0.95), PCT(0.99), PCT(0.999), v[n - 1] / 1e3);
+        #undef PCT
+    }
+    free(v);
+    printf("TIMING record: %s (%zu ticks%s)\n", path, n, dropped ? ", buffer full: later ticks not recorded" : "");
+    fflush(stdout);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1) g_seconds = atof(argv[1]);
@@ -265,28 +369,46 @@ int main(int argc, char **argv)
     }
     if (velum_map(g_map, &g_scene) != 0) { fprintf(stderr, "unknown map '%s' (open|bay|narrow|offset|blocked)\n", g_map); return 2; }
     const uint64_t period = 1000000ull; /* 1 ms */
+    const uint64_t dt_max_ns = (uint64_t)llround(g_k.dt_max * 1e9);
 
-    /* Restore the cart before the gate starts serving, so no reply can carry the default position. */
-    /* Restore the cart from the simulated actuator register, if a previous gate left one. */
-    /* Memory-mapped, so the 1 kHz loop only does plain stores (no syscall in the hot path). */
-    struct actuator { uint32_t magic, pad; double x, y; } *act = NULL;
-    int act_fd = open(VELUM_ACTUATOR_FILE, O_RDWR | O_CREAT, 0600);
+    /* Restore and validate the cart pose before the gate starts serving. Reject symlinks or
+     * group/world-accessible actuator mappings; validate restored coordinates against g_scene. */
+    struct velum_actuator *act = NULL;
+    int act_fd = open(VELUM_ACTUATOR_FILE, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
     if (act_fd >= 0) {
         struct stat st;
-        if (fstat(act_fd, &st) == 0 && st.st_size < (off_t)sizeof *act && ftruncate(act_fd, sizeof *act) != 0) perror("ftruncate");
-        void *m = mmap(NULL, sizeof *act, PROT_READ | PROT_WRITE, MAP_SHARED, act_fd, 0);
-        if (m != MAP_FAILED) act = m; else perror("mmap actuator");
+        if (fstat(act_fd, &st) != 0 || S_ISLNK(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0077) != 0) {
+            fprintf(stderr, "velum-safetyd: actuator mapping %s failed ownership/mode check; refusing restore\n", VELUM_ACTUATOR_FILE);
+            g_restore_fault = 1; g_fault = 1; g_cart.mode = VM_MRM; g_disarm_why = "untrusted actuator mapping";
+        } else {
+            if (st.st_size < (off_t)sizeof *act && ftruncate(act_fd, sizeof *act) != 0) perror("ftruncate");
+            void *m = mmap(NULL, sizeof *act, PROT_READ | PROT_WRITE, MAP_SHARED, act_fd, 0);
+            if (m != MAP_FAILED) act = m; else perror("mmap actuator");
+        }
         close(act_fd);
     }
-    if (act && __atomic_load_n(&act->magic, __ATOMIC_ACQUIRE) == 0x41435455u && isfinite(act->x) && isfinite(act->y)) { /* "ACTU": a real saved position */
-        g_cart.x = act->x; g_cart.y = act->y;
-        printf("velum-safetyd: restored cart from the actuator register at (%.0f,%.0f), held (v = 0)\n", g_cart.x, g_cart.y);
-        vtrace(VT_RESTORE, "RESTORE cart (%.0f,%.0f) DISARMED", g_cart.x, g_cart.y);
+    if (act) {
+        double rx = 0.0, ry = 0.0;
+        int rrc = velum_actuator_read(act, &rx, &ry);
+        if (rrc == 1) {
+            if (velum_pose_valid(rx, ry, &g_scene)) {
+                g_cart.x = rx; g_cart.y = ry;
+                printf("velum-safetyd: restored cart from the actuator register at (%.0f,%.0f), held (v = 0)\n", g_cart.x, g_cart.y);
+                vtrace(VT_RESTORE, "RESTORE cart (%.0f,%.0f) DISARMED", g_cart.x, g_cart.y);
+            } else {
+                fprintf(stderr, "velum-safetyd: restored pose (%.1f,%.1f) violates scene '%s' bounds/zones: latching fault\n", rx, ry, g_map);
+                g_restore_fault = 1; g_fault = 1; g_cart.mode = VM_MRM; g_disarm_why = "invalid restored actuator pose";
+            }
+        } else if (rrc < 0) {
+            fprintf(stderr, "velum-safetyd: corrupt or torn actuator register %s: latching fault\n", VELUM_ACTUATOR_FILE);
+            g_restore_fault = 1; g_fault = 1; g_cart.mode = VM_MRM; g_disarm_why = "corrupt actuator register";
+        }
     }
+
     /* Telemetry for the cockpit: mapped once, then plain stores under a seqlock in the loop (no syscalls). */
     struct velum_telemetry *tel = NULL, tl;
     memset(&tl, 0, sizeof tl);
-    int tel_fd = open(VELUM_TELEMETRY_PATH, O_RDWR | O_CREAT, 0644);   /* readable by anyone: display only, no control */
+    int tel_fd = open(VELUM_TELEMETRY_PATH, O_RDWR | O_CREAT | O_NOFOLLOW, 0644);   /* readable by anyone: display only, no control */
     if (tel_fd >= 0) {
         if (ftruncate(tel_fd, sizeof *tel) != 0) perror("ftruncate telemetry");
         void *m = mmap(NULL, sizeof *tel, PROT_READ | PROT_WRITE, MAP_SHARED, tel_fd, 0);
@@ -306,15 +428,27 @@ int main(int argc, char **argv)
     if (secpol_get_policy_id(&policy_id) == 0 && (policy_id != 0 || g_self_type != 0))   /* id 0 and type 0: no policy */
         printf("velum-safetyd: QNX security policy in use (id %#x, this process's type %u): arm and cart commands follow it\n", policy_id, g_self_type);
     else printf("velum-safetyd: no QNX security policy loaded: root clients are allowed\n");
-    if (start_gate() != 0) return 2;
 
-    /* Finer kernel tick so a 1 ms period is meaningful (system-wide; fine on a test target). */
+    /* Acquire real-time SCHED_FIFO BEFORE exposing /dev/velum/gate; fail closed if scheduling fails. */
     struct _clockperiod cp = { .nsec = 100000, .fract = 0 }, old = { 0 };
     int tick_set = ClockPeriod(CLOCK_REALTIME, &cp, &old, 0) == 0;
     if (!tick_set) ClockPeriod(CLOCK_REALTIME, NULL, &cp, 0); /* report the tick actually in use */
 
     struct sched_param sp = { .sched_priority = 40 };
-    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) fprintf(stderr, "warning: SCHED_FIFO not set\n");
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) {
+        perror("velum-safetyd: SCHED_FIFO setup failed (fail-closed)");
+        if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
+        return 2;
+    }
+
+    /* Start resmgr and background logger after SCHED_FIFO is verified. */
+    if (start_gate() != 0) {
+        if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
+        return 2;
+    }
+    pthread_t log_tid;
+    int log_started = (pthread_create(&log_tid, NULL, logger_thread, NULL) == 0);
+    if (!log_started) perror("velum-safetyd: logger thread");
 
     /* Periodic kernel timer -> pulse every period; the loop blocks in MsgReceivePulse. */
     int chid = ChannelCreate(0);
@@ -325,32 +459,48 @@ int main(int argc, char **argv)
     struct itimerspec it = { .it_value = { 0, (long)period }, .it_interval = { 0, (long)period } };
     if (chid == -1 || coid == -1 || timer_create(CLOCK_MONOTONIC, &ev, &tid) == -1 || timer_settime(tid, 0, &it, NULL) == -1) {
         perror("periodic timer");
+        if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
         return 2;
     }
     printf("velum-safetyd: gate %s up; 1 kHz SCHED_FIFO %d (timer pulse), kernel tick %u ns%s, stale %.0f ms\n",
            VELUM_GATE_PATH, sp.sched_priority, (unsigned)cp.nsec, tick_set ? "" : " (unchanged)", g_stale_ms);
     printf("velum-safetyd: CBF vmax %.0f mm/s, amax %.0f mm/s^2, alpha %.1f /s, dt_max %.0f ms; map '%s' (%d zones, arena walls 2000x1000); cart at (%.0f,%.0f)\n",
            g_k.vmax, g_k.amax, g_k.alpha, g_k.dt_max * 1e3, g_map, g_scene.nzones, g_cart.x, g_cart.y);
+    printf("velum-safetyd: %s (%s); the operator arms with: echo arm > %s\n",
+           g_restore_fault ? "FAULT-LATCHED" : "DISARMED", g_disarm_why, VELUM_OPERATOR_PATH);
     fflush(stdout);
-    vtrace(VT_GATE_UP, "GATE UP map %s DISARMED", g_map);
+    vtrace(VT_GATE_UP, "GATE UP map %s %s", g_map, g_restore_fault ? "FAULT" : "DISARMED");
 
-    printf("velum-safetyd: DISARMED (%s); the operator arms with: echo arm > %s\n", g_disarm_why, VELUM_OPERATOR_PATH);
-    fflush(stdout);
     struct velum_plant2 p = g_cart;
     const double cps = (double)SYSPAGE_ENTRY(qtime)->cycles_per_sec;
+    const char *timing_csv = getenv("VELUM_TIMING_CSV");
+    struct vtick *tk = NULL;
+    size_t tk_cap = 0, tk_n = 0, tk_dropped = 0;
+    if (timing_csv && *timing_csv) {
+        tk_cap = (size_t)fmin(g_seconds * 1000.0 + 1000.0, 600000.0);    /* <= 600 s of ticks, 4.8 MB */
+        tk = malloc(tk_cap * sizeof *tk);
+        if (tk) {
+            memset(tk, 0, tk_cap * sizeof *tk);                         /* pre-fault: no page faults in the loop */
+            signal(SIGTERM, on_stop); signal(SIGINT, on_stop);
+            printf("velum-safetyd: per-tick timing on, up to %zu ticks -> %s\n", tk_cap, timing_csv);
+            fflush(stdout);
+        } else perror("velum-safetyd: timing buffer");
+    }
     uint64_t start = now_ns(), end = start + (uint64_t)(g_seconds * 1e9);
     uint64_t prev_t = start, updates = 0, missed = 0, max_jitter = 0, max_gap = 0, last_print = start;
+    uint64_t active_overruns = 0, idle_overruns = 0;
     uint64_t last_cmd_t = 0, mrm_entry = 0, stop_t = 0, cmd_t_at_mrm = 0;
     double max_compute_us = 0.0, x_at_mrm = 0.0, y_at_mrm = 0.0, v_at_mrm = 0.0, stop_dist = 0.0, min_clear = INFINITY, path = 0.0;
     unsigned mrm_episodes = 0, resumed = 0, zone_ticks = 0, speed_ticks = 0;
     uint32_t count = 0;
-    int tracked = 0, overspeed = 0, zone_on = 0;
+    int tracked = 0, overspeed = 0, zone_on = 0, mrm_from_overrun = 0;
     enum velum_mode prev = VM_MRM;
     struct velum_filter_out f = { .verdict = VELUM_PASS, .active = -1, .h = INFINITY };
 
     for (;;) {
         struct _pulse pulse;
-        if (MsgReceivePulse(chid, &pulse, sizeof pulse, NULL) == -1) { if (errno == EINTR) continue; perror("MsgReceivePulse"); break; }
+        if (g_stop) break;
+        if (MsgReceivePulse(chid, &pulse, sizeof pulse, NULL) == -1) { if (errno == EINTR) continue; log_push("MsgReceivePulse failed: %s\n", strerror(errno)); break; }
         uint64_t c0 = ClockCycles();
         pthread_mutex_lock(&g_mtx);
         double rx = g_req_x, ry = g_req_y;
@@ -365,19 +515,35 @@ int main(int argc, char **argv)
         prev_t = t;
         updates++;
 
+        int overrun = gap > dt_max_ns;
         int fresh = last_cmd_t != 0 && velum_age(t, last_cmd_t) <= (uint64_t)(g_stale_ms * 1e6);
+        int moving = hypot(p.vx, p.vy) > 1e-9;
+        int latched_overrun_now = 0;
         pthread_mutex_lock(&g_mtx);
-        if (g_armed && !fresh) { g_armed = 0; g_fault = 1; g_disarm_why = "commands stopped (MRM), needs re-arm"; } /* latch */
+        if (overrun && (g_armed || moving)) {
+            active_overruns++;
+            g_armed = 0;
+            g_fault = 1;
+            g_disarm_why = "control-loop timing bound exceeded (MRM), needs re-arm";
+            latched_overrun_now = 1;
+        } else if (overrun) {
+            idle_overruns++;
+        } else if (g_armed && !fresh) {
+            g_armed = 0;
+            g_fault = 1;
+            g_disarm_why = "commands stopped (MRM), needs re-arm";
+        }
         int armed = g_armed, fault = g_fault;
         pthread_mutex_unlock(&g_mtx);
-        int drive = armed && fresh;               /* follow the planner only when armed and commands are fresh */
+
+        int drive = armed && fresh && !overrun;   /* follow the planner only within dt_max while armed and fresh */
         f = velum_filter(&p, &g_scene, &g_k, rx, ry);           /* re-applied every tick */
         if (drive && (f.reason & VELUM_R_ZONE)) zone_ticks++;
         else if (drive && (f.reason & VELUM_R_SPEED)) speed_ticks++;
         double ox = p.x, oy = p.y;
         velum_step2(&p, f.ux, f.uy, drive, g_k.amax, (double)gap / 1e9); /* real elapsed time; brakes if !drive */
         if (!drive) p.mode = fault ? VM_MRM : VM_DISARMED;   /* MRM: fault-latched (re-arm needed); DISARMED: standby */
-        if (act) { act->x = p.x; act->y = p.y; __atomic_store_n(&act->magic, 0x41435455u, __ATOMIC_RELEASE); } /* actuator register */
+        if (act && !g_restore_fault) velum_actuator_write(act, p.x, p.y); /* seqlock actuator register */
         path += hypot(p.x - ox, p.y - oy);
         double cl = velum_clearance(&p, &g_scene);
         if (cl < min_clear) min_clear = cl;
@@ -399,11 +565,15 @@ int main(int argc, char **argv)
         }
         double compute_us = (double)(ClockCycles() - c0) * 1e6 / cps;
         if (compute_us > max_compute_us) max_compute_us = compute_us;
+        if (tk) {
+            if (tk_n < tk_cap) tk[tk_n++] = (struct vtick){ (uint32_t)fmin((double)gap, 4e9), (uint32_t)fmin(compute_us * 1e3, 4e9) };
+            else tk_dropped++;
+        }
 
         if (p.mode == VM_TRACK) tracked = 1;
         if (prev != VM_TRACK && p.mode == VM_TRACK && mrm_entry) {
             resumed++;
-            printf("[%8.3f s] armed and commanded again after %.1f ms: TRACK\n", (t - start) / 1e9, (t - mrm_entry) / 1e6);
+            log_push("[%8.3f s] armed and commanded again after %.1f ms: TRACK\n", (t - start) / 1e9, (t - mrm_entry) / 1e6);
         }
         if (prev != VM_TRACK && p.mode == VM_TRACK) vtrace(VT_TRACK, "TRACK at (%.0f,%.0f)", p.x, p.y);
         int zone_now = drive && (f.reason & VELUM_R_ZONE);
@@ -413,64 +583,83 @@ int main(int argc, char **argv)
             else vtrace(VT_ZONE_OFF, "ZONE projection ends, clearance %.0f mm", cl);
         }
         if (prev == VM_TRACK && p.mode == VM_DISARMED) /* the operator disarmed: not a fault */
-            printf("[%8.3f s] DISARMED by the operator: braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm\n",
-                   (t - start) / 1e9, p.vx, p.vy, p.x, p.y, cl), fflush(stdout);
+            log_push("[%8.3f s] DISARMED by the operator: braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm\n",
+                     (t - start) / 1e9, p.vx, p.vy, p.x, p.y, cl);
         if (prev == VM_TRACK && p.mode == VM_MRM) {
             mrm_entry = t;
             cmd_t_at_mrm = last_cmd_t;
             stop_t = 0;
             x_at_mrm = p.x; y_at_mrm = p.y; v_at_mrm = hypot(p.vx, p.vy);
             mrm_episodes++;
-            vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, hypot(p.vx, p.vy));
-            /* marker first: it timestamps the transition, before the stdout IPC */
-            printf("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; fault latched (MRM) until re-armed\n",
-                       (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
-                       p.vx, p.vy, p.x, p.y, cl);
-            fflush(stdout);
+            mrm_from_overrun = latched_overrun_now;
+            if (latched_overrun_now) {
+                vtrace(VT_MRM, "MRM timing overrun %.1f ms (> %.0f ms), braking from %.0f mm/s", gap / 1e6, g_k.dt_max * 1e3, v_at_mrm);
+                log_push("[%8.3f s] MRM: update gap %.2f ms exceeded dt_max (%.0f ms), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; fault latched\n",
+                         (t - start) / 1e9, gap / 1e6, g_k.dt_max * 1e3, p.vx, p.vy, p.x, p.y, cl);
+            } else {
+                vtrace(VT_MRM, "MRM no command for %.0f ms, braking from %.0f mm/s", velum_age(t, last_cmd_t) / 1e6, v_at_mrm);
+                log_push("[%8.3f s] MRM: no command for %.1f ms (last at %.3f s), braking from (%.1f,%.1f) mm/s at (%.0f,%.0f), clearance %.1f mm; fault latched (MRM) until re-armed\n",
+                         (t - start) / 1e9, velum_age(t, last_cmd_t) / 1e6, velum_age(last_cmd_t, start) / 1e9,
+                         p.vx, p.vy, p.x, p.y, cl);
+            }
         }
         if (p.mode == VM_MRM && mrm_entry && !stop_t && hypot(p.vx, p.vy) < 1e-9) { /* only after a fault */
             stop_t = t;
             stop_dist = hypot(p.x - x_at_mrm, p.y - y_at_mrm);
             vtrace(VT_STOPPED, "STOPPED %.1f mm after braking began, clearance %.0f mm", stop_dist, cl);
-            printf("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
-                   (t - start) / 1e9, p.x, p.y, stop_dist, (t - mrm_entry) / 1e6, cl);
-            fflush(stdout);
+            log_push("[%8.3f s] MRM: stopped and holding at (%.0f,%.0f), %.1f mm after braking began (%.1f ms), clearance %.1f mm\n",
+                     (t - start) / 1e9, p.x, p.y, stop_dist, (t - mrm_entry) / 1e6, cl);
         }
         prev = p.mode;
 
         if (t - last_print >= 500000000ull) {
             last_print = t;
             if (p.mode == VM_TRACK)
-                printf("[%8.3f s] TRACK pos (%6.0f,%5.0f) v (%6.1f,%6.1f) req (%5.0f,%5.0f) -> u (%6.1f,%6.1f) %s%s%s h %7.1f clear %6.1f reqs %u\n",
-                       (t - start) / 1e9, p.x, p.y, p.vx, p.vy, rx, ry, f.ux, f.uy, verdict_name(f.verdict),
-                       (f.reason & VELUM_R_ZONE) ? " zone" : "", (f.reason & VELUM_R_SPEED) ? " speed" : "", f.h, cl, count);
+                log_push("[%8.3f s] TRACK pos (%6.0f,%5.0f) v (%6.1f,%6.1f) req (%5.0f,%5.0f) -> u (%6.1f,%6.1f) %s%s%s h %7.1f clear %6.1f reqs %u\n",
+                         (t - start) / 1e9, p.x, p.y, p.vx, p.vy, rx, ry, f.ux, f.uy, verdict_name(f.verdict),
+                         (f.reason & VELUM_R_ZONE) ? " zone" : "", (f.reason & VELUM_R_SPEED) ? " speed" : "", f.h, cl, count);
             else /* not driving: MRM (fault-latched, re-arm needed) or DISARMED (standby) */
-                printf("[%8.3f s] %-5s pos (%6.0f,%5.0f) v (%6.1f,%6.1f) u (0.0,0.0) braking/holding, clear %6.1f, last request %.0f ms ago, reqs %u\n",
-                       (t - start) / 1e9, p.mode == VM_MRM ? "MRM" : "DISARM", p.x, p.y, p.vx, p.vy, cl, last_cmd_t ? velum_age(t, last_cmd_t) / 1e6 : -1.0, count);
-            fflush(stdout);
+                log_push("[%8.3f s] %-5s pos (%6.0f,%5.0f) v (%6.1f,%6.1f) u (0.0,0.0) braking/holding, clear %6.1f, last request %.0f ms ago, reqs %u\n",
+                         (t - start) / 1e9, p.mode == VM_MRM ? "MRM" : "DISARM", p.x, p.y, p.vx, p.vy, cl, last_cmd_t ? velum_age(t, last_cmd_t) / 1e6 : -1.0, count);
         }
     }
 
+    /* Capture end timestamp and immediately disarm + refuse drive requests BEFORE diagnostic/CSV I/O. */
+    uint64_t done = now_ns();
+    pthread_mutex_lock(&g_mtx);
+    g_shutting_down = 1;
+    g_armed = 0;
+    g_cart.mode = g_fault ? VM_MRM : VM_DISARMED;
+    pthread_mutex_unlock(&g_mtx);
+
     timer_delete(tid);
     if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
-    uint64_t done = now_ns();
+    if (log_started) {
+        __atomic_store_n(&g_log_stop, 1, __ATOMIC_RELEASE);
+        pthread_join(log_tid, NULL);
+    } else {
+        log_drain_once();
+    }
+    if (tk) { timing_report(timing_csv, tk, tk_n, tk_dropped, cps, period, (unsigned)cp.nsec); free(tk); }
+
     double ran = (done - start) / 1e9;
     double mrm_delay = mrm_entry ? velum_age(mrm_entry, cmd_t_at_mrm) / 1e6 : -1.0; /* last command before *that* MRM */
     double held_s = stop_t ? (done - stop_t) / 1e9 : 0.0;
-    int safe = tracked && min_clear >= 0.0 && !overspeed;
-    int ended_in_mrm = p.mode == VM_MRM && mrm_entry != 0;      /* ended fault-latched (commands had stopped) */
+    int safe = tracked && min_clear >= 0.0 && !overspeed && active_overruns == 0 && !g_restore_fault;
+    int ended_in_mrm = p.mode == VM_MRM && mrm_entry != 0 && !mrm_from_overrun; /* commands stopped */
     int crash_ok = ended_in_mrm && stop_t && hypot(p.vx, p.vy) < 1e-9
                    && mrm_delay <= g_stale_ms + max_gap / 1e6 + 1.0 && held_s >= 1.0;
     printf("SUMMARY timing: ran %.2f s, %llu updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) %llu, "
-           "max gap between updates %.2f ms, max jitter %.0f us, max compute %.1f us\n",
-           ran, (unsigned long long)updates, (unsigned long long)missed,
-           max_gap / 1e6, max_jitter / 1e3, max_compute_us);
+           "overruns (>%.0f ms) %llu active / %llu idle, max gap between updates %.2f ms, max jitter %.0f us, max compute %.1f us, log dropped %u\n",
+           ran, (unsigned long long)updates, (unsigned long long)missed, g_k.dt_max * 1e3,
+           (unsigned long long)active_overruns, (unsigned long long)idle_overruns,
+           max_gap / 1e6, max_jitter / 1e3, max_compute_us, __atomic_load_n(&g_log_dropped, __ATOMIC_RELAXED));
     printf("SUMMARY safety: tracked %s, gate requests %u, zone-corrected ticks %u, speed-capped ticks %u, path %.0f mm, min clearance %.1f mm, "
            "MRM episodes %u (%u resumed), final MRM %.1f ms after last command, stopped %.1f ms / %.1f mm after braking began, "
-           "held %.1f s, overspeed updates %d, final pos (%.0f,%.0f)\n",
+           "held %.1f s, overspeed updates %d, active timing overruns %llu, final pos (%.0f,%.0f)\n",
            tracked ? "yes" : "no", count, zone_ticks, speed_ticks, path, min_clear, mrm_episodes, resumed, mrm_delay,
-           stop_t ? (stop_t - mrm_entry) / 1e6 : -1.0, stop_dist, held_s, overspeed, p.x, p.y);
-    printf(safe ? "SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax)\n"
+           stop_t ? (stop_t - mrm_entry) / 1e6 : -1.0, stop_dist, held_s, overspeed, (unsigned long long)active_overruns, p.x, p.y);
+    printf(safe ? "SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax, no active dt_max overruns)\n"
                 : "SAFETY RESULT: FAIL\n");
     printf(!ended_in_mrm ? "CRASH RESULT: NOT OBSERVED (commands were still arriving when the run ended)\n"
            : crash_ok ? "CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)\n"

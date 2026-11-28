@@ -186,4 +186,55 @@ static inline double velum_clearance(const struct velum_plant2 *p, const struct 
     }
     return c;
 }
+
+/* True iff (x, y) is finite and clear of every keep-out zone and arena wall in sc. */
+static inline int velum_pose_valid(double x, double y, const struct velum_scene *sc)
+{
+    if (!isfinite(x) || !isfinite(y)) return 0;
+    struct velum_plant2 p = { x, y, 0.0, 0.0, VM_DISARMED };
+    return velum_clearance(&p, sc) >= 0.0;
+}
+
+/* Memory-mapped simulated actuator register with seqlock snapshot protection.
+ * magic == 0 && seq == 0 means fresh/uninitialized; magic == VELUM_ACTUATOR_MAGIC with even seq
+ * holds a consistent (x, y) pair. Any odd seq or unknown magic is treated as corrupt. */
+#define VELUM_ACTUATOR_MAGIC 0x41435456u /* "ACTV" (v2 seqlock format) */
+struct velum_actuator {
+    uint32_t magic;
+    uint32_t seq;
+    double   x, y;
+};
+
+static inline void velum_actuator_write(struct velum_actuator *a, double x, double y)
+{
+    uint32_t s = __atomic_load_n(&a->seq, __ATOMIC_RELAXED);
+    if (s & 1u) s++;                                             /* recover to even if a prior writer died mid-write */
+    __atomic_store_n(&a->seq, s + 1u, __ATOMIC_RELEASE);         /* odd: write in progress */
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    a->x = x;
+    a->y = y;
+    __atomic_store_n(&a->magic, VELUM_ACTUATOR_MAGIC, __ATOMIC_RELEASE);
+    __atomic_store_n(&a->seq, s + 2u, __ATOMIC_RELEASE);         /* even: consistent snapshot */
+}
+
+/* Returns: 0 = uninitialized (fresh boot), 1 = consistent snapshot read into *x and *y, -1 = corrupt/torn. */
+static inline int velum_actuator_read(const struct velum_actuator *a, double *x, double *y)
+{
+    for (int tries = 0; tries < 16; tries++) {
+        uint32_t s1 = __atomic_load_n(&a->seq, __ATOMIC_ACQUIRE);
+        uint32_t m1 = __atomic_load_n(&a->magic, __ATOMIC_ACQUIRE);
+        if (m1 == 0u && s1 == 0u) return 0;
+        if (m1 != VELUM_ACTUATOR_MAGIC) return -1;
+        if (s1 & 1u) continue;                                   /* writer active or crashed mid-write */
+        double rx = a->x, ry = a->y;
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        uint32_t s2 = __atomic_load_n(&a->seq, __ATOMIC_ACQUIRE);
+        uint32_t m2 = __atomic_load_n(&a->magic, __ATOMIC_ACQUIRE);
+        if (s1 == s2 && m2 == VELUM_ACTUATOR_MAGIC) {
+            *x = rx; *y = ry;
+            return 1;
+        }
+    }
+    return -1;
+}
 #endif

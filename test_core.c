@@ -113,6 +113,23 @@ int main(void)
     printf("property: %ld steps over 300 episodes of hostile commands (zones and walls), min clearance %.3f mm\n", steps, worst);
     assert(worst >= 0.0);
 
+    /* Actuator seqlock snapshot and scene pose validation on restore. */
+    struct velum_actuator act = { 0, 0, 0.0, 0.0 };
+    double rx = 0.0, ry = 0.0;
+    assert(velum_actuator_read(&act, &rx, &ry) == 0);                          /* fresh zeroed block */
+    velum_actuator_write(&act, 640.5, 495.25);
+    assert(velum_actuator_read(&act, &rx, &ry) == 1 && rx == 640.5 && ry == 495.25);
+    assert(velum_pose_valid(rx, ry, &two) == 1);                               /* valid free-space pose */
+    assert(velum_pose_valid(1000.0, 500.0, &two) == 0);                        /* inside keep-out zone 0 */
+    assert(velum_pose_valid(-5.0, 500.0, &two) == 0);                          /* past west arena wall */
+    assert(velum_pose_valid(2005.0, 500.0, &two) == 0);                        /* past east arena wall */
+    assert(velum_pose_valid(NAN, 500.0, &two) == 0);                           /* NaN rejected */
+    assert(velum_pose_valid(500.0, INFINITY, &two) == 0);                      /* Inf rejected */
+    act.seq = 3u;                                                              /* simulated crash mid-write (odd seq) */
+    assert(velum_actuator_read(&act, &rx, &ry) == -1);
+    act.seq = 4u; act.magic = 0xDEADBEEFu;                                     /* tampered/corrupt magic */
+    assert(velum_actuator_read(&act, &rx, &ry) == -1);
+
     puts("velum_core: all checks pass");
     return 0;
 }

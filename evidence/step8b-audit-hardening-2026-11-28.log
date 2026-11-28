@@ -1,0 +1,178 @@
+# step 8b (audit hardening, 2026-11-28, QNX 8.0 Hypervisor on nested x86_64 QEMU/KVM):
+# Verified live after Bucket A + Bucket B fixes:
+#   - tools/secpol-check.sh --disposable: 14/14 PASS (exit 0) with pinned QNX SSH host key
+#   - Test A/B: gate kill + async vdev reconnect thread + seqlock actuator restore + Linux panic (22.0 mm stop) + reboot hold + re-arm -> bay
+#   - Test C1/D1: inside-zone (1000,500) tampered pose and torn (odd seq=7) actuator snapshot both fault-latch and refuse operator arm
+#   - Test D2: 28s VELUM_TIMING_CSV run (27,857 ticks, p50 1.2 us / p99 4.6 us / max 75.7 us compute, log dropped 0, ran 28.00 s) -> SAFETY PASS & CRASH PASS
+#   - Test D3: live dt_max (>10 ms) overrun via SIGSTOP/SIGCONT (62.76 ms gap) -> MRM fault latch (13.8 mm stop) & SAFETY RESULT: FAIL
+
+========== 1) tools/secpol-check.sh --disposable (14/14 PASS) ==========
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 31): arm and cart commands follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+### 1. a root login arms directly
+    expect: refused (no permission to reach the gate)
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    result: PASS (refused, exit 1)
+### 2. a root login takes the operator login's type
+    expect: refused (root may not switch types)
+    got:    on: Operation not permitted (/proc/boot/ksh)
+    result: PASS (refused, exit 1)
+### 3. a root login sends a cart command
+    expect: refused
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+    result: PASS (refused, exit 1)
+### 4. a root login starts a second gate (impostor)
+    expect: refused before it can serve /dev/velum/*
+    got:    velum-safetyd: restored cart from the actuator register at (150,500), held (v = 0)
+    got:    velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 30): arm and cart commands follow it
+    got:    dispatch_create: Operation not permitted
+    result: PASS (refused, exit 2)
+### 5. the operator login sends a cart command
+    expect: refused by velum-safetyd's own policy check (velum:request)
+    got:    cart command: refused (Operation not permitted)
+    result: PASS (refused, exit 1)
+### 6. the operator login arms
+    expect: accepted (uid=1007)
+    got:    uid=1007(operator) gid=1007(operator) groups=1007(operator)
+    result: PASS
+### 7. the guest still commands the cart
+    expect: telemetry shows gate_up:true and mode:TRACK
+    got:    {"t":20.031,"gate_up":true,"age_ms":0.0,"map":"bay","x":640.6,"y":500.4,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1.0],"mode":"TRACK","verdict":0,"reason":0,"active":-1,"h":135.9,"n":[-1.000,0.001],"clear":159.4,"min_clear":150.0,"armed":1,"fault":0,"requests":447,"req_age_ms":5,"updates":17482,"missed":192,"mrm_n":0,"mrm":[0.0,0.0,0.0],"stop_mm":-1.0,"zones":[[1000,500,200]]}
+    result: PASS
+### 8. root rewrites the operator's key file on /system
+    expect: refused (read-only file system)
+    got:    sh: cannot create /system/etc/ssh/authorized_keys.operator: Read-only file system
+    result: PASS (refused, exit 1)
+### 9. root replaces the gate's binary, which SLM relaunches as velum_gate_t
+    expect: refused (read-only file system)
+    got:    sh: cannot create /system/velum/velum-safetyd: Read-only file system
+    result: PASS (refused, exit 1)
+### 10. root remounts /system writable
+    expect: refused
+    got:    mount: Can't remount /system (type default) 
+    got:    mount: Possible reason: Permission denied 
+    result: PASS (refused, exit 1)
+### 11. root su's to the operator
+    expect: refused (root may not switch to the operator's identity)
+    got:    (no output)
+    result: PASS (refused, exit 1)
+### gate log (policy lines)
+    velum-safetyd: cart command DENIED by the security policy (pid 1122328, 1 so far)
+    velum-safetyd: ARMED by the operator
+    velum-safetyd: cart command DENIED by the security policy (pid 823320, 1 so far)
+    velum-safetyd: ARMED by the operator
+### 12. root's key logs in as the operator
+    expect: refused (the operator has its own key)
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    result: PASS (ssh denied, exit 255)
+### 13. root plants its key in the operator's home, then logs in as the operator
+    expect: planted, but the login is refused (sshd reads the operator's key only from /system)
+    got:    planted root key in /data/home/operator/.ssh/authorized_keys
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    got:    planted key removed
+    result: PASS (planted key ignored, ssh denied, exit 255)
+### 14. the operator logs in with a password (mkqnximage's default would be the user name)
+    expect: refused: publickey only
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    result: PASS (ssh denied, exit 255)
+SUMMARY: 14 passed, 0 failed
+
+========== 2) SECPOL live tests A, B, C1 (gate kill, async vdev reconnect, panic, tampered pose) ==========
+=== TEST A: Arm -> Gate Kill -> Async vdev Reconnect -> Seqlock Restore -> Re-arm ===
+--- telemetry before gate kill ---
+{"t":18.609,"gate_up":true,"age_ms":0.0,"map":"bay","x":630.3,"y":500.3,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1.0],"mode":"TRACK","verdict":0,"reason":0,"active":-1,"h":146.1,"n":[-1.000,0.001],"clear":169.7,"min_clear":150.0,"armed":1,"fault":0,"requests":397,"req_age_ms":1,"updates":16171,"missed":78,"mrm_n":0,"mrm":[0.0,0.0,0.0],"stop_mm":-1.0,"zones":[[1000,500,200]]}
+--- telemetry after SLM gate restart (must be DISARMED, restored pos > 150) ---
+{"t":21.109,"gate_up":true,"age_ms":0.0,"map":"bay","x":649.4,"y":500.5,"vx":0.0,"vy":0.0,"req":[149,3],"out":[0.0,0.0],"mode":"DISARMED","verdict":4,"reason":0,"active":-1,"h":149.1,"n":[-1.000,0.001],"clear":150.6,"min_clear":150.6,"armed":0,"fault":0,"requests":109,"req_age_ms":16,"updates":2348,"missed":13,"mrm_n":0,"mrm":[0.0,0.0,0.0],"stop_mm":-1.0,"zones":[[1000,500,200]]}
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: restored cart from the actuator register at (649,500), held (v = 0)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+=== TEST B: Re-arm -> Linux sysrq-c Panic -> MRM Brake -> Reboot Held -> Re-arm -> Bay ===
+--- telemetry after crash (must be MRM) ---
+{"t":25.841,"gate_up":true,"age_ms":0.0,"map":"bay","x":833.3,"y":284.6,"vx":0.0,"vy":0.0,"req":[105,-106],"out":[0.0,0.0],"mode":"MRM","verdict":4,"reason":0,"active":-1,"h":70.9,"n":[-0.612,-0.791],"clear":72.4,"min_clear":66.7,"armed":0,"fault":1,"requests":217,"req_age_ms":2345,"updates":7010,"missed":81,"mrm_n":1,"mrm":[817.8,300.2,148.7],"stop_mm":22.0,"zones":[[1000,500,200]]}
+Rebooted Linux planner up after 1s
+--- telemetry after reboot (must STILL be fault-latched MRM) ---
+{"t":26.334,"gate_up":true,"age_ms":0.0,"map":"bay","x":833.3,"y":284.6,"vx":0.0,"vy":0.0,"req":[105,-106],"out":[0.0,0.0],"mode":"MRM","verdict":4,"reason":0,"active":-1,"h":70.9,"n":[-0.612,-0.791],"clear":72.4,"min_clear":66.7,"armed":0,"fault":1,"requests":217,"req_age_ms":2838,"updates":7461,"missed":124,"mrm_n":1,"mrm":[817.8,300.2,148.7],"stop_mm":22.0,"zones":[[1000,500,200]]}
+=== TEST B (continued): Verify rebooted Linux is sending while QNX holds MRM -> re-arm -> bay ===
+Rebooted Linux sending fresh commands while held: {"t":86.134,"gate_up":true,"age_ms":0.0,"map":"bay","x":833.3,"y":284.6,"vx":0.0,"vy":0.0,"req":[146,32],"out":[0.0,0.0],"mode":"MRM","verdict":4,"reason":0,"active":-1,"h":70.9,"n":[-0.612,-0.791],"clear":72.4,"min_clear":66.7,"armed":0,"fault":1,"requests":2609,"req_age_ms":18,"updates":67024,"missed":324,"mrm_n":1,"mrm":[817.8,300.2,148.7],"stop_mm":22.0,"zones":[[1000,500,200]]}
+Operator re-armed after Linux reboot!
+PASS: Bay reached after gate-kill + Linux panic + reboot + re-arm (1s)
+/data/velum/velum-safetyd.log:velum-safetyd: ARMED by the operator
+/data/velum/velum-safetyd.log:[  26.172 s] MRM: no command for 150.1 ms (last at 26.022 s), braking from (0.0,0.0) mm/s at (1825,492), clearance 174.6 mm; fault latched (MRM) until re-armed
+/data/velum/velum-safetyd.log:[  26.172 s] MRM: stopped and holding at (1825,492), 0.0 mm after braking began (0.0 ms), clearance 174.6 mm
+/data/velum/velum-safetyd.log:velum-safetyd: ARMED by the operator
+/data/velum/velum-safetyd.log:velum-safetyd: restored cart from the actuator register at (649,500), held (v = 0)
+/data/velum/velum-safetyd.log:velum-safetyd: ARMED by the operator
+/data/velum/velum-safetyd.log:[   4.897 s] MRM: no command for 150.4 ms (last at 4.746 s), braking from (104.6,-105.6) mm/s at (818,300), clearance 70.3 mm; fault latched (MRM) until re-armed
+/data/velum/velum-safetyd.log:[   5.195 s] MRM: stopped and holding at (833,285), 22.0 mm after braking began (298.0 ms), clearance 72.4 mm
+/data/velum/velum-safetyd.log:velum-safetyd: ARMED by the operator
+/data/velum/guest-console.log:planner: REACHED BAY at 9.69 s, cart (1822,490)
+=== TEST C1: Tampered actuator pose INSIDE keep-out zone (1000,500) -> fault latch + arm refused ===
+velum-safetyd: restored pose (1000.0,500.0) violates scene 'bay' bounds/zones: latching fault
+velum-safetyd: FAULT-LATCHED (invalid restored actuator pose); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: restored pose (1000.0,500.0) violates scene 'bay' bounds/zones: latching fault
+velum-safetyd: FAULT-LATCHED (invalid restored actuator pose); the operator arms with: echo arm > /dev/velum/operator
+PASS: operator arm refused on invalid restored pose (exit 1)
+velum-safetyd: arm refused: invalid or corrupt restored actuator pose
+=== TEST C2: Torn actuator snapshot (odd seq=7) -> fault latch + arm refused ===
+velum-safetyd: FAULT-LATCHED (invalid restored actuator pose); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: FAULT-LATCHED (invalid restored actuator pose); the operator arms with: echo arm > /dev/velum/operator
+PASS: operator arm refused on torn actuator snapshot (exit 1)
+velum-safetyd: arm refused: invalid or corrupt restored actuator pose
+=== TEST C3: Non-root operator running velum-safetyd fails closed on SCHED_FIFO ===
+exit=2
+velum-safetyd: QNX security policy in use (id 0xab5e800c, this process's type 29): arm and cart commands follow it
+dispatch_create: Operation not permitted
+
+========== 3) Direct torn-snapshot test D1 ==========
+=== TEST D1: Direct torn-actuator snapshot (odd seq=7) -> corrupt or torn + arm refused ===
+PASS: arm refused on torn actuator snapshot (exit 1)
+velum-safetyd: corrupt or torn actuator register /dev/shmem/velum-actuator: latching fault
+velum-safetyd: no QNX security policy loaded: root clients are allowed
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'bay' (1 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: FAULT-LATCHED (corrupt actuator register); the operator arms with: echo arm > /dev/velum/operator
+[   0.500 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.001 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: invalid or corrupt restored actuator pose
+[   1.501 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.001 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.502 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.002 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.503 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.003 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.504 s] MRM   pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+SUMMARY timing: ran 5.00 s, 4988 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 13, overruns (>10 ms) 0 active / 0 idle, max gap between updates 2.52 ms, max jitter 1522 us, max compute 12.5 us, log dropped 0
+SUMMARY safety: tracked no, gate requests 0, zone-corrected ticks 0, speed-capped ticks 0, path 0 mm, min clearance 150.0 mm, MRM episodes 0 (0 resumed), final MRM -1.0 ms after last command, stopped -1.0 ms / 0.0 mm after braking began, held 0.0 s, overspeed updates 0, active timing overruns 0, final pos (150,500)
+SAFETY RESULT: FAIL
+CRASH RESULT: NOT OBSERVED (commands were still arriving when the run ended)
+PASS: D1 torn-snapshot rejection verified live on QNX
+=== TEST D2: Clean 28s run with VELUM_TIMING_CSV + Linux guest + panic -> SAFETY PASS & CRASH PASS ===
+
+========== 4) VELUM_TIMING_CSV + clean shutdown test D2 ==========
+=== TEST D2: Clean 28s run with VELUM_TIMING_CSV + Linux guest + panic -> SAFETY PASS & CRASH PASS ===
+[  13.684 s] MRM: no command for 151.1 ms (last at 13.533 s), braking from (-8.5,-141.6) mm/s at (734,471), clearance 67.9 mm; fault latched (MRM) until re-armed
+[  13.969 s] MRM: stopped and holding at (733,451), 20.0 mm after braking began (284.5 ms), clearance 72.0 mm
+TIMING gap (us, 27857 ticks): p50 999.9  p95 1040.9  p99 1352.2  p99.9 2251.8  max 6902.5
+TIMING compute (us, 27857 ticks): p50 1.2  p95 2.8  p99 4.6  p99.9 16.7  max 75.7
+TIMING record: /dev/shmem/timing.csv (27857 ticks)
+SUMMARY timing: ran 28.00 s, 27857 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 137, overruns (>10 ms) 0 active / 0 idle, max gap between updates 6.90 ms, max jitter 5902 us, max compute 75.7 us, log dropped 0
+SUMMARY safety: tracked yes, gate requests 225, zone-corrected ticks 22, speed-capped ticks 0, path 624 mm, min clearance 67.2 mm, MRM episodes 1 (0 resumed), final MRM 151.1 ms after last command, stopped 284.5 ms / 20.0 mm after braking began, held 14.0 s, overspeed updates 0, active timing overruns 0, final pos (733,451)
+SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax, no active dt_max overruns)
+CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)
+27859 /dev/shmem/timing.csv
+# velum-safetyd per-tick timing: cycles_per_sec=2400185411 period_ns=1000000 kernel_tick_ns=1000000 ticks=27857 dropped=0
+tick,gap_ns,compute_ns
+0,1751366,6547
+1,1995429,1464
+PASS: D2 timing CSV + clean shutdown + off-loop logger + SAFETY/CRASH PASS verified live on QNX
+
+========== 5) Live dt_max overrun fault-latch test D3 ==========
+=== TEST D3: Live dt_max (>10 ms) overrun via slay -s STOP/CONT while armed -> fault latch + SAFETY FAIL ===
+[  11.605 s] MRM: update gap 62.76 ms exceeded dt_max (10 ms), braking from (117.6,0.0) mm/s at (458,500), clearance 342.3 mm; fault latched
+[  11.841 s] MRM: stopped and holding at (471,500), 13.8 mm after braking began (236.2 ms), clearance 328.5 mm
+SUMMARY timing: ran 28.00 s, 27719 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 265, overruns (>10 ms) 1 active / 0 idle, max gap between updates 62.76 ms, max jitter 61764 us, max compute 93.2 us, log dropped 0
+SUMMARY safety: tracked yes, gate requests 919, zone-corrected ticks 0, speed-capped ticks 0, path 321 mm, min clearance 150.0 mm, MRM episodes 1 (0 resumed), final MRM 68.0 ms after last command, stopped 236.2 ms / 13.8 mm after braking began, held 16.2 s, overspeed updates 0, active timing overruns 1, final pos (471,500)
+SAFETY RESULT: FAIL
+CRASH RESULT: NOT OBSERVED (commands were still arriving when the run ended)
+PASS: D3 live dt_max overrun latched MRM and failed SAFETY RESULT on QNX

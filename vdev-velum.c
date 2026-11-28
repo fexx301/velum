@@ -3,8 +3,9 @@
  * The guest stages a proposed velocity in CMD_VX / CMD_VY and writes COMMIT. The vdev
  * forwards it with devctl(DCMD_VELUM_REQUEST) (QNX message passing) to velum-safetyd at
  * /dev/velum/gate, bounded by a 10 ms kernel timeout (TimerTimeout), and latches the full
- * reply so every read sees one consistent answer. If the gate is unreachable or slow, it
- * answers out = (0, 0), VELUM_GATE_DOWN.
+ * reply so every read sees one consistent answer. If the gate is unreachable, TimerTimeout
+ * cannot be armed, or the call times out, it answers out = (0, 0), VELUM_GATE_DOWN.
+ * Reconnect open() runs on a dedicated background thread, never on the vCPU trap path.
  *
  * Register map (32-bit accesses only), offsets from the 'loc' base:
  *   0x00 CMD_VX   W   proposed velocity x, mm/s (signed)      (reads back the staged value)
@@ -32,6 +33,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,45 +60,112 @@
 #define GATE_RETRY_NS   100000000ull /* reconnect at most every 100 ms */
 
 struct velum_state {
+    pthread_mutex_t fd_mtx;
+    pthread_cond_t  recon_cv;
+    pthread_t       recon_tid;
+    int      sync_init;
+    int      recon_started;
+    int      stopping;
     int      gate_fd;
     int      open_errno;     /* errno of the last failed open (0: none yet) */
     int32_t  stage_vx, stage_vy;
     struct velum_req last;   /* latched reply */
-    uint32_t down;     /* requests answered GATE_DOWN */
+    uint32_t down;           /* requests answered GATE_DOWN */
     uint32_t open_tries;
-    uint64_t next_open_ns;
     uint64_t max_rtt_cycles;
 };
 
 static const char *const velum_options[] = { NULL };
 
-/* Forward one request to velum-safetyd; on any failure answer "stop". */
+static void *velum_recon_thread(void *arg)
+{
+    struct velum_state *st = arg;
+    int oldstate = 0;
+
+    pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &oldstate);
+    for (;;) {
+        pthread_mutex_lock(&st->fd_mtx);
+        while (!st->stopping && st->gate_fd >= 0)
+            pthread_cond_wait(&st->recon_cv, &st->fd_mtx);
+        if (st->stopping) {
+            pthread_mutex_unlock(&st->fd_mtx);
+            break;
+        }
+        st->open_tries++;
+        pthread_mutex_unlock(&st->fd_mtx);
+
+        /* Blocking open() happens strictly off the vCPU trap path (cancellable on teardown). */
+        pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, &oldstate);
+        int fd = open(VELUM_GATE_PATH, O_RDWR);
+        int err = fd < 0 ? errno : 0;
+        pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &oldstate);
+
+        pthread_mutex_lock(&st->fd_mtx);
+        if (st->stopping) {
+            if (fd >= 0) close(fd);
+            pthread_mutex_unlock(&st->fd_mtx);
+            break;
+        }
+        if (fd >= 0) {
+            if (st->gate_fd < 0) {
+                st->gate_fd = fd;
+                st->open_errno = 0;
+            } else {
+                close(fd);
+            }
+        } else {
+            st->open_errno = err;
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_nsec += (long)GATE_RETRY_NS;
+            if (ts.tv_nsec >= 1000000000L) { ts.tv_sec += 1; ts.tv_nsec -= 1000000000L; }
+            while (!st->stopping && st->gate_fd < 0) {
+                if (pthread_cond_timedwait(&st->recon_cv, &st->fd_mtx, &ts) == ETIMEDOUT) break;
+            }
+        }
+        pthread_mutex_unlock(&st->fd_mtx);
+    }
+    return NULL;
+}
+
+/* Forward one request to velum-safetyd; on any failure answer "stop". Never calls open() on the vCPU path. */
 static void velum_forward(vdev_t *vdp, struct velum_state *st)
 {
-    if (st->gate_fd < 0) {
-        /* The gate may start later or restart. Throttle reconnects: this runs in the vCPU
-         * trap path. shortcut: open() itself is unbounded if a hung gate accepts the
-         * connect; move reconnects to a vdev thread if that case matters. */
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        uint64_t now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
-        if (now >= st->next_open_ns) {
-            st->open_tries++;
-            st->gate_fd = open(VELUM_GATE_PATH, O_RDWR);
-            if (st->gate_fd < 0) { st->open_errno = errno; st->next_open_ns = now + GATE_RETRY_NS; }
-            else st->open_errno = 0;
+    int fd = -1, last_err = ENOENT;
+    uint32_t tries = 0;
+
+    if (st->sync_init) {
+        pthread_mutex_lock(&st->fd_mtx);
+        fd = st->gate_fd;
+        last_err = st->open_errno ? st->open_errno : ENOENT;
+        tries = st->open_tries;
+        pthread_mutex_unlock(&st->fd_mtx);
+    }
+
+    struct velum_req r = { .cmd_vx = st->stage_vx, .cmd_vy = st->stage_vy };
+    int rc = last_err;
+    if (fd >= 0) {
+        uint64_t t0 = ClockCycles(), to = GATE_TIMEOUT_NS;
+        if (TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL) == -1) {
+            rc = errno ? errno : ETIMEDOUT; /* fail closed: never send without an installed kernel timeout */
+        } else {
+            rc = devctl(fd, DCMD_VELUM_REQUEST, &r, sizeof r, NULL);
+            uint64_t rtt = ClockCycles() - t0;
+            if (rc == EOK && rtt > st->max_rtt_cycles) st->max_rtt_cycles = rtt;
+        }
+        if (rc != EOK) {
+            pthread_mutex_lock(&st->fd_mtx);
+            if (st->gate_fd == fd) {
+                close(fd);
+                st->gate_fd = -1;
+            }
+            st->open_errno = rc;
+            tries = st->open_tries;
+            pthread_cond_signal(&st->recon_cv);
+            pthread_mutex_unlock(&st->fd_mtx);
         }
     }
-    struct velum_req r = { .cmd_vx = st->stage_vx, .cmd_vy = st->stage_vy };
-    int rc = st->open_errno ? st->open_errno : ENOENT;   /* the real reason the last open failed */
-    if (st->gate_fd >= 0) {
-        uint64_t t0 = ClockCycles(), to = GATE_TIMEOUT_NS;
-        TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
-        rc = devctl(st->gate_fd, DCMD_VELUM_REQUEST, &r, sizeof r, NULL);
-        uint64_t rtt = ClockCycles() - t0;
-        if (rc == EOK && rtt > st->max_rtt_cycles) st->max_rtt_cycles = rtt;
-        if (rc != EOK) { close(st->gate_fd); st->gate_fd = -1; }
-    }
+
     if (rc == EOK) {
         st->last = r;
     } else {
@@ -107,7 +176,7 @@ static void velum_forward(vdev_t *vdp, struct velum_state *st)
         st->down++;
         if (st->down <= 3u || st->down % 100u == 0u)
             vdev_logf(QL_QVM_WARN, vdp, "velum: gate %s unavailable (%s): answering stop (#%u, %u reconnect attempts)",
-                      VELUM_GATE_PATH, strerror(rc), st->down, st->open_tries);
+                      VELUM_GATE_PATH, strerror(rc), st->down, tries);
     }
 }
 
@@ -124,11 +193,39 @@ static int velum_control(vdev_t *vdp, vdev_ctrl_options_t ctrl, const char *arg)
         vdp->v_block.length = VELUM_SIZE;
         break;
     case VDEV_CTRL_GUEST_CONFIGURED:
-        st->gate_fd = open(VELUM_GATE_PATH, O_RDWR);
-        st->open_errno = st->gate_fd < 0 ? errno : 0;
-        vdev_logf(QL_QVM_INFO, vdp, "velum: ready, base 0x%llx, gate %s %s",
-                  (unsigned long long)vdp->v_block.location, VELUM_GATE_PATH,
-                  st->gate_fd >= 0 ? "connected" : "not available yet (will answer stop)");
+        if (!st->sync_init) {
+            pthread_mutex_init(&st->fd_mtx, NULL);
+            pthread_cond_init(&st->recon_cv, NULL);
+            st->sync_init = 1;
+        }
+        if (!st->recon_started) {
+            if (pthread_create(&st->recon_tid, NULL, velum_recon_thread, st) == 0) {
+                st->recon_started = 1;
+            } else {
+                st->open_errno = errno ? errno : EAGAIN;
+                vdev_logf(QL_QVM_WARN, vdp, "velum: reconnect thread failed (%s): will answer stop", strerror(st->open_errno));
+            }
+        }
+        vdev_logf(QL_QVM_INFO, vdp, "velum: ready, base 0x%llx, gate %s (async reconnect active)",
+                  (unsigned long long)vdp->v_block.location, VELUM_GATE_PATH);
+        break;
+    case VDEV_CTRL_TERMINATE:
+        if (st->sync_init) {
+            pthread_mutex_lock(&st->fd_mtx);
+            st->stopping = 1;
+            if (st->gate_fd >= 0) { close(st->gate_fd); st->gate_fd = -1; }
+            pthread_cond_broadcast(&st->recon_cv);
+            int started = st->recon_started;
+            st->recon_started = 0;
+            pthread_mutex_unlock(&st->fd_mtx);
+            if (started) {
+                pthread_cancel(st->recon_tid);
+                pthread_join(st->recon_tid, NULL);
+            }
+            pthread_cond_destroy(&st->recon_cv);
+            pthread_mutex_destroy(&st->fd_mtx);
+            st->sync_init = 0;
+        }
         break;
     default:
         break;

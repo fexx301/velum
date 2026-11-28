@@ -11,7 +11,7 @@ The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trappe
 
 [MIT licensed](LICENSE). The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
 
-**[Interactive Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-11-24-nested-x86-vm-on-aws)** · **[Verify Without QNX](#verify-in-2-minutes-no-qnx-sdk-required)** · **[QNX 8.0 Traps Hit](#real-qnx-80-traps-we-hit-and-fixed)** · **[Security Policy](#qnx-security-policy)**
+**[Interactive Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-11-28-nested-x86-vm-on-aws)** · **[Verify Without QNX](#verify-in-2-minutes-no-qnx-sdk-required)** · **[QNX 8.0 Traps Hit](#real-qnx-80-traps-we-hit-and-fixed)** · **[Security Policy](#qnx-security-policy)**
 
 ## What sets VELUM apart
 
@@ -64,9 +64,10 @@ The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trappe
 | Seqlock shared memory (`/dev/shmem/velum-telemetry`) | [`velum_telemetry.h`](velum_telemetry.h), [`velum-telemetry.c`](velum-telemetry.c) | Live cockpit observation either blocks the 1 kHz real-time loop with syscalls/locks or delivers torn frames. |
 | `TraceEvent()` + `tracelogger` instrumented kernel | [`velum-safetyd.c`](velum-safetyd.c), [`tools/trace-excerpt.py`](tools/trace-excerpt.py), [`evidence/step7-trace-excerpt-2026-11-23.txt`](evidence/step7-trace-excerpt-2026-11-23.txt) | Kernel-level proof of `7.4 µs` operator `MsgSend` IPC and priority-40 `MRM` timer-pulse execution disappears. |
 
-## Results (2026-11-23 to 11-24, nested x86 VM on AWS)
+## Results (2026-11-23 to 11-28, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
+| Audit hardening (`step8b`) | Fresh-boot `tools/secpol-check.sh --disposable` passed **14/14 (`exit 0`)** with pinned QNX SSH host key. Live QNX checks verified: async `vdev` reconnect thread + checked `TimerTimeout`; off-loop lock-free logger (`27,857` ticks, `p50 1.2 µs` / `p99 4.6 µs` / `max 75.7 µs` compute, `log dropped 0`); seqlock actuator restore rejecting inside-zone `(1000,500)` and torn (`seq=7`) snapshots (refusing operator arm); live `62.76 ms` `dt_max` overrun (`SIGSTOP`/`SIGCONT`) latching MRM (`13.8 mm` stop) and failing `SAFETY RESULT`; clean disarm/timestamp before `VELUM_TIMING_CSV` output | [`step8b-audit-hardening`](evidence/step8b-audit-hardening-2026-11-28.log) |
 | Enforcing QNX security policy | On a fresh boot of the secure image, only the `operator` login (UID 1007, its own key, read from read-only `/system`, public key only) can arm. A root login can't arm, switch to the operator's type, `su` to it, send cart commands, start an impostor gate, or swap the gate's binary or the operator's key (`/system` is read-only and can't be remounted). The guest drives; the cockpit runs every action under the policy | [`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), [`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log), [`step8a-secpol-operator`](evidence/step8a-secpol-operator-2026-11-24.log) |
 | Boot-to-demo image (SLM) | From a cold boot, QNX's System Launch Monitor starts the gate (DISARMED) and the Linux guest, and nothing moves until the operator arms. In one take: the gate is killed while the cart moves (velum answers stop; SLM restarts the gate, which restores the cart, DISARMED), then the operator re-arms. Linux is crashed while passing the zone at ~149 mm/s: the cart stops in 22.0 mm and the gate fault-latches (MRM). SLM relaunches Linux, the cart stays held until re-armed, then it finishes at the bay | [`step6-boot-demo-final`](evidence/step6-boot-demo-final-2026-11-23.log) |
 | Gate killed mid-route | velum fails closed (GATE_DOWN, stop) and reconnects; the restarted gate restores the cart and comes up DISARMED until re-armed | [`step6-gate-kill`](evidence/step6-gate-kill-2026-11-23.log) |
@@ -212,7 +213,7 @@ Checked on a fresh boot ([`tools/secpol-check.sh`](tools/secpol-check.sh), [`ste
 To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519 -f ~/.ssh/velum_operator`), then run `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`. The cockpit for it: `--operator-remote "<ssh chain to ... -i ~/.ssh/velum_operator -o IdentitiesOnly=yes operator@...>"`. With no policy loaded (the dev-host runs), root is allowed as before.
 
 **Limits:**
-- The `/dev/shmem` files (the simulated actuator register, 0600, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give them their own UIDs.
+- The `/dev/shmem` files (the simulated actuator register, 0600 seqlock validated against scene bounds/zones on restore, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give each service its own UID and back actuator state with a hardware controller or dedicated `secpol`-isolated driver.
 - Linux's kernel and initrd stay on `/data`, where a root login could replace them; the guest is untrusted by design, and the gate checks whatever it sends.
 - The operator's private key sits on the dev host, unencrypted so the cockpit can use it. Whoever holds that file can arm, as with any SSH key; a deployment would keep it on a hardware token.
 - Policy images are built with a private copy of mkqnximage (`~/.cache/velum-mkqnximage`) whose templates change two things:
@@ -231,9 +232,8 @@ To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519
 ## Known limits
 - At this nesting depth (AWS Nitro → KVM → QNX qvm → guest), stock qvm crashes when a guest starts networking, with or without velum. Guests run without networking (`pci=off`, plus the clock options in the qvm config).
 - The vdev defaults to `0xc0000000` (configurable via `VELUM_BASE` / `velum.base=`), because `0xe0000000` is taken in the x86 guest layout. In the dev-host `run-scenario.sh` setup the kernel and initrd load from `/dev/shmem`, because that host image's data partition is small; the boot-to-demo image loads them from `/data/velum`.
-- Not yet run on ARM (the aarch64 builds compile) or on real hardware, and there are no hardware timing claims.
-- If a hung gate accepts the connect, `open()` in the vdev's reconnect path is unbounded (documented in the code).
-- While the gate is down, the simulated cart simply holds its last position (restored with v = 0). A real actuator would need its own brake-on-lost-heartbeat for that.
+- Not yet run on ARM (the aarch64 builds compile with `-Werror`) or on real hardware, and there are no hardware timing claims.
+- While the gate is down, the simulated cart simply holds its last position (restored with v = 0 after seqlock and scene-clearance checks). A real actuator needs an independent hardware watchdog / brake-on-lost-heartbeat covering the 15–19 ms restart window.
 - The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain.
 - The comparison table is host simulation on the same core (1 ms plant, 10 ms planner, fixed timing); the QNX runs are single runs in a noisy VM.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.
