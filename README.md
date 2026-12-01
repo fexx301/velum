@@ -5,19 +5,52 @@
 
 # VELUM (QNX Global Hackathon 2026)
 
-VELUM lets an untrusted Linux planner, here a small neural network, drive a machine, and keeps it safe.
+VELUM lets an untrusted Linux AI planner drive a robot or clinical delivery platform while QNX 8.0 keeps it safe.
 
-The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trapped by a custom virtual device (`vdev-velum`) and goes, by QNX message passing, to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine. It corrects unsafe commands with a control barrier function (CBF), tells the planner what it changed and why, and brakes to a safe stop if Linux goes silent or crashes.
+The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends is trapped by a custom virtual device (`vdev-velum.so`) and forwarded over QNX message passing to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine: it bends unsafe commands around keep-out zones with a 1 kHz control barrier function (CBF), tells the planner what it changed and why, and brakes to a fault-latched stop if Linux freezes, attacks, or kernel-panics.
 
-[MIT licensed](LICENSE). The machine is a simulated 2-D cart. All timing figures come from a nested VM and are not hardware claims.
+| | |
+|---|---|
+| **Track & Bonus** | **Robotics and Medical** · **Best Use of QNX-specific Technologies** |
+| **Target Domain** | Mixed-criticality autonomous mobile robots (AMRs) & hospital/clinical delivery platforms |
+| **QNX 8.0 Stack** | Custom Hypervisor MMIO `vdev` (`vdev-velum.so`), `devctl` + `10 ms` `TimerTimeout`, `1 kHz` `SCHED_FIFO` 40 loop, `SLM`, enforcing `secpol`, seqlock shared memory, `TraceEvent` / `tracelogger` |
+| **Targets & License** | `x86_64` live on QNX Hypervisor 8.0 · `aarch64le` cross-compiled (`-Werror`) · [MIT License](LICENSE) |
+| **Verified Results** | `0 / 1,000` zone breaches (`50/50` vs `33/50` tight pass) · `15–19 ms` SLM restart · `22 mm` panic stop · `14/14` fresh-boot `secpol` checks (`exit 0`) |
+| **Honest Scope** | Simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS (not hardware timing claims) |
 
-**[Interactive Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-11-28-nested-x86-vm-on-aws)** · **[Verify Without QNX](#verify-in-2-minutes-no-qnx-sdk-required)** · **[QNX 8.0 Traps Hit](#real-qnx-80-traps-we-hit-and-fixed)** · **[Security Policy](#qnx-security-policy)**
+**[Interactive Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-11-28-nested-x86-vm-on-aws)** · **[QNX 8.0 Traps Hit](#real-qnx-80-traps-we-hit-and-fixed)** · **[Security Policy](#qnx-security-policy)**
 
 ## What sets VELUM apart
 
 1. **Keeps the machine moving instead of e-stopping.** Across 1,000 benchmark runs (`0` zone breaches), VELUM completes **50/50** tight-pass runs where a conventional stop-and-replan layer stalls out (**33/50**).
 2. **Survives Linux panics and gate kills automatically.** A Linux kernel panic at `149 mm/s` brakes in **22 mm** and fault-latches (`MRM`) across a full guest reboot; killing `velum-safetyd` fails closed immediately and SLM restores it in **15–19 ms**.
 3. **Kernel-enforced QNX `secpol` blocks even root.** Only the dedicated `operator` login (`UID 1007`, public key on read-only `/system`) can arm; **14/14** fresh-boot policy checks block root from arming, `su`, `settypeid`, spoofing the gate, or remounting `/system`.
+
+## Verify instantly (no QNX SDK required)
+
+Everything below runs in 30 seconds to 2 minutes on macOS or Linux with just a browser, `cc`, and standard-library `python3`:
+
+1. **Interactive side-by-side comparison (15 s, browser only):** Open **[fexx301.github.io/velum](https://fexx301.github.io/velum/)** (or [`cockpit/compare.html`](cockpit/compare.html) locally) to watch the identical planner on stop-and-replan (`205 stops`, never arrives) vs VELUM (`17.4 s`, `0` stops).
+2. **1.14M-step hostile safety property & actuator restore self-check (~2 s):**
+   ```bash
+   cc -O2 test_core.c -lm && ./a.out
+   # expected:
+   # property: 1143355 steps over 300 episodes of hostile commands (zones and walls), min clearance 3.226 mm
+   # velum_core: all checks pass
+   ```
+3. **Reproduce the 1,000-run benchmark table (~3 s):**
+   ```bash
+   cc -O2 bench.c -lm && ./a.out
+   # expected: 0 zone entries across all 1,000 runs; tight offset pass:
+   # | offset | stop-and-replan | 33/50 | 15.60 | 30.70 | 14.87 | ...
+   # | offset | VELUM network   | 50/50 | 12.79 | 12.79 |  0.00 | ...
+   ```
+4. **Replay a recorded live QNX 8.0 run in the cockpit (~25 s at `1.5×`, zero dependencies):**
+   ```bash
+   python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz --speed 1.5
+   # open http://127.0.0.1:8077/ (labelled REPLAY; shows gate kill, restart/standby hold,
+   # re-arm, Linux panic MRM stop, reboot hold in MRM, post-reboot re-arm, and bay arrival)
+   ```
 
 ## See it run
 
@@ -47,6 +80,14 @@ The planner runs in a QNX Hypervisor 8.0 guest. Every command it sends is trappe
     </picture>
   </a>
 </p>
+
+```text
+Linux Guest (untrusted AI planner)
+  ──MMIO CMD_VX/CMD_VY/COMMIT──▶ vdev-velum.so (QNX Hypervisor 8.0 custom vdev)
+  ──devctl (10 ms TimerTimeout)─▶ velum-safetyd (1 kHz SCHED_FIFO 40 CBF + MRM, SLM + enforcing secpol)
+  ◀──atomic reply (allowed velocity, verdict, binding constraint, h, outward normal, true cart pose)──
+  └── seqlock /dev/shmem/velum-telemetry + TraceEvent() markers ──▶ Cockpit / tracelogger
+```
 
 - **Safety rule.** For each circular keep-out zone and each arena wall, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the exact Euclidean projection of the request onto {n·u ≥ −α·h for every constraint, |u| ≤ v_max}. If the gate is unreachable, the vdev answers "stop".
 - **Operator arm (latched).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate fault-latches (mode MRM, verdict DISARMED): every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
@@ -102,25 +143,6 @@ In QNX, end to end, the network threads the offset pass to the bay ([`step5-qnx-
 
 Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap > 1.5 ms) range from 10 to 59 per 70 s in the step 3 and 4 scenario runs, but reached 719 in the 80 s faults run (with ssh injections running alongside). The max gap between updates was 2.2 to 5.5 ms in these runs (6.4 ms earlier). Max compute per tick is usually 25 to 90 µs, with one 1,074 µs tick in the faults run, likely VM preemption. None of this is a hardware claim. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
 
-## Verify in 2 minutes (no QNX SDK required)
-
-Everything below runs on macOS or Linux with just a browser, `cc`, and standard-library `python3`:
-
-1. **Interactive side-by-side comparison (15 s):** Open **[fexx301.github.io/velum](https://fexx301.github.io/velum/)** (or [`cockpit/compare.html`](cockpit/compare.html) locally) to watch the identical planner on stop-and-replan (`205 stops`, never arrives) vs VELUM (`17.4 s`).
-2. **Recorded live QNX 8.0 cockpit replay (30 s):**
-   ```bash
-   python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz
-   # open http://127.0.0.1:8077/ (labelled REPLAY; inspect hijack, 15 ms gate restart, and 22 mm panic stop)
-   ```
-3. **1.14M-step hostile safety property test (~2 s):**
-   ```bash
-   cc -O2 test_core.c -lm && ./a.out
-   ```
-4. **Reproduce the 1,000-run benchmark table (~3 s):**
-   ```bash
-   cc -O2 bench.c -lm && ./a.out
-   ```
-
 ## Real QNX 8.0 traps we hit and fixed
 
 - **`mkqnximage` default user password bypassed key-only arming.** Our `secpol` audit found `operator`/`operator` still accepted password SSH logins and armed the gate. Fixed by locking `Match User operator` to `AuthenticationMethods publickey`, disabling password/kbd-interactive auth, setting a random password, and pinning the operator key to read-only `/system/etc/ssh/authorized_keys.operator` ([`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), [`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log)).
@@ -140,7 +162,7 @@ Everything below runs on macOS or Linux with just a browser, `cc`, and standard-
 - [`cockpit/`](cockpit/): live view ([`server.py`](cockpit/server.py), [`index.html`](cockpit/index.html)) and standalone side-by-side opener ([`compare.html`](cockpit/compare.html), [`opener-data.js`](cockpit/opener-data.js)).
 - [`velum_telemetry.h`](velum_telemetry.h), [`velum-telemetry.c`](velum-telemetry.c): telemetry block (seqlock) and its JSON-lines reader. [`tools/trace-excerpt.py`](tools/trace-excerpt.py): kernel-trace excerpt around VELUM's markers.
 - [`run/`](run/): QEMU launcher ([`run-host.sh`](run/run-host.sh)), guest init ([`linux-initramfs-init.sh`](run/linux-initramfs-init.sh), `velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors ([`velum-supervise.sh`](run/velum-supervise.sh), [`velum-guest-supervise.sh`](run/velum-guest-supervise.sh)), schedules ([`arm.txt`](run/arm.txt), [`faults.txt`](run/faults.txt), [`gatekill.txt`](run/gatekill.txt), [`recover.txt`](run/recover.txt)), [`demo/`](run/demo/) (boot image), qvm config ([`linux-velum.qvmconf`](run/linux-velum.qvmconf)), [`run-scenario.sh`](run/run-scenario.sh) (with an optional fault schedule, e.g. `run/faults.txt`).
-- [`evidence/`](evidence/): logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 8a). `step3-*` is superseded by `step3b-*`.
+- [`evidence/`](evidence/): logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 8b). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```bash
@@ -171,8 +193,8 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 python3 cockpit/server.py --remote "ssh -i KEY ubuntu@DEV_HOST ssh -p 2222 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/velum_known_hosts root@127.0.0.1"
 # pass --allow-faults to enable the demo fault buttons (kill-gate, crash, hijack); open the #token=... URL it prints
 # or, with no QNX at all, replay recorded telemetry (labelled REPLAY, controls off, no token needed):
-python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz
-# open http://127.0.0.1:8077/
+python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz --speed 1.5
+# open http://127.0.0.1:8077/ (omit --speed 1.5 for 1× real time; without --console, the right pane shows timestamped events from the recorded QNX telemetry)
 ```
 The server uses only the Python standard library, binds to 127.0.0.1, requires same-origin + per-run operator token + CSRF session verification on live actions (with fault buttons gated behind `--allow-faults`), and runs only its fixed list of actions. Pins on the trail mark where Linux was lost (and at what speed), where the cart stopped (stopping distance and clearance, measured by the 1 kHz loop, not the browser), and where the gate restarted. When QNX trims a request, a wedge shows how far it bent the command and a bar marks its limit. A gate restart is too quick to see, so the cockpit holds a "Gate restarted" notice with the measured downtime: 15 ms from the old gate's last update to the new gate's first, which matches SLM's own log ([`step7-cockpit-gate-restart`](evidence/step7-cockpit-gate-restart-2026-11-24.log)).
 

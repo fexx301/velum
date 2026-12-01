@@ -23,20 +23,24 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
-.app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100vh; padding: 26px 30px 28px; gap: 20px; }
-main { display: flex; flex-direction: column; justify-content: center; gap: 30px; min-height: 0; }
-header { display: flex; align-items: center; justify-content: space-between; }
-.title { display: flex; align-items: center; gap: 18px; }
-.title img { height: 26px; }
-.title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); }
-.right { display: flex; align-items: center; gap: 12px; }
-.badge { font: 500 12px var(--mono); letter-spacing: 0.08em; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); }
-.speed { color: var(--linux); border-color: oklch(78% 0.15 60 / 0.4); opacity: 0; transition: opacity 200ms var(--ease); }
-.speed.on { opacity: 1; }
-.key { display: flex; gap: 18px; margin-right: 10px; font-size: 15px; color: var(--ink-2); }
-.key i { display: inline-block; width: 26px; vertical-align: middle; margin-right: 8px; border-top: 3px solid var(--drive); border-radius: 2px; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100vh; padding: 24px 28px 26px; gap: 18px; }
+main { display: flex; flex-direction: column; justify-content: center; gap: 30px; min-height: 0; min-width: 0; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.title { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.title img { height: 24px; flex: none; }
+.title h1 { margin: 0; font-size: clamp(14px, 1.15vw, 19px); font-weight: 600; letter-spacing: -0.01em; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.right { display: flex; align-items: center; gap: 8px; flex: none; }
+.badge { font: 500 12px var(--mono); letter-spacing: 0.05em; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+.ctl { font: 500 12px var(--mono); letter-spacing: 0.04em; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; transition: background-color 140ms var(--ease); }
+.ctl:hover { background: oklch(23% 0.012 260); }
+.ctl:focus-visible { outline: 2px solid var(--linux); outline-offset: 2px; }
+.speed { color: var(--linux); border-color: oklch(78% 0.15 60 / 0.4); display: none; }
+.speed.on { display: inline-block; }
+.key { display: flex; gap: 12px; margin-right: 2px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.key span { white-space: nowrap; }
+.key i { display: inline-block; width: 20px; vertical-align: middle; margin-right: 6px; border-top: 3px solid var(--drive); border-radius: 2px; }
 .key i.ask { border-top: 3px dashed var(--linux); }
-.clock { font: 500 20px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+.clock { font: 500 18px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; min-width: 66px; text-align: right; white-space: nowrap; }
 
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; min-height: 0; align-content: center; }
 .panel { display: flex; flex-direction: column; gap: 14px; min-height: 0; justify-content: center; }
@@ -66,7 +70,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 <div class="app">
   <header>
     <div class="title"><img src="../assets/velum-header.svg" alt="VELUM"><h1>Same start, same speed limits. Only the safety layer differs.</h1></div>
-    <div class="right"><span class="key"><span><i class="ask"></i>Planner asks</span><span><i></i>Safety layer allows</span></span><span class="badge speed" id="speed">×4</span><span class="badge">SIMULATION · same safety code as the QNX gate</span><span class="clock" id="clock">0.0 s</span></div>
+    <div class="right"><span class="key"><span><i class="ask"></i>Planner asks</span><span><i></i>Safety layer allows</span></span><span class="badge speed" id="speed">×4</span><span class="badge">SIMULATION · QNX CBF core</span><button class="ctl" id="btn-play" type="button" title="Play or pause (Space)">Pause</button><button class="ctl" id="btn-restart" type="button" title="Restart (R)">Restart</button><span class="clock" id="clock">0.0 s</span></div>
   </header>
   <main>
   <div class="pair">
@@ -196,7 +200,11 @@ function render() {
   $("c-estop").textContent = isFinite(ce) ? ce.toFixed(0) + " mm" : "–";
   $("c-velum").textContent = isFinite(cv) ? cv.toFixed(0) + " mm" : "–";
   $("verdict").classList.toggle("on", t >= END);
+  $("btn-play").textContent = playing ? "Pause" : (t >= END ? "Replay" : "Play");
 }
+
+function togglePlay() { if (t >= END) t = 0; playing = !playing; }
+function restart() { t = 0; playing = true; }
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -204,9 +212,11 @@ function frame(now) {
   if (playing) { t = Math.min(END, t + dt * (t >= SWITCH ? FAST : 1)); if (t >= END) playing = false; }
   render();
 }
+$("btn-play").addEventListener("click", () => { togglePlay(); $("btn-play").blur(); });
+$("btn-restart").addEventListener("click", () => { restart(); $("btn-restart").blur(); });
 addEventListener("keydown", e => {
-  if (e.key === " ") { e.preventDefault(); if (t >= END) t = 0; playing = !playing; }
-  if (e.key.toLowerCase() === "r") { t = 0; playing = true; }
+  if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  if (e.key.toLowerCase() === "r") { restart(); }
 });
 requestAnimationFrame(n => { last = n; frame(n); });
 setTimeout(() => { playing = true; }, 1000);                              // a beat on the start, then go

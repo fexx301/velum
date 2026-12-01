@@ -243,6 +243,8 @@ def make_handler(cfg, auth_token):
                     "stale_ms": cfg.stale_ms,
                     "allow_faults": bool(cfg.allow_faults),
                     "auth_required": not bool(cfg.replay),
+                    "has_console": bool(cfg.console) if cfg.replay else True,
+                    "speed": cfg.speed if cfg.replay else 1.0,
                 }),
             ))
             for line in list(backlog):

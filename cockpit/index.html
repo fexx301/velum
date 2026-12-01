@@ -82,6 +82,7 @@ button .sw { width: 7px; height: 7px; border-radius: 50%; }
 button.q .sw { background: var(--stop); }
 button.l .sw { background: var(--linux); }
 .toast { margin-left: auto; padding-right: 8px; font: 14px var(--mono); color: var(--stop); }
+.toast.info { color: var(--ink-3); }
 
 .linux { background: linear-gradient(180deg, oklch(78% 0.15 60 / 0.035), transparent 40%); }
 .log { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
@@ -194,7 +195,7 @@ button.l .sw { background: var(--linux); }
 
   <section class="pane linux" aria-label="Linux">
     <header>
-      <div class="mark"><span class="dot"></span><b>LINUX</b><span>untrusted AI driver · speeds in mm/s</span></div>
+      <div class="mark"><span class="dot"></span><b id="pane-title">LINUX</b><span id="pane-sub">untrusted AI driver · speeds in mm/s</span></div>
     </header>
     <div class="log" id="log"></div>
   </section>
@@ -232,7 +233,7 @@ function onTel(raw) {
   const now = performance.now();
   let restarted = false;
   if (raw.updates !== undefined) {                                      // raw frame: a heartbeat merged below would carry stale counters
-    if (prevT && raw.t < prevT - 0.5) { prevUpd = prevT = 0; trail = []; pins = []; disp.x = null; seenMrm = 0; }  // replay wrap or QNX rebooted
+    if (prevT && raw.t < prevT - 0.5) { prevUpd = prevT = 0; trail = []; pins = []; disp.x = null; seenMrm = 0; if (!isLive && !hasConsole) resetReplayLog(); }  // replay wrap or QNX rebooted
     if (raw.gate_up) {
       if (prevT && raw.updates < prevUpd) {                             // a new gate counts its updates from zero
         restartMs = Math.max(1, ((raw.t - raw.updates / 1000) - prevT) * 1000); restartedUntil = now + 6000; seenMrm = 0; restarted = true;
@@ -244,6 +245,7 @@ function onTel(raw) {
   tel = t; lastAt = now;
   if (t.gate_up && t.mode === "TRACK" && (t.reason & 2) && t.active >= 0) steerUntil = now + 500;
   if (t.x === undefined) return;
+  if (!isLive && !hasConsole) logReplayTel(t, restarted, restartMs);
   if (restarted) pins.push({ k: "restart", x: t.x, y: t.y, ms: restartMs });
   if (t.gate_up && t.mrm_n > seenMrm) {                                 // exact braking start and speed from the 1 kHz loop
     seenMrm = t.mrm_n;
@@ -469,8 +471,8 @@ function plain(line) {
   return null;                                                         // boot chatter and debug lines
 }
 let lastKey = "", lastRow = null, repeats = 1;
-function onCon(line) {
-  const p = plain(line); if (!p) return;
+function pushLog(p) {
+  if (!p) return;
   const key = (p.html || p.text) + "|" + (p.tag ? p.tag[0] : "");
   if (p.t && key === lastKey && lastRow) {                            // same message again: one row, with a count
     repeats++;
@@ -490,8 +492,75 @@ function onCon(line) {
   log.appendChild(d); lastRow = d;
   while (log.childElementCount > 120) log.firstChild.remove();
 }
+function onCon(line) { pushLog(plain(line)); }
 
-let authToken = "", csrfToken = "", isLive = false, allowFaults = false, authed = false;
+const rlog = { t0: null, gateUp: null, mode: null, mrmStopped: false, mrmRebootNoted: false, moved: false, bayReached: false, lastCmdT: -9, steering: false };
+function resetReplayLog() {
+  rlog.t0 = null; rlog.gateUp = null; rlog.mode = null; rlog.mrmStopped = false;
+  rlog.mrmRebootNoted = false; rlog.moved = false; rlog.bayReached = false; rlog.lastCmdT = -9; rlog.steering = false;
+  log.textContent = ""; lastKey = ""; lastRow = null; repeats = 1;
+}
+function logReplayTel(t, restarted, restartMsVal) {
+  if (rlog.t0 === null) {
+    rlog.t0 = t.t;
+    pushLog({ t: "0.0", cls: "event", text: "QNX 8.0 telemetry replay started", tag: ["replay", ""] });
+  }
+  const rt = Math.max(0, t.t - rlog.t0).toFixed(1);
+  const v = Math.hypot(t.vx || 0, t.vy || 0);
+  if (v >= 5) rlog.moved = true;
+  const nearBay = Math.hypot(t.x - BAY[0], t.y - BAY[1]) <= 40;
+
+  if (rlog.gateUp !== false && !t.gate_up) {
+    pushLog({ t: rt, cls: "bad", text: "Gate killed · vdev stops", tag: ["offline", "bad"] });
+  }
+  if (restarted) {
+    pushLog({ t: rt, cls: "event", text: `Gate back (${secs(restartMsVal).join(" ")}) · Standby`, tag: ["restored", "steer"] });
+  }
+  if (t.gate_up) {
+    if (t.mode === "TRACK" && rlog.mode !== "TRACK") {
+      rlog.mrmStopped = false; rlog.mrmRebootNoted = false;
+      pushLog({ t: rt, cls: "ok", text: rlog.mode === null ? "Gate armed · 1 kHz CBF active" : "Operator armed · driving", tag: [rlog.mode === null ? "driving" : "armed", ""] });
+    } else if (t.mode === "DISARMED" && rlog.mode !== "DISARMED" && !restarted) {
+      pushLog({ t: rt, cls: "event", text: "Gate disarmed · Standby", tag: ["standby", ""] });
+    } else if (t.mode === "MRM" && rlog.mode !== "MRM") {
+      rlog.mrmStopped = v < 1; rlog.mrmRebootNoted = false;
+      if (rlog.bayReached || nearBay) {
+        pushLog({ t: rt, cls: "event", text: "Planner exited at bay · latched", tag: ["latched", ""] });
+      } else {
+        pushLog({ t: rt, cls: "bad", text: `Linux silent at ${v.toFixed(0)} mm/s · braking`, tag: ["MRM", "bad"] });
+      }
+    }
+    if (t.mode === "MRM" && !(rlog.bayReached || nearBay)) {
+      if (!rlog.mrmStopped && v < 1) {
+        rlog.mrmStopped = true;
+        pushLog({ t: rt, cls: "event", text: `Stopped · held ${t.clear.toFixed(0)} mm clear`, tag: ["stopped", ""] });
+      }
+      if (!rlog.mrmRebootNoted && t.req_age_ms >= 0 && t.req_age_ms <= staleMs) {
+        rlog.mrmRebootNoted = true;
+        pushLog({ t: rt, cls: "bad", text: "Linux back · held until re-arm", tag: ["held", "bad"] });
+      }
+    }
+    if (!rlog.bayReached && rlog.moved && nearBay && v < 1) {
+      rlog.bayReached = true;
+      pushLog({ t: rt, cls: "ok", text: `Reached the bay (${t.clear.toFixed(0)} mm clear)`, tag: ["arrived", ""] });
+    }
+    const steering = t.mode === "TRACK" && (t.reason & 2) && t.active >= 0;
+    if (steering && !rlog.steering) {
+      pushLog({ t: rt, cls: "event", text: `QNX bending request (${t.clear.toFixed(0)} mm clear)`, tag: ["bent", "steer"] });
+    }
+    rlog.steering = steering;
+    const heard = t.req_age_ms >= 0 && t.req_age_ms <= staleMs;
+    if (heard && t.req && t.out && Math.hypot(t.req[0], t.req[1]) >= 1 && t.t - rlog.lastCmdT >= 1.2) {
+      rlog.lastCmdT = t.t;
+      const tag = t.mode !== "TRACK" ? ["held", ""] : (t.reason & 2) ? ["bent", "steer"] : (t.reason & 1) ? ["capped", "steer"] : null;
+      pushLog({ t: rt, html: `asks ${dir(t.req[0], t.req[1])}<span class="arrow">·</span>gets ${dir(t.out[0], t.out[1])}`, tag });
+    }
+    rlog.mode = t.mode;
+  }
+  rlog.gateUp = !!t.gate_up;
+}
+
+let authToken = "", csrfToken = "", isLive = false, allowFaults = false, authed = false, hasConsole = true, replaySpeed = 1.0;
 {
   const hm = location.hash.match(/(?:^#|&)token=([^&]+)/);
   if (hm) {
@@ -540,8 +609,23 @@ es.addEventListener("cfg", e => {
   const c = JSON.parse(e.data); staleMs = c.stale_ms;
   isLive = c.source === "live";
   allowFaults = !!c.allow_faults;
-  $("source").textContent = isLive ? "LIVE · QNX 8.0" : "REPLAY";
+  hasConsole = c.has_console !== false;
+  replaySpeed = c.speed || 1;
+  $("source").textContent = isLive ? "LIVE · QNX 8.0" : (replaySpeed !== 1 ? `REPLAY · ${replaySpeed}×` : "REPLAY");
   $("source").className = "badge " + c.source;
+  if (!isLive && !hasConsole) {
+    $("pane-title").textContent = "TELEMETRY";
+    $("pane-sub").textContent = "recorded QNX 8.0 events · mm/s";
+  } else {
+    $("pane-title").textContent = "LINUX";
+    $("pane-sub").textContent = "untrusted AI driver · speeds in mm/s";
+  }
+  if (!isLive) {
+    $("toast").className = "toast info";
+    $("toast").textContent = "Replay · read-only";
+  } else {
+    $("toast").className = "toast";
+  }
   syncControls();
   if (isLive) authenticate();
 });
