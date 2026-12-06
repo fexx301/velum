@@ -1,7 +1,9 @@
 /*
- * Telemetry block published by velum-safetyd for the cockpit, in POSIX shared memory
- * (/dev/shmem/velum-telemetry). The 1 kHz loop writes it with plain stores (no syscalls);
- * readers take a consistent copy with the seqlock: seq is odd while a write is in progress.
+ * Telemetry block published by velum-safetyd for the cockpit in QNX 8.0 anonymous shared memory
+ * (SHM_ANON, granted per-PID as a read-only NOFD handle via DCMD_VELUM_TELEM_HANDLE on
+ * /dev/velum/telemetry and mapped with mmap_handle() — no /dev/shmem/velum-telemetry path exists).
+ * The 1 kHz loop writes it with plain stores (no syscalls); readers take a consistent copy with
+ * the seqlock: seq is odd while a write is in progress.
  */
 #ifndef VELUM_TELEMETRY_H
 #define VELUM_TELEMETRY_H

@@ -133,6 +133,7 @@ button.l .sw { background: var(--linux); }
     <div class="toolbar">
       <div class="seg" id="maps" role="group" aria-label="Map">
         <button data-map="bay" class="on">bay</button>
+        <button data-map="dynamic">dynamic</button>
         <button data-map="offset">offset</button>
         <button data-map="narrow">narrow</button>
         <button data-map="blocked">blocked</button>
@@ -443,6 +444,9 @@ function step1ms() {
     }
   }
 
+  if (mapName === "dynamic" && sc.zones.length >= 2 && !(drag && drag.kind === "zone" && drag.idx === 1)) {
+    VC.velumZonePatrol(sc.zones[1], VC.VELUM_DYNAMIC_YMIN, VC.VELUM_DYNAMIC_YMAX, VC.VELUM_DYNAMIC_VMAX, simMs / 1000.0, 0.0);
+  }
   const c = VC.velumClearance(p, sc);
   if (c < minClear) minClear = c;
   const lt = trail[trail.length - 1];
@@ -493,7 +497,7 @@ stageEl.addEventListener("pointerdown", ev => {
       pushLog({ t: tStr(), cls: "event", text: "Can't spawn a zone directly on top of the cart", tag: ["scene", ""] });
       return;
     }
-    sc.zones.push({ cx: ax, cy: ay, r });
+    sc.zones.push({ cx: ax, cy: ay, r, vx: 0, vy: 0 });
     arrived = false;
     pushLog({ t: tStr(), cls: "event", text: `Added keep-out zone at (${ax.toFixed(0)}, ${ay.toFixed(0)})`, tag: ["scene", ""] });
   }
@@ -610,8 +614,10 @@ function draw(st, dt) {
     g.strokeStyle = alpha(C.stop, 0.19); g.lineWidth = 1.1;
     for (let d = -2 * R; d < 2 * R; d += 10) { g.beginPath(); g.moveTo(X(z.cx) + d - R, Y(z.cy) + R); g.lineTo(X(z.cx) + d + R, Y(z.cy) - R); g.stroke(); }
     g.restore();
-    g.strokeStyle = alpha(C.stop, active ? 1.0 : 0.85); g.lineWidth = active ? 2.8 : 2; g.beginPath(); g.arc(X(z.cx), Y(z.cy), R, 0, 7); g.stroke();
-    text("KEEP OUT", X(z.cx), Y(z.cy) + 4, alpha(C.stop, 0.92), "600 12px " + SANS, 0.16);
+    const moving = mapName === "dynamic" && i === 1 && (Math.abs(z.vx || 0) + Math.abs(z.vy || 0)) > 0.1;
+    g.strokeStyle = alpha(moving ? C.linux : C.stop, active ? 1.0 : 0.88); g.lineWidth = active ? 2.8 : 2; g.beginPath(); g.arc(X(z.cx), Y(z.cy), R, 0, 7); g.stroke();
+    text(moving ? "MOVING HUMAN" : "KEEP OUT", X(z.cx), Y(z.cy) + 4, alpha(moving ? C.linux : C.stop, 0.95), "600 12px " + SANS, 0.14);
+    if (moving) arrow(X(z.cx), Y(z.cy), (z.vx || 0) * 1.4 * s, -(z.vy || 0) * 1.4 * s, C.linux, false);
   }
   g.restore();
 

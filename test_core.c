@@ -30,7 +30,7 @@ int main(void)
 
     /* ---- 2-D CBF filter ---- */
     const struct velum_params k = { .vmax = 200.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
-    struct velum_scene none = { .nzones = 0 }, one = { .nzones = 1, .z = { { 1000.0, 500.0, 200.0 } } };
+    struct velum_scene none = { .nzones = 0 }, one = { .nzones = 1, .z = { { 1000.0, 500.0, 200.0, 0.0, 0.0 } } };
     struct velum_plant2 c = { 100.0, 500.0, 0.0, 0.0, VM_TRACK };
     struct velum_filter_out f = velum_filter(&c, &none, &k, 300.0, 0.0);      /* no zones: only the speed cap */
     assert(f.verdict == VELUM_PROJECTED && f.reason == VELUM_R_SPEED && fabs(f.ux - 200.0) < 1e-9 && fabs(f.uy) < 1e-9);
@@ -80,7 +80,7 @@ int main(void)
     /* Property: random, often hostile commands, random update gaps up to dt_max, plant with
      * the acceleration limit. The cart must never enter a zone. */
     /* Two zones plus the 2000 x 1300 arena walls; commands also aim at the walls. */
-    struct velum_scene two = { .nzones = 2, .z = { { 1000.0, 500.0, 200.0 }, { 1000.0, 1050.0, 150.0 } },
+    struct velum_scene two = { .nzones = 2, .z = { { 1000.0, 500.0, 200.0, 0.0, 0.0 }, { 1000.0, 1050.0, 150.0, 0.0, 0.0 } },
                                .nwalls = 4, .w = { { 1, 0, 0 }, { -1, 0, -2000 }, { 0, 1, 0 }, { 0, -1, -1300 } } };
     double worst = INFINITY;
     long steps = 0;
@@ -129,6 +129,54 @@ int main(void)
     assert(velum_actuator_read(&act, &rx, &ry) == -1);
     act.seq = 4u; act.magic = 0xDEADBEEFu;                                     /* tampered/corrupt magic */
     assert(velum_actuator_read(&act, &rx, &ry) == -1);
+
+    /* Dynamic / moving keep-out zone: zone moves toward stationary cart at 80 mm/s, so even a
+     * zero-velocity request must actively retreat to preserve safety (n . u >= n . v_z - alpha*h). */
+    struct velum_scene dyn_one = { .nzones = 1, .z = { { 1000.0, 500.0, 200.0, -80.0, 0.0 } } };
+    struct velum_plant2 wait_c = { 795.0, 500.0, 0.0, 0.0, VM_TRACK };         /* 5 mm from edge; zone moving left at 80 mm/s */
+    f = velum_filter(&wait_c, &dyn_one, &k, 0.0, 0.0);
+    assert((f.reason & VELUM_R_ZONE) && f.active == 0 && f.ux < -50.0);        /* actively retreats left away from oncoming zone */
+
+    /* Dynamic property: 100 episodes of hostile commands + smoothly patrolling human obstacle
+     * (65 mm/s peak, bounded turnaround accel) with random update gaps up to dt_max. */
+    double dyn_worst = INFINITY;
+    long dyn_steps = 0;
+    for (int ep = 0; ep < 100; ep++) {
+        double phase = 6.283185307179586 * rnd();
+        struct velum_scene dsc = {
+            .nzones = 2,
+            .z = { { 1000.0, 820.0, 140.0, 0.0, 0.0 }, { 920.0, 380.0, 130.0, 0.0, 0.0 } },
+            .nwalls = 4,
+            .w = { { 1, 0, 0 }, { -1, 0, -2000 }, { 0, 1, 0 }, { 0, -1, -1000 } }
+        };
+        velum_zone_patrol(&dsc.z[1], 240.0, 520.0, 65.0, 0.0, phase);
+        double qx = 120.0 + 350.0 * rnd(), qy = 200.0 + 600.0 * rnd();
+        struct velum_plant2 q = { qx, qy, 0.0, 0.0, VM_TRACK };
+        if (velum_clearance(&q, &dsc) < 60.0) continue;
+        double t = 0.0, next_cmd = 0.0, rx = 0.0, ry = 0.0;
+        while (t < 15.0) {
+            if (t >= next_cmd) {
+                double tx = rnd() < 0.65 ? dsc.z[1].cx : dsc.z[0].cx;
+                double ty = rnd() < 0.65 ? dsc.z[1].cy : dsc.z[0].cy;
+                double dx = tx - q.x, dy = ty - q.y, d = sqrt(dx * dx + dy * dy) + 1e-9;
+                double sp = 400.0 * rnd();
+                rx = sp * dx / d + 80.0 * (rnd() - 0.5);
+                ry = sp * dy / d + 80.0 * (rnd() - 0.5);
+                next_cmd = t + 0.05;
+            }
+            double dt_s = 0.0005 + (k.dt_max - 0.0005) * rnd();
+            struct velum_filter_out g = velum_filter(&q, &dsc, &k, rx, ry);
+            velum_step2(&q, g.ux, g.uy, 1, k.amax, dt_s);
+            t += dt_s;
+            velum_zone_patrol(&dsc.z[1], 240.0, 520.0, 65.0, t, phase);
+            dyn_steps++;
+            double cl = velum_clearance(&q, &dsc);
+            if (cl < dyn_worst) dyn_worst = cl;
+            assert(sqrt(q.vx * q.vx + q.vy * q.vy) <= k.vmax + 1e-6);
+        }
+    }
+    printf("dynamic: %ld steps over 100 hostile moving-obstacle episodes (65 mm/s), min clearance %.3f mm\n", dyn_steps, dyn_worst);
+    assert(dyn_worst >= 0.0);
 
     puts("velum_core: all checks pass");
     return 0;

@@ -38,7 +38,7 @@ enum velum_mode { VM_TRACK = 0, VM_MRM = 1, VM_DISARMED = 2 };
 #define VELUM_MAX_ZONES 8
 #define VELUM_MAX_WALLS 4
 #define VELUM_MAX_CONS  (VELUM_MAX_ZONES + VELUM_MAX_WALLS)
-struct velum_zone { double cx, cy, r; };                  /* circular keep-out zone, mm */
+struct velum_zone { double cx, cy, r; double vx, vy; };   /* circular keep-out zone, mm & mm/s (vx=vy=0 static) */
 struct velum_wall { double nx, ny, c; };                  /* allowed side: nx*x + ny*y >= c (unit normal) */
 struct velum_scene {
     int nzones; struct velum_zone z[VELUM_MAX_ZONES];
@@ -64,16 +64,30 @@ struct velum_filter_out {
     double gx, gy;      /* its outward unit normal: the refusal direction (nearest zone if none binds) */
 };
 
-/* Barrier for one zone: distance to its boundary minus braking distance at the current
- * approach speed minus the inter-sample margin. Writes the outward unit normal. */
+/* Barrier for one zone (static or moving): distance to boundary minus relative braking
+ * distance minus inter-sample margin (vmax + |v_zone|)*dt_max. Writes outward unit normal. */
 static inline double velum_barrier(const struct velum_plant2 *p, const struct velum_zone *z,
                                    const struct velum_params *k, double *nx, double *ny)
 {
     double dx = p->x - z->cx, dy = p->y - z->cy, dist = sqrt(dx * dx + dy * dy);
     if (dist < 1e-9) { *nx = 1.0; *ny = 0.0; } else { *nx = dx / dist; *ny = dy / dist; }
-    double approach = -(*nx * p->vx + *ny * p->vy);
+    double rvx = p->vx - z->vx, rvy = p->vy - z->vy;
+    double approach = -(*nx * rvx + *ny * rvy);
     if (approach < 0.0) approach = 0.0;
-    return (dist - z->r) - approach * approach / (2.0 * k->amax) - k->vmax * k->dt_max;
+    double zsp = (z->vx != 0.0 || z->vy != 0.0) ? sqrt(z->vx * z->vx + z->vy * z->vy) : 0.0;
+    return (dist - z->r) - approach * approach / (2.0 * k->amax) - (k->vmax + zsp) * k->dt_max;
+}
+
+/* Smooth, bounded-acceleration sinusoidal patrol between [y_min, y_max] with peak speed vmax_z.
+ * Peak acceleration is vmax_z^2 / (0.5*(y_max - y_min)) << amax, avoiding unphysical infinite-jerk flips. */
+static inline void velum_zone_patrol(struct velum_zone *z, double y_min, double y_max,
+                                     double vmax_z, double t_s, double phase)
+{
+    double mid = 0.5 * (y_min + y_max), amp = 0.5 * (y_max - y_min);
+    if (amp < 1e-6) { z->cy = mid; z->vy = 0.0; return; }
+    double w = vmax_z / amp;
+    z->cy = mid + amp * sin(w * t_s + phase);
+    z->vy = amp * w * cos(w * t_s + phase);
 }
 
 /* Barrier for one wall (half-plane), same form as a zone: distance minus braking minus margin. */
@@ -98,9 +112,15 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
     int nw = sc->nwalls < VELUM_MAX_WALLS ? sc->nwalls : VELUM_MAX_WALLS;
     int n = nz + nw, nearest = -1;
     for (int i = 0; i < n; i++) {
-        if (i < nz) h[i] = velum_barrier(p, &sc->z[i], k, &an[i][0], &an[i][1]);
-        else { const struct velum_wall *w = &sc->w[i - nz]; h[i] = velum_wall_barrier(p, w, k); an[i][0] = w->nx; an[i][1] = w->ny; }
-        b[i] = -k->alpha * h[i];
+        if (i < nz) {
+            h[i] = velum_barrier(p, &sc->z[i], k, &an[i][0], &an[i][1]);
+            b[i] = (an[i][0] * sc->z[i].vx + an[i][1] * sc->z[i].vy) - k->alpha * h[i];
+        } else {
+            const struct velum_wall *w = &sc->w[i - nz];
+            h[i] = velum_wall_barrier(p, w, k);
+            an[i][0] = w->nx; an[i][1] = w->ny;
+            b[i] = -k->alpha * h[i];
+        }
         if (nearest < 0 || h[i] < h[nearest]) nearest = i;
     }
     const double eps = 1e-6, V = k->vmax, rs = sqrt(rx * rx + ry * ry);

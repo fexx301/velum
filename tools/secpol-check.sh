@@ -3,8 +3,8 @@
 # Exits 0 only if every executed policy assertion passes; exits 1 on any unexpected allow/deny or SSH error.
 # Run while the planner is up (fresh boot, before the cart reaches the bay), so 'arm' has fresh commands to accept.
 # Usage:
-#   tools/secpol-check.sh --disposable    # run all 14 checks (check 13 temporarily modifies /data/home/operator/.ssh/authorized_keys)
-#   tools/secpol-check.sh --no-mutating   # run the 13 non-mutating checks only (skips check 13)
+#   tools/secpol-check.sh --disposable    # run all 18 checks (check 17 temporarily modifies /data/home/operator/.ssh/authorized_keys)
+#   tools/secpol-check.sh --no-mutating   # run the 17 non-mutating checks only (skips check 17)
 # Environment:
 #   OPERATOR_KEY (default ~/.ssh/velum_operator), ROOT_KEY (default ~/.ssh/id_ed25519)
 #   PROBE_BIN    (default ~/velum/x86_64/velum-gate-probe)
@@ -19,8 +19,8 @@ case "${1:-}" in
   --no-mutating) MODE="no-mutating" ;;
   *)
     echo "usage: $0 --disposable | --no-mutating" >&2
-    echo "  --disposable   run all 14 checks on a disposable VM image (check 13 temporarily plants a key in /data)" >&2
-    echo "  --no-mutating  run the 13 checks that do not modify operator's /data/home/.ssh/authorized_keys" >&2
+    echo "  --disposable   run all 18 checks on a disposable VM image (check 17 temporarily plants a key in /data)" >&2
+    echo "  --no-mutating  run the 17 checks that do not modify operator's /data/home/.ssh/authorized_keys" >&2
     exit 2 ;;
 esac
 
@@ -155,8 +155,8 @@ assert_refused "4. a root login starts a second gate (impostor)" "refused before
   'dispatch_create:.*Operation not permitted|resmgr_attach.*(Operation not permitted|Permission denied)' 'gate .* up' \
   "${ROOT[@]}" '/system/velum/velum-safetyd 3 150 150 500 bay'
 
-assert_refused "5. the operator login sends a cart command" "refused by velum-safetyd's own policy check (velum:request)" \
-  'cart command: refused' 'cart command: answered' \
+assert_refused "5. the operator login sends a cart command" "refused by velum-safetyd's policy check (velum:request)" \
+  '(open /dev/velum/gate|cart command): refused' 'cart command: answered' \
   "${OPER[@]}" '/data/home/operator/velum-gate-probe'
 
 assert_accepted "6. the operator login arms" "accepted (uid=1007)" \
@@ -185,16 +185,36 @@ assert_refused "11. root su's to the operator" "refused (root may not switch to 
   '' 'accepted|not found|No such file' \
   "${ROOT[@]}" 'su operator -c "echo arm > /dev/velum/operator && echo accepted" </dev/null'
 
+assert_accepted "12. velum-safetyd runs as non-root UID 1008 and serves anonymous SHM_ANON telemetry (no /dev/shmem/velum-telemetry)" \
+  "uid=1008, actuator owned by 1008:1008 0600, and no named telemetry file" \
+  'log_uid=1008.*act_meta=-rw-------:1008:1008.*telem_path=absent' \
+  "${ROOT[@]}" 'lu=$(grep -o "uid 1008" /data/velum/velum-safetyd.log | tail -1 | awk "{print \$2}"); am=$(ls -ln /dev/shmem/velum-actuator | awk "{print \$1\":\"\$3\":\"\$4}"); t=present; [ ! -e /dev/shmem/velum-telemetry ] && t=absent; echo "log_uid=${lu} act_meta=${am} telem_path=${t}"'
+
+assert_refused "13. root attempts to shrink keep-out zone 0 live" "refused by velum:arm policy check" \
+  'Operation not permitted|Permission denied' '^resized$' \
+  "${ROOT[@]}" 'echo "zone 0 100" > /dev/velum/operator && echo resized'
+
+assert_accepted "14. operator resizes keep-out zone 0 live (reflected in sealed telemetry)" \
+  "telemetry reflects updated radius 180 mm" \
+  '"zones":\[\[1000,500,180\]\]' \
+  "${OPER[@]}" 'echo "zone 0 180" > /dev/velum/operator && /data/velum/velum-telemetry 10 0.3 | tail -1'
+"${OPER[@]}" 'echo "zone 0 200" > /dev/velum/operator' >/dev/null 2>&1 || true
+
+assert_refused "15. root attempts to kill velum-safetyd (isolated non-root UID 1008 under secpol)" \
+  "refused (Operation not permitted)" \
+  'Operation not permitted|Permission denied' '^killed$' \
+  "${ROOT[@]}" 'slay -f velum-safetyd && echo killed'
+
 echo "### gate log (policy lines)"
-"${ROOT[@]}" 'grep -E "DENIED|ARMED by" /data/velum/velum-safetyd.log | tail -4' | sed 's/^/    /' || true
+"${ROOT[@]}" 'grep -E "DENIED|ARMED by|updated zone" /data/velum/velum-safetyd.log | tail -6' | sed 's/^/    /' || true
 
 # --- deliberate failed logins (last) ---
-assert_ssh_denied "12. root's key logs in as the operator" "refused (the operator has its own key)" \
+assert_ssh_denied "16. root's key logs in as the operator" "refused (the operator has its own key)" \
   'Permission denied' \
   "${ROOTKEY_AS_OPER[@]}" 'echo logged-in'
 
 if [ "$MODE" = "disposable" ]; then
-  echo "### 13. root plants its key in the operator's home, then logs in as the operator"
+  echo "### 17. root plants its key in the operator's home, then logs in as the operator"
   echo "    expect: planted, but the login is refused (sshd reads the operator's key only from /system)"
   plant_out=$("${ROOT[@]}" 'mkdir -p /data/home/operator/.ssh && ( [ ! -f /data/home/operator/.ssh/authorized_keys ] || cp /data/home/operator/.ssh/authorized_keys /dev/shmem/ak.bak ) && cat /data/home/root/.ssh/authorized_keys >> /data/home/operator/.ssh/authorized_keys && echo "planted root key in /data/home/operator/.ssh/authorized_keys"' 2>&1)
   plant_rc=$?
@@ -217,13 +237,13 @@ if [ "$MODE" = "disposable" ]; then
     fi
   fi
 else
-  echo "### 13. root plants its key in the operator's home (--no-mutating: skipped)"
+  echo "### 17. root plants its key in the operator's home (--no-mutating: skipped)"
 fi
 
 ASKPASS_FILE=$(mktemp)
 printf '#!/bin/sh\necho operator\n' > "$ASKPASS_FILE"
 chmod +x "$ASKPASS_FILE"
-assert_ssh_denied "14. the operator logs in with a password (mkqnximage's default would be the user name)" "refused: publickey only" \
+assert_ssh_denied "18. the operator logs in with a password (mkqnximage's default would be the user name)" "refused: publickey only" \
   'Permission denied' \
   env SSH_ASKPASS="$ASKPASS_FILE" SSH_ASKPASS_REQUIRE=force DISPLAY=x setsid -w "$SSH_BIN" -p 2222 "${SSHO[@]}" -o PubkeyAuthentication=no \
     -o PreferredAuthentications=keyboard-interactive,password -o NumberOfPasswordPrompts=1 operator@127.0.0.1 'echo logged-in'

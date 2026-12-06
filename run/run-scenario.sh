@@ -37,8 +37,8 @@ if [[ ! "$SECS" =~ ^[1-9][0-9]*$ ]]; then
   echo "error: safetyd_seconds must be a positive integer, got '$SECS'" >&2; exit 2
 fi
 case "$MAP" in
-  open|bay|narrow|offset|blocked) ;;
-  *) echo "error: invalid map '$MAP' (expected open|bay|narrow|offset|blocked)" >&2; exit 2 ;;
+  open|bay|narrow|offset|blocked|dynamic) ;;
+  *) echo "error: invalid map '$MAP' (expected open|bay|narrow|offset|blocked|dynamic)" >&2; exit 2 ;;
 esac
 
 # Parse and validate the entire schedule file as data before running anything remotely.

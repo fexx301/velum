@@ -1,0 +1,37 @@
+---> LINUX GUEST UP: Linux 7.0.0-1021-aws, scenario recover, vdev 0xc0000000, faults /dev/ttyS1
+linux guest: velum ready at 0xc0000000
+velum: cmd (42,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #1, max round trip 171.5 us
+ok   cmd (   42,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (300,0) -> gate allows (0,0) verdict 4 reason 1 active -1 h 149 mm, cart (150,500) #2, max round trip 171.5 us
+ok   cmd (  300,    0) -> out (    0,    0) DISARMED  reason 1 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (0,-300) -> gate allows (0,0) verdict 4 reason 1 active -1 h 149 mm, cart (150,500) #3, max round trip 171.5 us
+ok   cmd (    0, -300) -> out (    0,    0) DISARMED  reason 1 active -1 h 149 mm, cart (150,500) mode 2
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #4, max round trip 171.5 us
+ok   cmd (    0,    0) -> out (    0,    0) DISARMED  reason 0 active -1 h 149 mm, cart (150,500) mode 2
+LINUX RESULT: PASS (gate DISARMED: every command trapped by velum and answered stop by QNX)
+---> LINUX TEST EXIT 0
+velum: cmd (0,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #5, max round trip 171.5 us
+planner: fault channel /dev/ttyS1 open
+planner (ai): bay (1850,500), cruise 150 mm/s, cart at (150,500)
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #6, max round trip 171.5 us
+planner:   0.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #7, max round trip 171.5 us
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #8, max round trip 171.5 us
+planner:   1.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   2.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+velum: cmd (149,0) -> gate allows (0,0) verdict 4 reason 0 active -1 h 149 mm, cart (150,500) #200, max round trip 171.5 us
+planner:   3.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   4.1 s cart (  209, 500) asked (  150,   -0) -> allowed (  149,    0) PASS      h   207 mm
+planner:   5.1 s cart (  465, 500) asked (  150,   -0) -> allowed (  149,    0) PASS      h   301 mm
+velum: cmd (149,0) -> gate allows (149,0) verdict 0 reason 0 active -1 h 236 mm, cart (530,500) #400, max round trip 216.9 us
+planner:   6.1 s cart (  723, 501) asked (  150,    0) -> allowed (  149,    0) PASS      h    67 mm
+planner:   7.1 s cart (  962, 557) asked (  150,   -6) -> allowed (  149,   -5) PASS      h   117 mm
+velum: cmd (149,-10) -> gate allows (149,-10) verdict 0 reason 0 active -1 h 195 mm, cart (1191,543) #600, max round trip 216.9 us
+planner:   8.1 s cart ( 1221, 541) asked (  150,  -11) -> allowed (  149,  -11) PASS      h   214 mm
+planner:   9.1 s cart ( 1478, 524) asked (  150,  -10) -> allowed (  149,  -10) PASS      h   421 mm
+planner:  10.1 s cart ( 1733, 507) asked (  120,   -8) -> allowed (  119,   -7) PASS      h   251 mm
+velum: cmd (46,-2) -> gate allows (46,-2) verdict 0 reason 0 active -1 h 191 mm, cart (1805,503) #800, max round trip 216.9 us
+planner: REACHED BAY at 10.87 s, cart (1821,502)
+planner:  11.1 s cart ( 1825, 502) asked (    0,    0) -> allowed (    0,    0) PASS      h   173 mm
+planner: done (ai): 889 commands, 0 refused by QNX (zone), min binding h none, bay reached
+---> planner finished; idling

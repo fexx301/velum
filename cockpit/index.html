@@ -284,7 +284,19 @@ function draw(t, st, dt) {
   for (let x = 100; x < AW; x += 100) for (let y = 100; y < AH; y += 100) { g.beginPath(); g.arc(X(x), Y(y), 1.1, 0, 7); g.fill(); }
   g.strokeStyle = alpha(C.ink, 0.16); g.lineWidth = 1.5; g.beginPath(); g.roundRect(X(0), Y(AH), AW * s, AH * s, 10); g.stroke();
 
-  for (const [zx, zy, r] of (t && t.zones) || []) {                      // keep-out zone
+  if (t && t.map === "dynamic") {                                        // patrol corridor hint for moving zone
+    g.save();
+    g.setLineDash([5, 6]); g.strokeStyle = alpha(C.stop, 0.34); g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(X(920), Y(240)); g.lineTo(X(920), Y(520)); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = alpha(C.stop, 0.45);
+    g.beginPath(); g.arc(X(920), Y(240), 3, 0, 7); g.arc(X(920), Y(520), 3, 0, 7); g.fill();
+    g.restore();
+  }
+  const zones = (t && t.zones) || [];
+  for (let zi = 0; zi < zones.length; zi++) {                            // keep-out zone
+    const [zx, zy, r] = zones[zi];
+    const moving = t && t.map === "dynamic" && zi === 1;
     const R = r * s, gr = g.createRadialGradient(X(zx), Y(zy), R * 0.2, X(zx), Y(zy), R + 34);
     gr.addColorStop(0, alpha(C.stop, 0.16)); gr.addColorStop(R / (R + 34), alpha(C.stop, 0.08)); gr.addColorStop(1, alpha(C.stop, 0));
     g.fillStyle = gr; g.beginPath(); g.arc(X(zx), Y(zy), R + 34, 0, 7); g.fill();
@@ -293,7 +305,7 @@ function draw(t, st, dt) {
     for (let d = -2 * R; d < 2 * R; d += 11) { g.beginPath(); g.moveTo(X(zx) + d - R, Y(zy) + R); g.lineTo(X(zx) + d + R, Y(zy) - R); g.stroke(); }
     g.restore();
     g.strokeStyle = alpha(C.stop, 0.85); g.lineWidth = 2; g.beginPath(); g.arc(X(zx), Y(zy), R, 0, 7); g.stroke();
-    text("KEEP OUT", X(zx), Y(zy) + 5, alpha(C.stop, 0.95), "600 13px " + SANS, 0.18);
+    text(moving ? "MOVING" : "KEEP OUT", X(zx), Y(zy) + 5, alpha(C.stop, 0.95), "600 13px " + SANS, 0.18);
   }
 
   for (const [r, a] of [[30, 0.25], [18, 0.5], [6, 0.9]]) {               // bay target

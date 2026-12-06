@@ -3,7 +3,7 @@
 <SLM:component name="velum-safetyd">
   <SLM:depend state="stateless">root-fs</SLM:depend>
   <SLM:command>/system/velum/velum-safetyd</SLM:command>   <!-- read-only: root can't swap it -->
-  <SLM:args>86400 150 150 500 bay 1007</SLM:args>   <!-- operator node owned by the operator login (UID 1007) -->
+  <SLM:args>86400 150 150 500 bay 1007 1008</SLM:args>   <!-- operator UID 1007, non-root velumgate UID 1008 -->
   <SLM:type>velum_gate_t</SLM:type>
   <SLM:stdout iomode="a">/data/velum/velum-safetyd.log</SLM:stdout>
   <SLM:stderr iomode="a">/data/velum/velum-safetyd.log</SLM:stderr>

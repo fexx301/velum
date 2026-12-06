@@ -68,6 +68,7 @@ class slm {
 class velum {
     arm
     request
+    telemetry
 };
 
 # === Rules for type console_t ============
@@ -494,6 +495,7 @@ allow user_operator_t self:ability {
 };
 allow user_operator_t velum_gate_t:velum {
     arm
+    telemetry
 };
 
 # === Rules for type user_root_t ============
@@ -505,16 +507,24 @@ allow user_root_t self:ability {
     pgrp
     map_fixed
     xprocess_query:20-22,24-25,29-30,33-34,37-38,43-44,48
-    channel_connect:slogger2_t,devb_t,pipe_t,devc_pty_t,io_sock_t
+    channel_connect:slogger2_t,devb_t,pipe_t,devc_pty_t,io_sock_t,velum_gate_t
     network/jailroot
+};
+allow user_root_t velum_gate_t:velum {
+    telemetry
 };
 
 # === Rules for type velum_gate_t ============
 allow_attach velum_gate_t {
     /dev/velum/gate
     /dev/velum/operator
+    /dev/velum/telemetry
 };
 allow velum_gate_t self:ability {
+    nonroot
+    setuid:1008
+    setgid:1008
+    priority:1-63
     pathspace
     prot_exec
     map_fixed
@@ -587,6 +597,8 @@ allow velum_guest_t__run velum_gate_t:velum {
 # VELUM (hand-added, one of two mount_point lines): the operator login (UID 1007, type user_operator_t) owns the
 # operator node; velum-safetyd attaches it with secpol_resmgr_attach, so this rule sets its owner and mode.
 mount_point 1007:1007 { u::rw } /dev/velum/operator;
-# VELUM (hand-added): the gate node is open at the Unix layer; who may reach it is the kernel channel rules above,
-# and what they may do is velum-safetyd's per-message check (velum:request / velum:arm).
+# VELUM (hand-added): the gate node is open at the Unix layer; who may reach it is decided by velum:request
+# (enforced on both open() and devctl()).
 mount_point 0:0 { u::rw g::rw o::rw } /dev/velum/gate;
+# VELUM (hand-added): read-only sealed SHM_ANON telemetry handle dispenser; gated by velum:telemetry.
+mount_point 0:0 { u::r g::r o::r } /dev/velum/telemetry;

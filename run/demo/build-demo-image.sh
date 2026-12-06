@@ -28,7 +28,8 @@ if [ "$SECPOL" != no ]; then
 import sys
 p = sys.argv[1]; s = open(p).read()
 start = s.index("etc/ssh/sshd_config={"); end = s.index("\n}", start)
-s = s[:end] + ("\nMatch User operator\n\tAuthorizedKeysFile /system/etc/ssh/authorized_keys.operator"
+s = s[:end] + ("\nDenyUsers velumgate"
+               "\nMatch User operator\n\tAuthorizedKeysFile /system/etc/ssh/authorized_keys.operator"
                "\n\tAuthenticationMethods publickey\n\tKbdInteractiveAuthentication no\n\tPasswordAuthentication no") + s[end:]
 open(p, "w").write(s)
 PY
@@ -40,9 +41,9 @@ PY
   MKQ="$PRIV/mkqnximage"
 fi
 SEC_OPTS=(--secpol="$SECPOL")
-# The operator gets a random password, never stored or shown (mkqnximage otherwise sets it to the user name), and
-# sshd accepts only its key anyway.
-[ "$SECPOL" != no ] && SEC_OPTS+=(--users=root:qnxuser:user1:user2:user3:user4:user5:user6:operator/$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 32))
+# The operator (UID 1007) and non-root gate service user velumgate (UID 1008) both get discarded random passwords;
+# sshd accepts only operator's key on /system and denies SSH logins for velumgate completely.
+[ "$SECPOL" != no ] && SEC_OPTS+=(--users=root:qnxuser:user1:user2:user3:user4:user5:user6:operator/$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 32):velumgate/$(head -c 48 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 32))
 [ "$POLICY" != none ] && SEC_OPTS+=(--policy="$(cd "$(dirname "$POLICY")" && pwd)/$(basename "$POLICY")")
 mkdir -p "$IMG"; cd "$IMG"
 set +u; source "${QNX_SDP_ENV:-$HOME/qnx800-hv/qnxsdp-env.sh}" >/dev/null; set -u

@@ -39,19 +39,23 @@
     ];
   }
 
+  const VELUM_DYNAMIC_YMIN = 240.0;
+  const VELUM_DYNAMIC_YMAX = 520.0;
+  const VELUM_DYNAMIC_VMAX = 65.0;
+
   function velumMap(name) {
     const walls = makeWalls();
     if (name === "open") {
-      return { zones: [{ cx: 1000, cy: 870, r: 100 }], walls };
+      return { zones: [{ cx: 1000, cy: 870, r: 100, vx: 0, vy: 0 }], walls };
     }
     if (name === "bay") {
-      return { zones: [{ cx: 1000, cy: 500, r: 200 }], walls };
+      return { zones: [{ cx: 1000, cy: 500, r: 200, vx: 0, vy: 0 }], walls };
     }
     if (name === "narrow") {
       return {
         zones: [
-          { cx: 1000, cy: 290, r: 150 },
-          { cx: 1000, cy: 710, r: 150 },
+          { cx: 1000, cy: 290, r: 150, vx: 0, vy: 0 },
+          { cx: 1000, cy: 710, r: 150, vx: 0, vy: 0 },
         ],
         walls,
       };
@@ -59,18 +63,40 @@
     if (name === "offset") {
       return {
         zones: [
-          { cx: 1000, cy: 90, r: 150 },
-          { cx: 1000, cy: 660, r: 300 },
+          { cx: 1000, cy: 90, r: 150, vx: 0, vy: 0 },
+          { cx: 1000, cy: 660, r: 300, vx: 0, vy: 0 },
         ],
         walls,
       };
     }
     if (name === "blocked") {
       const zones = [];
-      for (let i = 0; i < 4; i++) zones.push({ cx: 1000, cy: 100 + 250 * i, r: 160 });
+      for (let i = 0; i < 4; i++) zones.push({ cx: 1000, cy: 100 + 250 * i, r: 160, vx: 0, vy: 0 });
       return { zones, walls };
     }
+    if (name === "dynamic") {
+      return {
+        zones: [
+          { cx: 1000, cy: 820, r: 140, vx: 0, vy: 0 },
+          { cx: 920, cy: 380, r: 130, vx: 0, vy: VELUM_DYNAMIC_VMAX },
+        ],
+        walls,
+      };
+    }
     throw new Error("unknown map: " + name);
+  }
+
+  function velumZonePatrol(z, yMin, yMax, vmaxZ, tS, phase) {
+    const mid = 0.5 * (yMin + yMax);
+    const amp = 0.5 * (yMax - yMin);
+    if (amp < 1e-6) {
+      z.cy = mid;
+      z.vy = 0.0;
+      return;
+    }
+    const w = vmaxZ / amp;
+    z.cy = mid + amp * Math.sin(w * tS + phase);
+    z.vy = amp * w * Math.cos(w * tS + phase);
   }
 
   function velumBarrier(p, z, k) {
@@ -85,9 +111,14 @@
       nx = dx / dist;
       ny = dy / dist;
     }
-    let approach = -(nx * p.vx + ny * p.vy);
+    const zvx = z.vx || 0.0;
+    const zvy = z.vy || 0.0;
+    const rvx = p.vx - zvx;
+    const rvy = p.vy - zvy;
+    let approach = -(nx * rvx + ny * rvy);
     if (approach < 0.0) approach = 0.0;
-    const h = (dist - z.r) - (approach * approach) / (2.0 * k.amax) - k.vmax * k.dt_max;
+    const zsp = zvx !== 0.0 || zvy !== 0.0 ? Math.sqrt(zvx * zvx + zvy * zvy) : 0.0;
+    const h = (dist - z.r) - (approach * approach) / (2.0 * k.amax) - (k.vmax + zsp) * k.dt_max;
     return { h, nx, ny };
   }
 
@@ -119,17 +150,19 @@
     let nearest = -1;
     for (let i = 0; i < n; i++) {
       if (i < nz) {
-        const res = velumBarrier(p, sc.zones[i], k);
+        const z = sc.zones[i];
+        const res = velumBarrier(p, z, k);
         h[i] = res.h;
         anx[i] = res.nx;
         any[i] = res.ny;
+        b[i] = anx[i] * (z.vx || 0.0) + any[i] * (z.vy || 0.0) - k.alpha * h[i];
       } else {
         const w = sc.walls[i - nz];
         h[i] = velumWallBarrier(p, w, k);
         anx[i] = w.nx;
         any[i] = w.ny;
+        b[i] = -k.alpha * h[i];
       }
-      b[i] = -k.alpha * h[i];
       if (nearest < 0 || h[i] < h[nearest]) nearest = i;
     }
 
@@ -495,9 +528,13 @@
     VELUM_R_SPEED,
     VELUM_R_ZONE,
     VELUM_MAX_ZONES,
+    VELUM_DYNAMIC_YMIN,
+    VELUM_DYNAMIC_YMAX,
+    VELUM_DYNAMIC_VMAX,
     DEFAULT_PARAMS,
     VP_NET,
     velumMap,
+    velumZonePatrol,
     velumBarrier,
     velumWallBarrier,
     velumFilter,

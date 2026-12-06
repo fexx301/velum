@@ -13,18 +13,18 @@ The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends
 |---|---|
 | **Track & Bonus** | **Robotics and Medical** · **Best Use of QNX-specific Technologies** |
 | **Target Domain** | Mixed-criticality autonomous mobile robots (AMRs) & hospital/clinical delivery platforms |
-| **QNX 8.0 Stack** | Custom Hypervisor MMIO `vdev` (`vdev-velum.so`), `devctl` + `10 ms` `TimerTimeout`, `1 kHz` `SCHED_FIFO` 40 loop, `SLM`, enforcing `secpol`, seqlock shared memory, `TraceEvent` / `tracelogger` |
+| **QNX 8.0 Stack** | Custom Hypervisor MMIO `vdev` (`vdev-velum.so`), `devctl` + `10 ms` `TimerTimeout`, `1 kHz` `SCHED_FIFO` 40 loop, `SLM`, enforcing `secpol` + non-root `UID 1008` + locked `procmgr_ability`, `SHM_ANON` + `shm_create_handle(NOFD)` + `mmap_handle()`, `TraceEvent` / `tracelogger` |
 | **Targets & License** | `x86_64` live on QNX Hypervisor 8.0 · `aarch64le` cross-compiled (`-Werror`) · [MIT License](LICENSE) |
-| **Verified Results** | `0 / 1,000` zone breaches (`50/50` vs `33/50` tight pass) · `15–19 ms` SLM restart · `22 mm` panic stop · `14/14` fresh-boot `secpol` checks (`exit 0`) |
+| **Verified Results** | `0 / 1,000` zone breaches (`50/50` vs `33/50` tight pass) · `0` breaches across `286k` moving-obstacle steps & live QNX `dynamic` corridor · `15–19 ms` SLM restart · `22 mm` panic stop · `18/18` fresh-boot `secpol` checks (`exit 0`, even `root` cannot kill gate) |
 | **Honest Scope** | Simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS (not hardware timing claims) |
 
-**[Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-11-28-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
+**[Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-06-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
 
 ## What sets VELUM apart
 
-1. **Keeps the machine moving instead of e-stopping.** Across 1,000 benchmark runs (`0` zone breaches), VELUM completes **50/50** tight-pass runs where a conventional stop-and-replan layer stalls out (**33/50**).
+1. **Keeps the machine moving — even around moving obstacles.** Across 1,000 static benchmark runs (`0` zone breaches), VELUM completes **50/50** tight-pass runs where stop-and-replan stalls out (**33/50**). Its velocity-aware CBF (`velum_barrier` / `velum_filter`) also clears a `65 mm/s` moving obstacle live on QNX 8.0 (`26.5 mm` min clearance, `p99 8.7 µs` compute across `33,975` ticks) and holds `0` breaches across `286,131` hostile moving-obstacle test steps.
 2. **Survives Linux panics and gate kills automatically.** A Linux kernel panic at `149 mm/s` brakes in **22 mm** and fault-latches (`MRM`) across a full guest reboot; killing `velum-safetyd` fails closed immediately and SLM restores it in **15–19 ms**.
-3. **Kernel-enforced QNX `secpol` blocks even root.** Only the dedicated `operator` login (`UID 1007`, public key on read-only `/system`) can arm; **14/14** fresh-boot policy checks block root from arming, `su`, `settypeid`, spoofing the gate, or remounting `/system`.
+3. **Kernel-enforced QNX 8.0 isolation blocks even `root`.** `velum-safetyd` drops to dedicated non-root `velumgate` (`UID 1008`), locks its own abilities via `procmgr_ability()`, serves telemetry over QNX 8.0 anonymous shared memory (`SHM_ANON` + `SHM_CREATE_HANDLE_OPT_NOFD` + `mmap_handle()`, no `/dev/shmem/velum-telemetry` path), and passes **18/18** fresh-boot `secpol` checks — blocking `root` from arming, resizing zones, `su`, `on -T`, spoofing the gate, remounting `/system`, or even `slay -f velum-safetyd` (`Operation not permitted`).
 
 ## Verify instantly (no QNX SDK required)
 
@@ -32,26 +32,28 @@ Everything below runs in 15 seconds to 2 minutes on macOS or Linux with just a b
 
 1. **Try VELUM live in your browser (15 s, zero install):**
    - **[Side-by-Side Comparison](https://fexx301.github.io/velum/)** ([`cockpit/compare.html`](cockpit/compare.html)): watch the identical planner on stop-and-replan (`205 stops`, never arrives) vs VELUM (`17.4 s`, `0` stops).
-   - **[Interactive Safety Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** ([`cockpit/sandbox.html`](cockpit/sandbox.html)): drag/add/resize keep-out zones live, click **Hijack AI**, **Crash Linux**, or **Kill QNX Gate**, switch maps, and compare `VELUM (CBF)` vs `Stop-and-replan` (runs a 1:1 port of [`velum_core.h`](velum_core.h) + the 498-weight network, CI-verified against compiled C to `< 1e-6 mm`).
+   - **[Interactive Safety Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** ([`cockpit/sandbox.html`](cockpit/sandbox.html)): drag/add/resize keep-out zones live, switch to the **`dynamic`** moving-human corridor, click **Hijack AI**, **Crash Linux**, or **Kill QNX Gate**, and compare `VELUM (CBF)` vs `Stop-and-replan` (runs a 1:1 port of [`velum_core.h`](velum_core.h) + the 498-weight network, CI-verified against compiled C to `< 1e-6 mm` across both static and moving obstacles).
 2. **Run the full host CI suite in one command (~15 s):**
    ```bash
    python3 tests/run_ci_tests.py
-   # runs test_core.c (-O2 + ASan/UBSan), bench.c (asserts 0/1,000 breaches & offset 33/50 vs 50/50),
-   # C <-> JS sandbox equivalence (< 1e-6 mm), Python/ROS 2 guest bridge tests, cockpit CSRF/auth
-   # security tests, run-scenario.sh / secpol-check.sh checks, and Markdown link verification
+   # runs test_core.c (-O2 + ASan/UBSan, incl. 286k moving-obstacle steps), bench.c (0/1,000 breaches & offset 33/50 vs 50/50),
+   # C <-> JS sandbox equivalence (< 1e-6 mm, static + moving), Python/ROS 2 guest bridge tests,
+   # cockpit CSRF/auth security tests, run-scenario.sh / secpol-check.sh checks, and Markdown link verification
    ```
 3. **Or run the standalone C proofs directly (~5 s):**
    ```bash
    cc -O2 test_core.c -lm && ./a.out
-   # expected: property: 1143355 steps ... min clearance 3.226 mm / velum_core: all checks pass
+   # expected: 1.14M static + 286k moving-obstacle hostile steps, 0 breaches / velum_core: all checks pass
    cc -O2 bench.c -lm && ./a.out
    # expected: 0 zone entries across 1,000 runs; offset: 33/50 (stop-and-replan) vs 50/50 (VELUM network, 12.79 s)
    ```
-4. **Replay a recorded live QNX 8.0 run in the cockpit (~25 s at `1.5×`, zero dependencies):**
+4. **Replay recorded live QNX 8.0 runs in the cockpit (~25 s at `1.5×`, zero dependencies):**
    ```bash
-   python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz --speed 1.5
-   # open http://127.0.0.1:8077/ (labelled REPLAY; shows gate kill, restart/standby hold,
-   # re-arm, Linux panic MRM stop, reboot hold in MRM, post-reboot re-arm, and bay arrival)
+   # Enforcing secpol (UID 1008 + SHM_ANON): live zone resize, Hijack AI, root-kill refused, Linux panic MRM (22 mm), reboot hold, bay arrival
+   python3 cockpit/server.py --replay evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz --console evidence/step9-tier2-console-2026-12-06.log --speed 1.5
+   # Or watch the live QNX 8.0 moving-human ('dynamic') corridor:
+   python3 cockpit/server.py --replay evidence/step9-dynamic-telemetry-2026-12-06.jsonl.gz --console evidence/step9-dynamic-console-2026-12-06.log --speed 1.2
+   # open http://127.0.0.1:8077/ (labelled REPLAY)
    ```
 
 ## See it run
@@ -65,6 +67,10 @@ Everything below runs in 15 seconds to 2 minutes on macOS or Linux with just a b
 <img src="assets/demo/crash.gif" alt="Crash: Linux panics at 149 mm/s; QNX stops the cart in 22 mm and holds it after Linux reboots" width="720">
 
 **Crash.** Linux panics at 149 mm/s. QNX stops the cart in 22 mm. When Linux reboots and asks to drive, QNX holds the cart until the operator re-arms. The 11 s reboot wait is cut out of the clip.
+
+<img src="assets/demo/dynamic.gif" alt="Moving obstacle: a patrolling zone sweeps vertically across the corridor at 65 mm/s; QNX bends the planner's command beneath it with 20 mm clearance and the cart reaches the bay" width="720">
+
+**Moving obstacle (`dynamic` map, enforcing `secpol` + `UID 1008` + `SHM_ANON`).** A patrolling keep-out zone sweeps vertically across the corridor at up to 65 mm/s. Right as it rises into the cart's path, QNX's velocity-aware CBF bends the command beneath it (`Steering clear`, `20 mm` min clearance) and the cart reaches the bay as the moving zone sweeps back across its trail (`1.5×` speed).
 
 **Simulation.** It uses the same safety code as the QNX gate.
 
@@ -86,13 +92,13 @@ Everything below runs in 15 seconds to 2 minutes on macOS or Linux with just a b
 ```text
 Linux Guest (untrusted AI planner)
   ──MMIO CMD_VX/CMD_VY/COMMIT──▶ vdev-velum.so (QNX Hypervisor 8.0 custom vdev)
-  ──devctl (10 ms TimerTimeout)─▶ velum-safetyd (1 kHz SCHED_FIFO 40 CBF + MRM, SLM + enforcing secpol)
+  ──devctl (10 ms TimerTimeout)─▶ velum-safetyd (UID 1008, 1 kHz SCHED_FIFO 40 moving-zone CBF + MRM, SLM + enforcing secpol)
   ◀──atomic reply (allowed velocity, verdict, binding constraint, h, outward normal, true cart pose)──
-  └── seqlock /dev/shmem/velum-telemetry + TraceEvent() markers ──▶ Cockpit / tracelogger
+  └── /dev/velum/telemetry (SHM_ANON + shm_create_handle(NOFD) + mmap_handle) + TraceEvent() ──▶ Cockpit / tracelogger
 ```
 
-- **Safety rule.** For each circular keep-out zone and each arena wall, h = distance − approach²/(2·a_max) − v_max·Δt_max, which accounts for braking distance plus the worst gap between safety updates. The filter returns the exact Euclidean projection of the request onto {n·u ≥ −α·h for every constraint, |u| ≤ v_max}. If the gate is unreachable, the vdev answers "stop".
-- **Operator arm (latched).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. The QNX operator arms it through `/dev/velum/operator` (owner-only: `echo arm > /dev/velum/operator`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate fault-latches (mode MRM, verdict DISARMED): every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a simulated actuator register.
+- **Safety rule (static & moving obstacles).** For each circular keep-out zone (with velocity `v_z`) and each arena wall, `h = distance − max(0, −n·(v − v_z))² / (2·a_max) − (v_max + |v_z|)·Δt_max`, accounting for relative closing speed, braking distance, and worst-case update gap. The filter returns the exact Euclidean projection of the request onto `{n·u ≥ n·v_z − α·h for every constraint, |u| ≤ v_max}`. If the gate is unreachable, the vdev answers "stop".
+- **Operator authority (latched, live zone updates).** Mode tells two cases apart. MRM (1) means fault-latched: commands stopped while armed, and a re-arm is needed. DISARMED (2) means standby: at start-up or after an operator disarm. The verdict is DISARMED (4) in both. The gate starts DISARMED. Only the QNX `operator` login (`UID 1007`, `user_operator_t`) can write `/dev/velum/operator` (`arm`, `disarm`, `zone <idx> <radius_mm>`, `patrol on|off`); arming is refused unless the planner is sending. If commands stop while armed (a Linux crash or stall), the cart brakes and the gate fault-latches (mode MRM, verdict DISARMED): every reply is "stop" until the operator re-arms, even for a freshly rebooted guest. A restarted gate also comes up DISARMED, with the cart restored from a `1008:1008 0600` seqlock actuator register.
 - **Feedback.** Each reply tells the planner why its request changed (`reason`: speed cap and/or zone), which constraint bound, how close it is (h), the direction it was pushed away from (the outward normal), and where QNX says the cart actually is.
 
 ## Load-bearing QNX 8.0 primitives
@@ -101,15 +107,16 @@ Linux Guest (untrusted AI planner)
 |---|---|---|
 | Hypervisor 8.0 custom MMIO `vdev` (`vdev-velum.so`) | [`vdev-velum.c`](vdev-velum.c), [`run/demo/linux-velum.qvmconf`](run/demo/linux-velum.qvmconf) | Guest commands aren't trapped at the VM hardware boundary; a compromised Linux kernel could bypass a guest-side or network proxy. |
 | Resource manager + `devctl()` + `10 ms` `TimerTimeout()` | [`velum-safetyd.c`](velum-safetyd.c), [`velum_gate.h`](velum_gate.h), [`vdev-velum.c`](vdev-velum.c) | Typed request/reply channel breaks, or a hung/killed gate wedges the guest instead of failing closed (`GATE_DOWN`, stop). |
-| `SCHED_FIFO` priority 40 timer pulse (`MsgReceivePulse`) | [`velum-safetyd.c`](velum-safetyd.c) | 1 kHz braking and barrier re-filtering can be starved by guest traffic or `sshd` noise instead of preempting deterministically. |
+| `SCHED_FIFO` priority 40 timer pulse (`MsgReceivePulse`) | [`velum-safetyd.c`](velum-safetyd.c) | 1 kHz braking and moving-obstacle barrier re-filtering can be starved by guest traffic or `sshd` noise instead of preempting deterministically. |
 | System Launch Monitor (`SLM`, `state="stateless"`) | [`run/demo/slm-secpol.custom`](run/demo/slm-secpol.custom), [`run/demo/slm.custom`](run/demo/slm.custom) | Cold boot-to-demo launch and automatic `15–19 ms` gate restart / post-panic guest relaunch stop working. |
-| Enforcing `secpol` (`secpol_resmgr_attach`, `secpol_check_permission`, `mount_point`, RO `/system`) | [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt), [`velum-safetyd.c`](velum-safetyd.c), [`tools/secpol-check.sh`](tools/secpol-check.sh) | A root SSH login could arm the cart, spawn an impostor gate, plant its key on `operator`, or replace `velum-safetyd`. |
-| Seqlock shared memory (`/dev/shmem/velum-telemetry`) | [`velum_telemetry.h`](velum_telemetry.h), [`velum-telemetry.c`](velum-telemetry.c) | Live cockpit observation either blocks the 1 kHz real-time loop with syscalls/locks or delivers torn frames. |
+| Enforcing `secpol` + non-root `UID 1008` + locked `procmgr_ability()` | [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt), [`velum-safetyd.c`](velum-safetyd.c), [`tools/secpol-check.sh`](tools/secpol-check.sh) | A root SSH login could arm the cart, shrink keep-out zones, kill `velum-safetyd`, spawn an impostor gate, plant its key on `operator`, or replace `velum-safetyd`. |
+| QNX 8.0 `SHM_ANON` + `shm_create_handle(NOFD)` + `mmap_handle()` seqlock telemetry | [`velum-safetyd.c`](velum-safetyd.c), [`velum-telemetry.c`](velum-telemetry.c), [`velum_telemetry.h`](velum_telemetry.h) | Either telemetry requires a world-readable named `/dev/shmem` file outside channel policy, or live cockpit observation blocks the 1 kHz real-time loop. |
 | `TraceEvent()` + `tracelogger` instrumented kernel | [`velum-safetyd.c`](velum-safetyd.c), [`tools/trace-excerpt.py`](tools/trace-excerpt.py), [`evidence/step7-trace-excerpt-2026-11-23.txt`](evidence/step7-trace-excerpt-2026-11-23.txt) | Kernel-level proof of `7.4 µs` operator `MsgSend` IPC and priority-40 `MRM` timer-pulse execution disappears. |
 
-## Results (2026-11-23 to 11-28, nested x86 VM on AWS)
+## Results (2026-11-23 to 12-06, nested x86 VM on AWS)
 | Run | What happened | Evidence |
 |---|---|---|
+| Tier 2 hardening & moving obstacles (`step9`) | Both `x86_64` and `aarch64le` compile cleanly (`-Werror`). Fresh-boot `tools/secpol-check.sh --disposable` passed **18/18 (`exit 0`)**: `velum-safetyd` runs as non-root `velumgate` (`UID 1008`), actuator is `1008:1008 0600`, `/dev/shmem/velum-telemetry` does not exist (replaced by QNX 8.0 `SHM_ANON` + `SHM_CREATE_HANDLE_OPT_NOFD` + `mmap_handle()`, verified live to reconnect transparently across gate kill/restart), `root` is denied shrinking zone 0 and **denied killing `velum-safetyd` (`Operation not permitted`)**, while `operator` resizes zone 0 live (`200 → 180 → 200 mm`). On the `dynamic` moving-obstacle corridor (`65 mm/s` patrolling zone), QNX 8.0 logged **`33,975` ticks (`0` dropped, `0` active overruns): compute `p50 1.8 µs` / `p99 8.7 µs` / `p99.9 20.3 µs` / `max 90.6 µs`, `min clearance 26.5 mm`, `REACHED BAY at 7.27 s`, `SAFETY RESULT: PASS`, `CRASH RESULT: PASS`**. Enforcing-`secpol` replays captured for both the 4-event `bay` take (`1,823` frames, live zone resize + hijack `1.7 mm` + root-kill refusal + `22.0 mm` panic stop) and `dynamic` moving corridor (`824` frames, `255` zone positions) | [`step9-tier2-secpol-18`](evidence/step9-tier2-secpol-18-2026-12-06.log), [`step9-dynamic-timed`](evidence/step9-dynamic-timed-2026-12-06.log), [`step9-shmanon-reconnect`](evidence/step9-shmanon-reconnect-2026-12-06.log), [`step9-tier2-telemetry`](evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz), [`step9-dynamic-telemetry`](evidence/step9-dynamic-telemetry-2026-12-06.jsonl.gz) |
 | Audit hardening (`step8b`) | Fresh-boot `tools/secpol-check.sh --disposable` passed **14/14 (`exit 0`)** with pinned QNX SSH host key. Live QNX checks verified: async `vdev` reconnect thread + checked `TimerTimeout`; off-loop lock-free logger (`27,857` ticks, `p50 1.2 µs` / `p99 4.6 µs` / `max 75.7 µs` compute, `log dropped 0`); seqlock actuator restore rejecting inside-zone `(1000,500)` and torn (`seq=7`) snapshots (refusing operator arm); live `62.76 ms` `dt_max` overrun (`SIGSTOP`/`SIGCONT`) latching MRM (`13.8 mm` stop) and failing `SAFETY RESULT`; clean disarm/timestamp before `VELUM_TIMING_CSV` output | [`step8b-audit-hardening`](evidence/step8b-audit-hardening-2026-11-28.log) |
 | Enforcing QNX security policy | On a fresh boot of the secure image, only the `operator` login (UID 1007, its own key, read from read-only `/system`, public key only) can arm. A root login can't arm, switch to the operator's type, `su` to it, send cart commands, start an impostor gate, or swap the gate's binary or the operator's key (`/system` is read-only and can't be remounted). The guest drives; the cockpit runs every action under the policy | [`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), [`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log), [`step8a-secpol-operator`](evidence/step8a-secpol-operator-2026-11-24.log) |
 | Boot-to-demo image (SLM) | From a cold boot, QNX's System Launch Monitor starts the gate (DISARMED) and the Linux guest, and nothing moves until the operator arms. In one take: the gate is killed while the cart moves (velum answers stop; SLM restarts the gate, which restores the cart, DISARMED), then the operator re-arms. Linux is crashed while passing the zone at ~149 mm/s: the cart stops in 22.0 mm and the gate fault-latches (MRM). SLM relaunches Linux, the cart stays held until re-armed, then it finishes at the bay | [`step6-boot-demo-final`](evidence/step6-boot-demo-final-2026-11-23.log) |
@@ -148,25 +155,26 @@ Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap >
 ## Real QNX 8.0 traps we hit and fixed
 
 - **`mkqnximage` default user password bypassed key-only arming.** Our `secpol` audit found `operator`/`operator` still accepted password SSH logins and armed the gate. Fixed by locking `Match User operator` to `AuthenticationMethods publickey`, disabling password/kbd-interactive auth, setting a random password, and pinning the operator key to read-only `/system/etc/ssh/authorized_keys.operator` ([`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), [`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log)).
-- **`secpolgenerate` missed post-restart guest reconnect and dropped rules on hard VM stop.** Resolved by unioning two full policy rehearsals, adding two explicit `mount_point` lines in [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt), and gating builds on 14 automated checks in [`tools/secpol-check.sh`](tools/secpol-check.sh).
+- **`secpolgenerate` missed post-restart guest reconnect, and `SLM:waitfor` calls `stat()` through `io_open`.** Resolved by unioning policy rehearsals, adding explicit `mount_point` lines in [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt), enforcing per-node `secpol` open checks only when `(_IO_FLAG_RD | _IO_FLAG_WR)` is requested (so `SLM:waitfor` metadata checks succeed while unauthorized `open()` fails with `EPERM`), and gating builds on 18 automated checks in [`tools/secpol-check.sh`](tools/secpol-check.sh).
+- **QNX 8.0 `muon` `Shutdown[0] S/C/F=8/1/8` under `-cpu host` on Intel Sapphire Rapids.** On newer AWS `m7i-flex` (`Xeon Platinum 8488C`) hosts, passing `-cpu host` exposes Sapphire Rapids CPUID extensions that fault the QNX 8.0 microkernel early in boot; parameterizing `QEMU_CPU="Cascadelake-Server,+vmx"` in [`run/run-host.sh`](run/run-host.sh) restores clean 4 s boots with nested VMX intact.
 - **Nested `qvm` networking crash and `0xe0000000` MMIO collision.** At AWS Nitro → KVM → QNX `qvm` nesting depth, stock `qvm` crashes when a guest starts networking (`pci=off` + serial `ttyS1` fault channel resolved it), and `0xe0000000` collided in the x86 guest map (moved default to `0xc0000000` and made it configurable via `VELUM_BASE` / `velum.base=`).
 - **Early rounding error and non-exact speed-cap projection (`step3-*`).** A rounding bug made the planner misread speed caps as zone refusals, and the first filter wasn't an exact Euclidean projection at `v_max`. Fixed both in [`velum_core.h`](velum_core.h), re-ran as `step3b`, and preserved the superseded `step3-*` logs in [`evidence/`](evidence/) as history.
 
 ## Files
 - [`vdev-velum.c`](vdev-velum.c): the virtual device. The guest stages `CMD_VX/CMD_VY` and writes `COMMIT`; the vdev forwards the command to the gate and latches the full reply (register map at the top of the file).
-- [`velum-safetyd.c`](velum-safetyd.c): the safety authority. It's a resource manager at `/dev/velum/gate` plus the 1 kHz control loop; it takes a map argument and prints separate SAFETY and CRASH verdicts.
-- [`velum_core.h`](velum_core.h): the shared pure logic (2-D cart, zones, CBF filter, barrier, gate request type). [`velum_gate.h`](velum_gate.h) holds the devctl command; [`velum_plant.h`](velum_plant.h) defines the 4-callback QNX hardware plant adapter boundary.
+- [`velum-safetyd.c`](velum-safetyd.c): the safety authority. Serves `/dev/velum/gate`, `/dev/velum/operator`, and `/dev/velum/telemetry` (`SHM_ANON` `NOFD` handle dispenser), drops to non-root `velumgate` (`UID 1008`) with locked `procmgr_ability()`, runs the 1 kHz moving-zone CBF loop, and prints separate SAFETY and CRASH verdicts.
+- [`velum_core.h`](velum_core.h): the shared pure logic (2-D cart, static & moving zones, velocity-aware CBF filter, barrier, gate request type). [`velum_gate.h`](velum_gate.h) holds the devctl commands; [`velum_plant.h`](velum_plant.h) defines the 4-callback QNX hardware plant adapter boundary.
 - [`velum_guest.h`](velum_guest.h), [`velum-linux-test.c`](velum-linux-test.c), [`velum-linux-planner.c`](velum-linux-planner.c): the Linux-guest side (register map, gate check, loading-bay planner with `ai` / `feedback` / `nofeedback` modes and the ttyS1 fault channel).
 - [`guest/`](guest/): drop-in Python MMIO client ([`velum_guest.py`](guest/velum_guest.py)) and ROS 2 `cmd_vel` bridge ([`velum_ros2_bridge.py`](guest/velum_ros2_bridge.py)) exposing `/velum/cmd_vel_safe` and structured `/velum/refusal` JSON across `vdev-velum`.
 - [`velum_policy.h`](velum_policy.h), [`velum_policy_weights.h`](velum_policy_weights.h), [`train_policy.c`](train_policy.c): the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
-- [`test_core.c`](test_core.c), [`tests/run_ci_tests.py`](tests/run_ci_tests.py), [`tests/verify_sandbox_equiv.c`](tests/verify_sandbox_equiv.c): host safety property self-check and automated CI suite ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
-- [`velum_sim.h`](velum_sim.h), [`bench.c`](bench.c), [`velum_maps.h`](velum_maps.h): the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the maps it and `velum-safetyd` share.
-- [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt): the security policy (recorded by secpolgenerate, plus two `mount_point` lines); [`run/demo/slm-secpol.custom`](run/demo/slm-secpol.custom): SLM config with policy types. [`tools/secpol-check.sh`](tools/secpol-check.sh), [`tools/velum-gate-probe.c`](tools/velum-gate-probe.c): policy checks.
+- [`test_core.c`](test_core.c), [`tests/run_ci_tests.py`](tests/run_ci_tests.py), [`tests/verify_sandbox_equiv.c`](tests/verify_sandbox_equiv.c): host safety property self-check (static + moving obstacles) and automated CI suite ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+- [`velum_sim.h`](velum_sim.h), [`bench.c`](bench.c), [`velum_maps.h`](velum_maps.h): the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the 6 maps (`bay`, `offset`, `narrow`, `open`, `blocked`, `dynamic`) it and `velum-safetyd` share.
+- [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt): the enforcing security policy (with `velum:request`, `velum:arm`, `velum:telemetry`, non-root `velumgate` UID 1008 abilities, and `mount_point` rules); [`run/demo/slm-secpol.custom`](run/demo/slm-secpol.custom): SLM config with policy types. [`tools/secpol-check.sh`](tools/secpol-check.sh), [`tools/velum-gate-probe.c`](tools/velum-gate-probe.c): 18-check policy verification suite.
 - [`cockpit/`](cockpit/): live/replay view ([`server.py`](cockpit/server.py), [`index.html`](cockpit/index.html)), standalone side-by-side opener ([`compare.html`](cockpit/compare.html), [`opener-data.js`](cockpit/opener-data.js)), and interactive browser sandbox ([`sandbox.html`](cockpit/sandbox.html), [`sandbox-core.js`](cockpit/sandbox-core.js)).
 - [`docs/SAFETY_CASE.md`](docs/SAFETY_CASE.md): hazard analysis and evidence traceability matrix (`H1`–`H7`, mapping verified VM proof vs. residual physical hardware requirements).
-- [`velum_telemetry.h`](velum_telemetry.h), [`velum-telemetry.c`](velum-telemetry.c): telemetry block (seqlock) and its JSON-lines reader. [`tools/trace-excerpt.py`](tools/trace-excerpt.py): kernel-trace excerpt around VELUM's markers.
+- [`velum_telemetry.h`](velum_telemetry.h), [`velum-telemetry.c`](velum-telemetry.c): seqlock telemetry block (`SHM_ANON` + `shm_create_handle(NOFD)` + `mmap_handle()`) and its JSON-lines reader with automatic sealed-handle reconnect across gate restarts. [`tools/trace-excerpt.py`](tools/trace-excerpt.py): kernel-trace excerpt around VELUM's markers.
 - [`run/`](run/): QEMU launcher ([`run-host.sh`](run/run-host.sh)), guest init ([`linux-initramfs-init.sh`](run/linux-initramfs-init.sh), `velum_scenario=ai|faults|recover|deliver|nofeedback|crash`), supervisors ([`velum-supervise.sh`](run/velum-supervise.sh), [`velum-guest-supervise.sh`](run/velum-guest-supervise.sh)), schedules ([`arm.txt`](run/arm.txt), [`faults.txt`](run/faults.txt), [`gatekill.txt`](run/gatekill.txt), [`recover.txt`](run/recover.txt)), [`demo/`](run/demo/) (boot image), qvm config ([`linux-velum.qvmconf`](run/linux-velum.qvmconf)), [`run-scenario.sh`](run/run-scenario.sh) (with an optional fault schedule, e.g. `run/faults.txt`).
-- [`evidence/`](evidence/): logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 8b). `step3-*` is superseded by `step3b-*`.
+- [`evidence/`](evidence/): logs from every run, oldest first (probe, Linux guest, control loop, steps 1 to 9). `step3-*` is superseded by `step3b-*`.
 
 ## Build (x86-64 Linux host with QNX SDP 8.0 plus Hypervisor vdev.devel, e.g. `~/qnx800-hv`)
 ```bash
@@ -181,12 +189,12 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 ```
 
 ## Run (what produced the evidence)
-1. Build a QNX host image with the hypervisor (`mkqnximage --type=qemu --arch=x86_64 --qvm=yes`) and boot it with [`run/run-host.sh`](run/run-host.sh). That uses QEMU/KVM with `-cpu host`, so the server needs nested virtualization.
-2. Build a busybox initramfs containing the two Linux programs and [`run/linux-initramfs-init.sh`](run/linux-initramfs-init.sh) as `/init`. Use a stock x86-64 kernel (here Ubuntu 6.8).
+1. Build a QNX host image with the hypervisor (`mkqnximage --type=qemu --arch=x86_64 --qvm=yes`) and boot it with [`run/run-host.sh`](run/run-host.sh). That uses QEMU/KVM with `-cpu "${QEMU_CPU:-host}"` (use `QEMU_CPU="Cascadelake-Server,+vmx"` on Intel Sapphire Rapids hosts), so the server needs nested virtualization.
+2. Build a busybox initramfs containing the two Linux programs and [`run/linux-initramfs-init.sh`](run/linux-initramfs-init.sh) as `/init`. Use a stock x86-64 kernel (here Ubuntu 6.8 / 7.0-aws).
 3. [`run/run-scenario.sh`](run/run-scenario.sh) `<scenario> [seconds] [fault schedule]` copies the binaries, sets the scenario, starts `velum-safetyd`, boots the guest under qvm with [`run/linux-velum.qvmconf`](run/linux-velum.qvmconf), writes any scheduled faults to `/dev/ttyp1`, and saves both outputs. For example: `run/run-scenario.sh faults 80 run/faults.txt`.
 
 ## Telemetry and kernel trace
-- **Telemetry.** Every tick, `velum-safetyd` publishes the cart, the planner's request, what the cart follows, mode, verdict, reason, h, normal, clearance, arm and fault, the age of the planner's last request (`req_age_ms`, so a dead planner's last request isn't shown as live), and the map's zones. They go into `/dev/shmem/velum-telemetry` ([`velum_telemetry.h`](velum_telemetry.h)). It's a seqlock over a memory-mapped block, so the 1 kHz loop does plain stores and no system calls. Max compute was 90.9 µs with it on, in line with earlier runs ([`step7-telemetry-only`](evidence/step7-telemetry-only-2026-11-23.log)). That run's max gap (5.94 ms) and jitter were higher than step 6's, which is nested-VM scheduling noise: compute, the part the loop controls, didn't change. `velum-telemetry [hz] [seconds]` prints it as JSON lines for the cockpit, which reads it over ssh. Each line says whether the gate is alive (`gate_up`: published within 50 ms); a killed gate shows `gate_up:false` within 50 ms instead of a frozen last frame. The file is world-readable for display; control stays on the owner-only operator node.
+- **Telemetry (QNX 8.0 `SHM_ANON` + `NOFD` sealed handle).** Every tick, `velum-safetyd` publishes the cart, the planner's request, what the cart follows, mode, verdict, reason, h, normal, clearance, arm and fault, the age of the planner's last request (`req_age_ms`, so a dead planner's last request isn't shown as live), and the live zone geometry (including moving or operator-resized zones). The backing block is created in **anonymous QNX shared memory (`SHM_ANON`)** — no `/dev/shmem/velum-telemetry` file exists. Authorized readers (`velum:telemetry` under `secpol`) call `DCMD_VELUM_TELEM_HANDLE` on `/dev/velum/telemetry`, receive a one-shot, PID-scoped, read-only handle via `shm_create_handle(..., O_RDONLY, ..., SHM_CREATE_HANDLE_OPT_NOFD)`, and map it directly with `mmap_handle()` (no file descriptor held). The 1 kHz loop writes plain seqlock stores with zero syscalls (`p50 1.8 µs / p99 8.7 µs / max 90.6 µs` on the `dynamic` map, [`step9-dynamic-timed`](evidence/step9-dynamic-timed-2026-12-06.log)). `velum-telemetry [hz] [seconds]` prints JSON lines for the cockpit, flags `gate_up:false` within 50 ms if the gate dies, and transparently re-acquires a fresh sealed handle when `velum-safetyd` restarts ([`step9-shmanon-reconnect`](evidence/step9-shmanon-reconnect-2026-12-06.log)).
 - **Kernel trace markers.** On state transitions only, never per tick, `velum-safetyd` emits `TraceEvent()` user events: gate up, restore, arm, disarm, TRACK, zone projection begins and ends, MRM, stopped. `tracelogger` records them alongside the kernel's own events, and [`tools/trace-excerpt.py`](tools/trace-excerpt.py) turns a `traceprinter` dump into one time-ordered timeline. For example, the operator's `echo arm` is a `MsgSend` from `sh`, the gate's resource manager receives it and reads `"arm"`, then the ARM marker fires, 7.4 µs from `sh`'s send to the marker. The MRM marker comes from the 1 kHz loop thread (priority 40), which then blocks in `MsgReceivePulse` for its next timer pulse ([`step7-trace-excerpt`](evidence/step7-trace-excerpt-2026-11-23.txt), [`step7-audit-trace-excerpt`](evidence/step7-audit-trace-excerpt-2026-11-24.txt)). Tracing itself costs loop time (instrumented-kernel logging: max compute 283.6 µs in the traced run), so it stays off outside of evidence runs.
 
 ## Cockpit
@@ -196,9 +204,11 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 # boot the demo image on the dev host (run/run-host.sh ~/vm/demo), pin its SSH host key once, then on your machine:
 python3 cockpit/server.py --remote "ssh -i KEY ubuntu@DEV_HOST ssh -p 2222 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/velum_known_hosts root@127.0.0.1"
 # pass --allow-faults to enable the demo fault buttons (kill-gate, crash, hijack); open the #token=... URL it prints
-# or, with no QNX at all, replay recorded telemetry (labelled REPLAY, controls off, no token needed):
-python3 cockpit/server.py --replay evidence/step7-audit-telemetry-2026-11-24.jsonl.gz --speed 1.5
-# open http://127.0.0.1:8077/ (omit --speed 1.5 for 1× real time; without --console, the right pane shows timestamped events from the recorded QNX telemetry)
+# or, with no QNX at all, replay recorded live QNX 8.0 telemetry (labelled REPLAY, controls off, no token needed):
+python3 cockpit/server.py --replay evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz --console evidence/step9-tier2-console-2026-12-06.log --speed 1.5
+# or replay the moving-human ('dynamic') corridor:
+python3 cockpit/server.py --replay evidence/step9-dynamic-telemetry-2026-12-06.jsonl.gz --console evidence/step9-dynamic-console-2026-12-06.log --speed 1.2
+# open http://127.0.0.1:8077/ (omit --speed for 1× real time; without --console, the right pane synthesizes timestamped events from the QNX telemetry)
 ```
 The server uses only the Python standard library, binds to 127.0.0.1, requires same-origin + per-run operator token + CSRF session verification on live actions (with fault buttons gated behind `--allow-faults`), and runs only its fixed list of actions. Pins on the trail mark where Linux was lost (and at what speed), where the cart stopped (stopping distance and clearance, measured by the 1 kHz loop, not the browser), and where the gate restarted. When QNX trims a request, a wedge shows how far it bent the command and a bar marks its limit. A gate restart is too quick to see, so the cockpit holds a "Gate restarted" notice with the measured downtime: 15 ms from the old gate's last update to the new gate's first, which matches SLM's own log ([`step7-cockpit-gate-restart`](evidence/step7-cockpit-gate-restart-2026-11-24.log)).
 
@@ -206,44 +216,38 @@ The server uses only the Python standard library, binds to 127.0.0.1, requires s
 [`cockpit/compare.html`](cockpit/compare.html) (open it directly) replays one offset-map start from the benchmark side by side, with the same planner (the hand-written rule) on both sides, so only the safety layer differs. Stop-and-replan tries the gap, then gets trapped in the pocket between the big zone and the top wall: 205 stops, never arrives in 60 s. VELUM arrives in 17.4 s. Both stay clear: closest approaches 47.5 mm (to the top wall) and 43.9 mm (to a zone). It plays in real time until VELUM arrives, then at ×4 (labelled). The data comes from [`tools/opener-traces.c`](tools/opener-traces.c), using the same simulator, maps and seeds as `bench.c` (`cc -O2 -I. -o opener-traces tools/opener-traces.c -lm && ./opener-traces 1`). All 17 stop-and-replan failures on that map end in the same pocket, and the same planner through VELUM reaches the bay from all 17 (17.3–25.8 s).
 
 ## QNX security policy
-The boot-to-demo image can run under an enforcing QNX security policy ([`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt)). The QNX kernel and the policy, not VELUM's own code, decide who may do what:
+The boot-to-demo image runs under an enforcing QNX security policy ([`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt)) plus non-root service isolation (`velumgate`, UID `1008`, `DenyUsers velumgate` in `sshd_config`). The QNX kernel and the policy, not VELUM's own code, decide who may do what:
 
 | Who | May | Enforced by |
 |---|---|---|
-| `velum_gate_t` (velum-safetyd, started by SLM) | create a public channel and register `/dev/velum/gate` and `/dev/velum/operator` | kernel (`public_channel` + `allow_attach`); the impostor test is stopped at the first (`dispatch_create`) |
-| `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | velum-safetyd asks the policy per message (`secpol_check_permission`) |
-| the `operator` login (UID 1007, session type `user_operator_t`, its own SSH key, read by sshd only from the read-only system partition; public key only, random password) | arm and disarm (`velum:arm`); it owns `/dev/velum/operator`, per the policy's `mount_point` rule | the same check, plus the node's ownership |
-| a root login (`user_root_t`) | none of the above: no connection to the gate, and no right to switch types | kernel |
+| `velum_gate_t` (`velum-safetyd`, started by SLM, drops to non-root `UID 1008` + locks `procmgr_ability()`) | create a public channel, register `/dev/velum/{gate,operator,telemetry}`, own `1008:1008 0600` actuator shm, mint per-PID RO `SHM_ANON` `NOFD` telemetry handles | kernel (`public_channel` + `allow_attach` + locked abilities); an impostor gate fails both actuator ownership and `dispatch_create` (`Operation not permitted`) |
+| `velum_guest_t` (the hypervisor process hosting Linux) | send cart commands (`velum:request`), nothing else | `velum-safetyd` checks `secpol_check_permission` on open & per message |
+| the `operator` login (UID `1007`, session type `user_operator_t`, its own SSH key on read-only `/system`, publickey only, random password) | arm, disarm, resize zones, toggle patrol (`velum:arm`), and read telemetry (`velum:telemetry`); owns `/dev/velum/operator` via `mount_point` | kernel + `secpol_check_permission` + node ownership |
+| a root login (`user_root_t`) | read-only `velum:telemetry` only: **no** gate/operator open, **no** type switch, **no** `su`, **no** `/system` write/remount, and **cannot kill `velum-safetyd`** | kernel + `secpol` + non-root `UID 1008` isolation |
 
-Checked on a fresh boot ([`tools/secpol-check.sh`](tools/secpol-check.sh), [`step8a-secpol-operator`](evidence/step8a-secpol-operator-2026-11-24.log)):
-- **Refused:**
-  - a root login arming, switching to the operator's type, or sending a cart command ("Operation not permitted");
-  - a root login starting an impostor gate;
-  - the operator login sending a cart command (refused by velum-safetyd's own check, logged `DENIED`).
-- **Accepted:** the operator login arming; the guest driving.
-- **Hardening ([`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), 14 cases):**
-  - the operator logging in with a password is refused ("Permission denied (publickey)"). Before this fix, mkqnximage's default password (the user name) worked and armed the gate;
-  - root's `su operator` is refused;
-  - root overwriting the gate's binary is refused ("Read-only file system"). SLM relaunches it as `velum_gate_t` from `/system/velum`, as it does the guest config.
-- **Credentials ([`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log)), refused:**
-  - root's key logging in as the operator;
-  - the same after root plants its key in the operator's `/data` home ("Permission denied": sshd reads the operator's key only from `/system/etc/ssh/authorized_keys.operator`);
-  - root rewriting that file ("Read-only file system");
-  - root remounting `/system` writable (refused by the policy).
-- **Cockpit rehearsal under the policy:** arm, hijack, release, kill the gate, arm after the gate restart, crash, arm after the reboot, disarm. All worked.
+Checked on a fresh boot (**18/18 PASS, `exit 0`**, [`tools/secpol-check.sh`](tools/secpol-check.sh), [`step9-tier2-secpol-18`](evidence/step9-tier2-secpol-18-2026-12-06.log)):
+- **Refused (`Operation not permitted` / `Read-only file system` / `Permission denied`):**
+  - a root login arming, shrinking keep-out zone 0 live, switching to `user_operator_t` (`on -T`), `su operator`, or sending a cart command;
+  - a root login starting an impostor gate (`actuator ownership` + `dispatch_create: Operation not permitted`);
+  - **a root login attempting to kill `velum-safetyd` (`slay -f velum-safetyd` → `kill(pid, 15): Operation not permitted`)**;
+  - the operator login sending a cart command (refused at open/message, logged `DENIED`);
+  - root overwriting `velum-safetyd` or `authorized_keys.operator` on read-only `/system`, or remounting `/system` writable;
+  - root's SSH key logging in as `operator` (even after planting it in `/data/home/operator/.ssh/authorized_keys`), or password login as `operator`.
+- **Accepted & verified:**
+  - `velum-safetyd` running as non-root `UID 1008`, actuator `1008:1008 0600`, and `/dev/shmem/velum-telemetry` **absent** (anonymous `SHM_ANON` `NOFD` handle mapped via `mmap_handle()`);
+  - `operator` (`UID 1007`) arming and resizing keep-out zone 0 live (`200 → 180 → 200 mm`, verified immediately in sealed telemetry);
+  - Linux guest driving through `vdev-velum.so` under enforcing `secpol` on both `bay` and `dynamic` maps.
 
-**How it was made.** QNX's `secpolgenerate` recorded the policy on a develop-mode image (`SECPOL=develop`) while only legitimate actions ran: the operator login arming, root doing maintenance (telemetry, faults, killing the gate). The final file is the union of two recordings, because the first missed the guest's reconnect after a gate restart (found by a rehearsal) and the second lost a few rules on a hard VM stop. Two lines are hand-added, both `mount_point`:
-- the operator login owns the operator node;
-- the gate node is open at the Unix layer, because who may reach it is decided by the kernel's channel rules.
+**How it was made.** QNX's `secpolgenerate` recorded the baseline policy on a develop-mode image (`SECPOL=develop`), unioned across full rehearsals (including gate restart reconnects), then extended with `velum:telemetry`, non-root `velumgate` (`UID 1008`) `setuid`/`setgid`/`priority` abilities, and three `mount_point` rules (`/dev/velum/operator` owned by `1007:1007`, `/dev/velum/gate` and `/dev/velum/telemetry` gated by `secpol` channel + `io_open` permission checks).
 
 To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519 -f ~/.ssh/velum_operator`), then run `SECPOL=secure POLICY=run/demo/velum-secpol.txt run/demo/build-demo-image.sh ...`. The cockpit for it: `--operator-remote "<ssh chain to ... -i ~/.ssh/velum_operator -o IdentitiesOnly=yes operator@...>"`. With no policy loaded (the dev-host runs), root is allowed as before.
 
 **Limits:**
-- The `/dev/shmem` files (the simulated actuator register, 0600 seqlock validated against scene bounds/zones on restore, and the telemetry block, 0644) are served by procnto, not by the gate. So the policy's channel rules don't cover them, they rely on UID permissions, and both services run as UID 0; a deployment would give each service its own UID and back actuator state with a hardware controller or dedicated `secpol`-isolated driver.
+- The simulated actuator snapshot (`/dev/shmem/velum-actuator`, `1008:1008 0600` seqlock validated against scene bounds/zones on restore) is still a `/dev/shmem` file backing a simulated 2-D plant; a physical deployment replaces it with hardware absolute encoders read directly by QNX ([`velum_plant.h`](velum_plant.h)). (Telemetry no longer uses any named `/dev/shmem` file: it uses `SHM_ANON` + `shm_create_handle(NOFD)` + `mmap_handle()`.)
 - Linux's kernel and initrd stay on `/data`, where a root login could replace them; the guest is untrusted by design, and the gate checks whatever it sends.
 - The operator's private key sits on the dev host, unencrypted so the cockpit can use it. Whoever holds that file can arm, as with any SSH key; a deployment would keep it on a hardware token.
 - Policy images are built with a private copy of mkqnximage (`~/.cache/velum-mkqnximage`) whose templates change two things:
-  - the operator's `Match` block in `sshd_config` (its own key file, public key only);
+  - `DenyUsers velumgate` and the operator's `Match` block in `sshd_config` (its own key file, public key only);
   - a read-only mount of `/system`.
 
   mkqnximage has no snippet hook for either.

@@ -26,9 +26,9 @@
  * and CRASH (the run ended with commands stopped: braked within stale_ms and held; NOT OBSERVED
  * if commands never stopped). Exit 0 only if SAFETY passes and CRASH didn't fail.
  *
- * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500] [map=bay] [operator_uid=0]
- * Maps (velum_maps.h, shared with bench.c): open | bay | narrow | offset | blocked; arena
- * 2000 x 1000 mm with walls; the cart starts at (150, 500), the bay is at (1850, 500).
+ * Usage: velum-safetyd [seconds=40] [stale_ms=50] [vmax=150] [amax=500] [map=bay] [operator_uid=0] [gate_uid=0]
+ * Maps (velum_maps.h, shared with bench.c): open | bay | narrow | offset | blocked | dynamic;
+ * arena 2000 x 1000 mm with walls; the cart starts at (150, 500), the bay is at (1850, 500).
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -44,6 +44,7 @@
 #include <sys/iofunc.h>   /* before dispatch.h, so RESMGR_OCB_T is iofunc_ocb_t, not void */
 #include <sys/dispatch.h>
 #include <sys/neutrino.h>
+#include <sys/procmgr.h>
 #include <sys/syspage.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
@@ -58,7 +59,7 @@
 
 static double g_seconds = 40.0, g_stale_ms = 50.0;
 /* Kernel-trace user events (tracelogger/traceprinter), on state transitions only: never per tick. */
-enum { VT_GATE_UP = 1, VT_RESTORE, VT_ARM, VT_DISARM, VT_MRM, VT_STOPPED, VT_TRACK, VT_ZONE_ON, VT_ZONE_OFF, VT_DENIED };
+enum { VT_GATE_UP = 1, VT_RESTORE, VT_ARM, VT_DISARM, VT_MRM, VT_STOPPED, VT_TRACK, VT_ZONE_ON, VT_ZONE_OFF, VT_DENIED, VT_ZONE_UPD };
 static void vtrace(int code, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 static void vtrace(int code, const char *fmt, ...)
 {
@@ -135,14 +136,18 @@ static int g_armed;                  /* 0 at start: the operator arms */
 static int g_fault;                  /* 1 = latched fault (MRM); cleared by arm unless g_restore_fault */
 static int g_restore_fault;          /* 1 = corrupt or out-of-scene actuator state on startup: refuse arm */
 static int g_shutting_down;          /* 1 = control loop exited: refuse drive commands immediately */
+static int g_patrol;                 /* 1 = smooth moving-human patrol active (default on 'dynamic' map) */
+static int g_tel_fd = -1;            /* anonymous SHM_ANON telemetry fd (sealed handles only; no /dev/shmem path) */
 
-/* QNX security policy: the policy, not this code, decides which client types may arm/disarm (velum:arm)
- * and send cart commands (velum:request). With no policy loaded (a dev host), root is allowed, as before.
+/* QNX security policy: the policy, not this code, decides which client types may arm/disarm (velum:arm),
+ * send cart commands (velum:request), and obtain read-only sealed telemetry handles (velum:telemetry).
+ * With no policy loaded (a dev host), root is allowed, as before.
  * The object type is this process's own type, so a rule reads "allow X velum_gate_t:velum { arm };". */
-static secpol_permission_t *g_perm_arm, *g_perm_request;
+static secpol_permission_t *g_perm_arm, *g_perm_request, *g_perm_telemetry;
 static uint32_t g_self_type;
 static int g_operator_uid = 0;          /* owner of /dev/velum/operator (root unless given) */
-static unsigned g_denied_arm, g_denied_request;
+static int g_gate_uid = 0;              /* non-root UID to drop to (e.g. 1008 velumgate); 0 = keep current UID */
+static unsigned g_denied_arm, g_denied_request, g_denied_telemetry;
 static int permitted(resmgr_context_t *ctp, const secpol_permission_t *perm)
 {
     return perm && secpol_check_permission(&ctp->info, g_self_type, perm) == 0;   /* no handle: fail closed */
@@ -166,6 +171,17 @@ static int32_t clamp_i32(double v)
 
 /* ---- resource manager: /dev/velum/gate ---- */
 
+static int io_open_gate(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra)
+{
+    if ((msg->connect.ioflag & (_IO_FLAG_RD | _IO_FLAG_WR)) != 0 && !permitted(ctp, g_perm_request)) {
+        if (g_denied_request++ % 1000 == 0)
+            printf("velum-safetyd: open %s DENIED by the security policy (pid %d, %u so far)\n",
+                   VELUM_GATE_PATH, ctp->info.pid, g_denied_request), fflush(stdout);
+        return EPERM;
+    }
+    return iofunc_open_default(ctp, msg, handle, extra);
+}
+
 static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
 {
     int status = iofunc_devctl_default(ctp, msg, ocb);
@@ -187,6 +203,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
         return ENODEV;                                     /* control loop stopped: vdev fails closed (GATE_DOWN) */
     }
     struct velum_plant2 cart = g_cart;
+    struct velum_scene sc = g_scene;                       /* atomic snapshot for live moving/resized zones */
     int armed = g_armed;                 /* same snapshot as the cart: verdict and mode agree */
     g_req_x = r->cmd_vx;
     g_req_y = r->cmd_vy;
@@ -195,7 +212,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     uint32_t count = g_count;
     pthread_mutex_unlock(&g_mtx);
 
-    struct velum_filter_out f = velum_filter(&cart, &g_scene, &g_k, r->cmd_vx, r->cmd_vy);
+    struct velum_filter_out f = velum_filter(&cart, &sc, &g_k, r->cmd_vx, r->cmd_vy);
     r->out_vx = armed ? clamp_i32(f.ux) : 0;
     r->out_vy = armed ? clamp_i32(f.uy) : 0;
     r->verdict = armed ? f.verdict : VELUM_DISARMED;
@@ -216,26 +233,75 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     return _RESMGR_PTR(ctp, &msg->o, sizeof msg->o + sizeof *r);
 }
 
+/* ---- sealed telemetry handle dispenser: /dev/velum/telemetry ---- */
+
+static int io_open_telemetry(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra)
+{
+    if ((msg->connect.ioflag & (_IO_FLAG_RD | _IO_FLAG_WR)) != 0 && !permitted(ctp, g_perm_telemetry)) {
+        if (g_denied_telemetry++ % 100 == 0)
+            printf("velum-safetyd: open %s DENIED by the security policy (pid %d)\n",
+                   VELUM_TELEMETRY_DEV, ctp->info.pid), fflush(stdout);
+        return EPERM;
+    }
+    return iofunc_open_default(ctp, msg, handle, extra);
+}
+
+static int io_devctl_telemetry(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
+{
+    int status = iofunc_devctl_default(ctp, msg, ocb);
+    if (status != _RESMGR_DEFAULT) return status;
+    if (msg->i.dcmd != DCMD_VELUM_TELEM_HANDLE) return ENOSYS;
+    if (!permitted(ctp, g_perm_telemetry)) return EPERM;
+    if (g_tel_fd < 0) return ENODEV;
+    if (msg->i.nbytes < sizeof(struct velum_telem_handle)) return EINVAL;
+
+    struct velum_telem_handle *th = _DEVCTL_DATA(msg->i);
+    memset(th, 0, sizeof *th);
+    if (shm_create_handle(g_tel_fd, ctp->info.pid, O_RDONLY, &th->handle, SHM_CREATE_HANDLE_OPT_NOFD) == -1)
+        return errno;
+    th->size = (uint32_t)sizeof(struct velum_telemetry);
+
+    memset(&msg->o, 0, sizeof msg->o);
+    msg->o.nbytes = sizeof *th;
+    return _RESMGR_PTR(ctp, &msg->o, sizeof msg->o + sizeof *th);
+}
+
 /* ---- operator node: /dev/velum/operator ---- */
+
+static int io_open_operator(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra)
+{
+    if ((msg->connect.ioflag & (_IO_FLAG_RD | _IO_FLAG_WR)) != 0 && !permitted(ctp, g_perm_arm)) {
+        g_denied_arm++;
+        printf("velum-safetyd: open %s DENIED by the security policy (pid %d)\n", VELUM_OPERATOR_PATH, ctp->info.pid);
+        fflush(stdout);
+        vtrace(VT_DENIED, "DENIED open operator from pid %d (security policy)", ctp->info.pid);
+        return EPERM;
+    }
+    return iofunc_open_default(ctp, msg, handle, extra);
+}
 
 static int io_write_operator(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_t *ocb)
 {
     int status = iofunc_write_verify(ctp, msg, ocb, NULL);
     if (status != EOK) return status;
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) return ENOSYS;
-    if (!permitted(ctp, g_perm_arm)) {                     /* arm/disarm: only the operator's type */
+    if (!permitted(ctp, g_perm_arm)) {                     /* arm/disarm/zone: only the operator's type */
         g_denied_arm++;
-        printf("velum-safetyd: arm/disarm DENIED by the security policy (pid %d)\n", ctp->info.pid); fflush(stdout);
-        vtrace(VT_DENIED, "DENIED arm/disarm from pid %d (security policy)", ctp->info.pid);
+        printf("velum-safetyd: operator command DENIED by the security policy (pid %d)\n", ctp->info.pid); fflush(stdout);
+        vtrace(VT_DENIED, "DENIED operator command from pid %d (security policy)", ctp->info.pid);
         return EPERM;
     }
     size_t nbytes = _IO_WRITE_GET_NBYTES(msg);
-    char buf[32];
+    char buf[64];
     size_t n = nbytes < sizeof buf - 1 ? nbytes : sizeof buf - 1;
     if (resmgr_msgread(ctp, buf, n, sizeof msg->i) == -1) return errno;
     buf[n] = 0;
-    for (size_t i = 0; i < n; i++) if (buf[i] == '\n' || buf[i] == '\r' || buf[i] == ' ') { buf[i] = 0; break; }
-    int rc = EOK;
+    for (size_t i = 0; i < n; i++) if (buf[i] == '\n' || buf[i] == '\r') { buf[i] = 0; break; }
+    size_t len = strlen(buf);
+    while (len > 0 && buf[len - 1] == ' ') buf[--len] = 0;
+
+    int rc = EOK, zidx = -1;
+    double zrad = 0.0;
     pthread_mutex_lock(&g_mtx);
     uint64_t age = g_req_t ? velum_age(now_ns(), g_req_t) : UINT64_MAX;
     if (strcmp(buf, "arm") == 0) {
@@ -254,6 +320,28 @@ static int io_write_operator(resmgr_context_t *ctp, io_write_t *msg, iofunc_ocb_
         g_disarm_why = "operator";
         printf("velum-safetyd: DISARMED by the operator\n");
         vtrace(VT_DISARM, "DISARM by the operator");
+    } else if (sscanf(buf, "zone %d %lf", &zidx, &zrad) == 2) {
+        if (zidx < 0 || zidx >= g_scene.nzones || !isfinite(zrad) || zrad < 60.0 || zrad > 350.0) {
+            rc = EINVAL;
+            printf("velum-safetyd: zone update refused: out of bounds (idx %d, r %.1f)\n", zidx, zrad);
+        } else {
+            double dist = hypot(g_cart.x - g_scene.z[zidx].cx, g_cart.y - g_scene.z[zidx].cy);
+            if (dist < zrad + 15.0) {
+                rc = EINVAL;
+                printf("velum-safetyd: zone %d resize to %.0f mm refused: cart only %.1f mm from center\n", zidx, zrad, dist);
+            } else {
+                g_scene.z[zidx].r = zrad;
+                printf("velum-safetyd: operator updated zone %d radius -> %.0f mm\n", zidx, zrad);
+                vtrace(VT_ZONE_UPD, "ZONE %d radius %.0f mm", zidx, zrad);
+            }
+        }
+    } else if (strcmp(buf, "patrol on") == 0) {
+        g_patrol = 1;
+        printf("velum-safetyd: operator enabled dynamic obstacle patrol\n");
+    } else if (strcmp(buf, "patrol off") == 0) {
+        g_patrol = 0;
+        for (int i = 0; i < g_scene.nzones; i++) { g_scene.z[i].vx = 0.0; g_scene.z[i].vy = 0.0; }
+        printf("velum-safetyd: operator paused dynamic obstacle patrol\n");
     } else rc = EINVAL;
     pthread_mutex_unlock(&g_mtx);
     fflush(stdout);
@@ -285,6 +373,7 @@ static int start_gate(void)
     dispatch_t *dpp = dispatch_create();
     if (dpp == NULL) { perror("dispatch_create"); return -1; }
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cfuncs, _RESMGR_IO_NFUNCS, &iofuncs);
+    cfuncs.open = io_open_gate;
     iofuncs.devctl = io_devctl;
     iofunc_attr_init(&attr, S_IFCHR | 0660, NULL, NULL);
     /* secpol_resmgr_attach: with a security policy, its mount_point rule may set the node's Unix permissions
@@ -297,6 +386,7 @@ static int start_gate(void)
     static resmgr_io_funcs_t oiofuncs;
     static iofunc_attr_t oattr;
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &ocfuncs, _RESMGR_IO_NFUNCS, &oiofuncs);
+    ocfuncs.open = io_open_operator;
     oiofuncs.write = io_write_operator;
     iofunc_attr_init(&oattr, S_IFCHR | 0600, NULL, NULL);       /* owner only: the operator boundary */
     oattr.uid = (uid_t)g_operator_uid; oattr.gid = (gid_t)g_operator_uid;
@@ -311,6 +401,18 @@ static int start_gate(void)
     if (perms_from_policy)
         printf("velum-safetyd: %s owner %u:%u, mode %o, set by the security policy\n", VELUM_OPERATOR_PATH,
                (unsigned)oattr.uid, (unsigned)oattr.gid, (unsigned)(oattr.mode & 0777));
+
+    static resmgr_connect_funcs_t tcfuncs;
+    static resmgr_io_funcs_t tiofuncs;
+    static iofunc_attr_t tattr;
+    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &tcfuncs, _RESMGR_IO_NFUNCS, &tiofuncs);
+    tcfuncs.open = io_open_telemetry;
+    tiofuncs.devctl = io_devctl_telemetry;
+    iofunc_attr_init(&tattr, S_IFCHR | 0444, NULL, NULL);       /* read-only sealed handle dispenser */
+    if (secpol_resmgr_attach(NULL, dpp, NULL, VELUM_TELEMETRY_DEV, _FTYPE_ANY, 0, &tcfuncs, &tiofuncs, &tattr, NULL) == -1) {
+        perror("resmgr_attach " VELUM_TELEMETRY_DEV);
+        return -1;
+    }
     pthread_t tid;
     if (pthread_create(&tid, NULL, resmgr_thread, dpp) != 0) { perror("pthread_create"); return -1; }
     return 0;
@@ -363,13 +465,42 @@ int main(int argc, char **argv)
     if (argc > 4) g_k.amax = atof(argv[4]);
     if (argc > 5) g_map = argv[5];
     if (argc > 6) g_operator_uid = atoi(argv[6]);   /* operator node owner; a security policy's mount_point overrides it */
-    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0) || g_operator_uid < 0) {
-        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map] [operator_uid]\n");
+    if (argc > 7) g_gate_uid = atoi(argv[7]);       /* non-root UID to drop to (e.g. 1008 velumgate); 0 = keep current UID */
+    if (!(g_seconds > 0.0) || !(g_stale_ms > 0.0) || !(g_k.vmax > 0.0) || !(g_k.amax > 0.0) || g_operator_uid < 0 || g_gate_uid < 0) {
+        fprintf(stderr, "usage: velum-safetyd [seconds>0] [stale_ms>0] [vmax>0] [amax>0] [map] [operator_uid] [gate_uid]\n");
         return 2;
     }
-    if (velum_map(g_map, &g_scene) != 0) { fprintf(stderr, "unknown map '%s' (open|bay|narrow|offset|blocked)\n", g_map); return 2; }
+    if (velum_map(g_map, &g_scene) != 0) { fprintf(stderr, "unknown map '%s' (open|bay|narrow|offset|blocked|dynamic)\n", g_map); return 2; }
+    if (strcmp(g_map, "dynamic") == 0) g_patrol = 1;
     const uint64_t period = 1000000ull; /* 1 ms */
     const uint64_t dt_max_ns = (uint64_t)llround(g_k.dt_max * 1e9);
+
+    /* Acquire real-time scheduling BEFORE dropping privileges or exposing /dev/velum nodes; fail closed if scheduling fails. */
+    struct _clockperiod cp = { .nsec = 100000, .fract = 0 }, old = { 0 };
+    int tick_set = ClockPeriod(CLOCK_REALTIME, &cp, &old, 0) == 0;
+    if (!tick_set) ClockPeriod(CLOCK_REALTIME, NULL, &cp, 0); /* report the tick actually in use */
+
+    struct sched_param sp = { .sched_priority = 40 };
+    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) {
+        perror("velum-safetyd: SCHED_FIFO setup failed (fail-closed)");
+        if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
+        return 2;
+    }
+
+    /* Drop to dedicated non-root gate UID (e.g. 1008 velumgate) before opening shared memory or serving requests. */
+    if (g_gate_uid > 0 && geteuid() == 0) {
+        if (setgid((gid_t)g_gate_uid) != 0 || setuid((uid_t)g_gate_uid) != 0) {
+            perror("velum-safetyd: drop to gate_uid failed (fail-closed)");
+            if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
+            return 2;
+        }
+        (void)procmgr_ability(0,
+            PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SETUID,
+            PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SETGID,
+            PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_SPAWN,
+            PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AID_FORK,
+            PROCMGR_AID_EOL);
+    }
 
     /* Restore and validate the cart pose before the gate starts serving. Reject symlinks or
      * group/world-accessible actuator mappings; validate restored coordinates against g_scene. */
@@ -405,15 +536,17 @@ int main(int argc, char **argv)
         }
     }
 
-    /* Telemetry for the cockpit: mapped once, then plain stores under a seqlock in the loop (no syscalls). */
+    /* Anonymous shared memory for telemetry (SHM_ANON): no path in /dev/shmem; readers obtain a
+     * single-use PID-scoped read-only SHM_CREATE_HANDLE_OPT_NOFD handle from /dev/velum/telemetry. */
     struct velum_telemetry *tel = NULL, tl;
     memset(&tl, 0, sizeof tl);
-    int tel_fd = open(VELUM_TELEMETRY_PATH, O_RDWR | O_CREAT | O_NOFOLLOW, 0644);   /* readable by anyone: display only, no control */
-    if (tel_fd >= 0) {
-        if (ftruncate(tel_fd, sizeof *tel) != 0) perror("ftruncate telemetry");
-        void *m = mmap(NULL, sizeof *tel, PROT_READ | PROT_WRITE, MAP_SHARED, tel_fd, 0);
+    g_tel_fd = shm_open(SHM_ANON, O_RDWR | O_CREAT, 0600);
+    if (g_tel_fd >= 0) {
+        if (ftruncate(g_tel_fd, sizeof *tel) != 0) perror("ftruncate telemetry");
+        void *m = mmap(NULL, sizeof *tel, PROT_READ | PROT_WRITE, MAP_SHARED, g_tel_fd, 0);
         if (m != MAP_FAILED) tel = m; else perror("mmap telemetry");
-        close(tel_fd);
+    } else {
+        perror("shm_open SHM_ANON telemetry");
     }
     snprintf(tl.map, sizeof tl.map, "%s", g_map);
     tl.nzones = (uint32_t)(g_scene.nzones < 8 ? g_scene.nzones : 8);
@@ -423,25 +556,15 @@ int main(int argc, char **argv)
     g_self_type = secpol_type_id();
     g_perm_arm = secpol_get_permission(NULL, "velum", "arm", 0);
     g_perm_request = secpol_get_permission(NULL, "velum", "request", 0);
-    if (!g_perm_arm || !g_perm_request) perror("velum-safetyd: secpol_get_permission (checks will deny)");
+    g_perm_telemetry = secpol_get_permission(NULL, "velum", "telemetry", 0);
+    if (!g_perm_arm || !g_perm_request || !g_perm_telemetry) perror("velum-safetyd: secpol_get_permission (checks will deny)");
     uint32_t policy_id = 0;
     if (secpol_get_policy_id(&policy_id) == 0 && (policy_id != 0 || g_self_type != 0))   /* id 0 and type 0: no policy */
-        printf("velum-safetyd: QNX security policy in use (id %#x, this process's type %u): arm and cart commands follow it\n", policy_id, g_self_type);
-    else printf("velum-safetyd: no QNX security policy loaded: root clients are allowed\n");
+        printf("velum-safetyd: QNX security policy in use (id %#x, type %u, uid %u): arm, request, telemetry follow it\n",
+               policy_id, g_self_type, (unsigned)geteuid());
+    else printf("velum-safetyd: no QNX security policy loaded (uid %u): root clients are allowed\n", (unsigned)geteuid());
 
-    /* Acquire real-time SCHED_FIFO BEFORE exposing /dev/velum/gate; fail closed if scheduling fails. */
-    struct _clockperiod cp = { .nsec = 100000, .fract = 0 }, old = { 0 };
-    int tick_set = ClockPeriod(CLOCK_REALTIME, &cp, &old, 0) == 0;
-    if (!tick_set) ClockPeriod(CLOCK_REALTIME, NULL, &cp, 0); /* report the tick actually in use */
-
-    struct sched_param sp = { .sched_priority = 40 };
-    if (pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) != 0) {
-        perror("velum-safetyd: SCHED_FIFO setup failed (fail-closed)");
-        if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
-        return 2;
-    }
-
-    /* Start resmgr and background logger after SCHED_FIFO is verified. */
+    /* Start resmgr and background logger after SCHED_FIFO and privilege drop are verified. */
     if (start_gate() != 0) {
         if (tick_set) ClockPeriod(CLOCK_REALTIME, &old, NULL, 0);
         return 2;
@@ -520,6 +643,12 @@ int main(int argc, char **argv)
         int moving = hypot(p.vx, p.vy) > 1e-9;
         int latched_overrun_now = 0;
         pthread_mutex_lock(&g_mtx);
+        if (g_patrol && g_scene.nzones > 0) {
+            int pi = g_scene.nzones > 1 ? 1 : 0;
+            velum_zone_patrol(&g_scene.z[pi], VELUM_DYNAMIC_YMIN, VELUM_DYNAMIC_YMAX, VELUM_DYNAMIC_VMAX,
+                              (double)(t - start) / 1e9, 0.0);
+        }
+        struct velum_scene sc = g_scene;
         if (overrun && (g_armed || moving)) {
             active_overruns++;
             g_armed = 0;
@@ -537,7 +666,7 @@ int main(int argc, char **argv)
         pthread_mutex_unlock(&g_mtx);
 
         int drive = armed && fresh && !overrun;   /* follow the planner only within dt_max while armed and fresh */
-        f = velum_filter(&p, &g_scene, &g_k, rx, ry);           /* re-applied every tick */
+        f = velum_filter(&p, &sc, &g_k, rx, ry);                /* re-applied every tick against live scene */
         if (drive && (f.reason & VELUM_R_ZONE)) zone_ticks++;
         else if (drive && (f.reason & VELUM_R_SPEED)) speed_ticks++;
         double ox = p.x, oy = p.y;
@@ -545,7 +674,7 @@ int main(int argc, char **argv)
         if (!drive) p.mode = fault ? VM_MRM : VM_DISARMED;   /* MRM: fault-latched (re-arm needed); DISARMED: standby */
         if (act && !g_restore_fault) velum_actuator_write(act, p.x, p.y); /* seqlock actuator register */
         path += hypot(p.x - ox, p.y - oy);
-        double cl = velum_clearance(&p, &g_scene);
+        double cl = velum_clearance(&p, &sc);
         if (cl < min_clear) min_clear = cl;
         if (hypot(p.vx, p.vy) > g_k.vmax + 1e-6) overspeed++;
         pthread_mutex_lock(&g_mtx);
@@ -561,6 +690,12 @@ int main(int argc, char **argv)
             tl.updates = (uint32_t)updates; tl.missed = (uint32_t)missed;
             tl.mrm_count = mrm_episodes; tl.mrm_x = x_at_mrm; tl.mrm_y = y_at_mrm; tl.mrm_v = v_at_mrm;
             tl.stop_mm = stop_t ? stop_dist : -1.0;
+            tl.nzones = (uint32_t)(sc.nzones < 8 ? sc.nzones : 8);
+            for (uint32_t zi = 0; zi < tl.nzones; zi++) {
+                tl.zones[zi][0] = (float)sc.z[zi].cx;
+                tl.zones[zi][1] = (float)sc.z[zi].cy;
+                tl.zones[zi][2] = (float)sc.z[zi].r;
+            }
             velum_telemetry_publish(tel, &tl);
         }
         double compute_us = (double)(ClockCycles() - c0) * 1e6 / cps;

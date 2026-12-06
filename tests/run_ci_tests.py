@@ -95,7 +95,7 @@ def test_sandbox_c_js_equivalence(tmp):
     run([cc, "-O2", "-Wall", "-Wextra", "-Werror", "-I.", "tests/verify_sandbox_equiv.c", "-lm", "-o", bin_eq])
     rc = run([bin_eq])
     ref_lines = [l for l in rc.stdout.splitlines() if l.strip()]
-    assert len(ref_lines) == 330, f"expected 330 reference checks (30 episodes + 300 filters), got {len(ref_lines)}"
+    assert len(ref_lines) == 430, f"expected 430 reference checks (30 episodes + 300 static + 100 dynamic filters), got {len(ref_lines)}"
 
     node = shutil.which("node")
     assert node, "node is required to verify cockpit/sandbox-core.js"
@@ -104,8 +104,9 @@ const fs = require("fs");
 const VC = require("./cockpit/sandbox-core.js");
 const lines = fs.readFileSync(0, "utf8").trim().split("\n").map(JSON.parse);
 const scOffset = VC.velumMap("offset");
+const scDyn = VC.velumMap("dynamic");
 const K = VC.DEFAULT_PARAMS;
-let maxErr = 0, epCount = 0, fltCount = 0;
+let maxErr = 0, epCount = 0, fltCount = 0, dfltCount = 0;
 
 for (const ref of lines) {
   if (ref.kind === "ep") {
@@ -118,9 +119,16 @@ for (const ref of lines) {
     const err = Math.max(Math.abs(got.time_s - ref.time_s), Math.abs(got.min_clear - ref.min_clear));
     if (err > maxErr) maxErr = err;
     if (err > 1e-6) throw new Error(`episode numeric drift ${err} on ${JSON.stringify(ref)}`);
-  } else if (ref.kind === "flt") {
-    fltCount++;
-    const got = VC.velumFilter({ x: ref.x, y: ref.y, vx: ref.vx, vy: ref.vy, mode: 0 }, scOffset, K, ref.rx, ref.ry);
+  } else if (ref.kind === "flt" || ref.kind === "dflt") {
+    let sc = scOffset;
+    if (ref.kind === "dflt") {
+      dfltCount++;
+      VC.velumZonePatrol(scDyn.zones[1], VC.VELUM_DYNAMIC_YMIN, VC.VELUM_DYNAMIC_YMAX, VC.VELUM_DYNAMIC_VMAX, ref.t, 0.4);
+      sc = scDyn;
+    } else {
+      fltCount++;
+    }
+    const got = VC.velumFilter({ x: ref.x, y: ref.y, vx: ref.vx, vy: ref.vy, mode: 0 }, sc, K, ref.rx, ref.ry);
     if (got.verdict !== ref.verdict || got.reason !== ref.reason || got.active !== ref.active) {
       throw new Error(`filter metadata mismatch ${JSON.stringify(ref)} vs ${JSON.stringify(got)}`);
     }
@@ -132,13 +140,13 @@ for (const ref of lines) {
     if (err > 1e-6) throw new Error(`filter numeric drift ${err} on ${JSON.stringify(ref)}`);
   }
 }
-console.log(JSON.stringify({ epCount, fltCount, maxErr }));
+console.log(JSON.stringify({ epCount, fltCount, dfltCount, maxErr }));
 """
     rn = subprocess.run([node, "-e", js_check], cwd=ROOT, input=rc.stdout, capture_output=True, text=True, timeout=60)
     assert rn.returncode == 0, f"JS equivalence failed:\n{rn.stdout}\n{rn.stderr}"
     stats = json.loads(rn.stdout.strip())
-    assert stats["epCount"] == 30 and stats["fltCount"] == 300
-    print(f"    PASS: {stats['epCount']} full 20 s episodes + {stats['fltCount']} hostile filters matched C (max diff {stats['maxErr']:.2e})")
+    assert stats["epCount"] == 30 and stats["fltCount"] == 300 and stats["dfltCount"] == 100
+    print(f"    PASS: {stats['epCount']} episodes + {stats['fltCount']} static + {stats['dfltCount']} moving-obstacle filters matched C (max diff {stats['maxErr']:.2e})")
 
 
 def test_guest_python_and_ros2_bridge(tmp):

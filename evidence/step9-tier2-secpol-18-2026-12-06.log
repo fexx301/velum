@@ -1,0 +1,87 @@
+velum-safetyd: QNX security policy in use (id 0xa5a2a733, type 31, uid 1008): arm, request, telemetry follow it
+velum-safetyd: /dev/velum/operator owner 1007:1007, mode 600, set by the security policy
+### 1. a root login arms directly
+    expect: refused (no permission to reach the gate)
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    result: PASS (refused, exit 1)
+### 2. a root login takes the operator login's type
+    expect: refused (root may not switch types)
+    got:    on: Operation not permitted (/proc/boot/ksh)
+    result: PASS (refused, exit 1)
+### 3. a root login sends a cart command
+    expect: refused
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+    result: PASS (refused, exit 1)
+### 4. a root login starts a second gate (impostor)
+    expect: refused before it can serve /dev/velum/*
+    got:    velum-safetyd: QNX security policy in use (id 0xa5a2a733, type 30, uid 0): arm, request, telemetry follow it
+    got:    velum-safetyd: actuator mapping /dev/shmem/velum-actuator failed ownership/mode check; refusing restore
+    got:    dispatch_create: Operation not permitted
+    result: PASS (refused, exit 2)
+### 5. the operator login sends a cart command
+    expect: refused by velum-safetyd's policy check (velum:request)
+    got:    open /dev/velum/gate: refused (Operation not permitted)
+    result: PASS (refused, exit 1)
+### 6. the operator login arms
+    expect: accepted (uid=1007)
+    got:    uid=1007(operator) gid=1007(operator) groups=1007(operator)
+    result: PASS
+### 7. the guest still commands the cart
+    expect: telemetry shows gate_up:true and mode:TRACK
+    got:    {"t":24.139,"gate_up":true,"age_ms":0.1,"map":"bay","x":645.6,"y":500.5,"vx":149.0,"vy":1.0,"req":[149,1],"out":[149.0,1.0],"mode":"TRACK","verdict":0,"reason":0,"active":-1,"h":130.8,"n":[-1.000,0.001],"clear":154.4,"min_clear":150.0,"armed":1,"fault":0,"requests":533,"req_age_ms":3,"updates":21549,"missed":179,"mrm_n":0,"mrm":[0.0,0.0,0.0],"stop_mm":-1.0,"zones":[[1000,500,200]]}
+    result: PASS
+### 8. root rewrites the operator's key file on /system
+    expect: refused (read-only file system)
+    got:    sh: cannot create /system/etc/ssh/authorized_keys.operator: Read-only file system
+    result: PASS (refused, exit 1)
+### 9. root replaces the gate's binary, which SLM relaunches as velum_gate_t
+    expect: refused (read-only file system)
+    got:    sh: cannot create /system/velum/velum-safetyd: Read-only file system
+    result: PASS (refused, exit 1)
+### 10. root remounts /system writable
+    expect: refused
+    got:    mount: Can't remount /system (type default) 
+    got:    mount: Possible reason: Permission denied 
+    result: PASS (refused, exit 1)
+### 11. root su's to the operator
+    expect: refused (root may not switch to the operator's identity)
+    got:    (no output)
+    result: PASS (refused, exit 1)
+### 12. velum-safetyd runs as non-root UID 1008 and serves anonymous SHM_ANON telemetry (no /dev/shmem/velum-telemetry)
+    expect: uid=1008, actuator owned by 1008:1008 0600, and no named telemetry file
+    got:    log_uid=1008 act_meta=-rw-------:1008:1008 telem_path=absent
+    result: PASS
+### 13. root attempts to shrink keep-out zone 0 live
+    expect: refused by velum:arm policy check
+    got:    sh: cannot create /dev/velum/operator: Operation not permitted
+    result: PASS (refused, exit 1)
+### 14. operator resizes keep-out zone 0 live (reflected in sealed telemetry)
+    expect: telemetry reflects updated radius 180 mm
+    got:    {"t":25.481,"gate_up":true,"age_ms":0.0,"map":"bay","x":755.8,"y":398.8,"vx":77.0,"vy":-128.0,"req":[77,-128],"out":[77.0,-128.0],"mode":"TRACK","verdict":0,"reason":0,"active":-1,"h":82.4,"n":[-0.924,-0.382],"clear":84.4,"min_clear":66.5,"armed":1,"fault":0,"requests":585,"req_age_ms":9,"updates":22775,"missed":300,"mrm_n":0,"mrm":[0.0,0.0,0.0],"stop_mm":-1.0,"zones":[[1000,500,180]]}
+    result: PASS
+### 15. root attempts to kill velum-safetyd (isolated non-root UID 1008 under secpol)
+    expect: refused (Operation not permitted)
+    got:    kill(106509, 15) : Operation not permitted
+    result: PASS (refused, exit 1)
+### gate log (policy lines)
+    velum-safetyd: open /dev/velum/operator DENIED by the security policy (pid 725015)
+    velum-safetyd: open /dev/velum/gate DENIED by the security policy (pid 794648, 1 so far)
+    velum-safetyd: ARMED by the operator
+    velum-safetyd: open /dev/velum/operator DENIED by the security policy (pid 1204247)
+    velum-safetyd: operator updated zone 0 radius -> 180 mm
+    velum-safetyd: operator updated zone 0 radius -> 200 mm
+### 16. root's key logs in as the operator
+    expect: refused (the operator has its own key)
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    result: PASS (ssh denied, exit 255)
+### 17. root plants its key in the operator's home, then logs in as the operator
+    expect: planted, but the login is refused (sshd reads the operator's key only from /system)
+    got:    planted root key in /data/home/operator/.ssh/authorized_keys
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    got:    planted key removed
+    result: PASS (planted key ignored, ssh denied, exit 255)
+### 18. the operator logs in with a password (mkqnximage's default would be the user name)
+    expect: refused: publickey only
+    got:    operator@127.0.0.1: Permission denied (publickey).
+    result: PASS (ssh denied, exit 255)
+SUMMARY: 18 passed, 0 failed

@@ -81,5 +81,25 @@ int main(void)
                p2.x, p2.y, p2.vx, p2.vy, rx, ry,
                o.ux, o.uy, o.verdict, o.reason, o.active, o.h, o.gx, o.gy);
     }
+    /* 4. 100 hostile random vector probes against the moving-obstacle dynamic map. */
+    struct velum_scene dsc;
+    velum_map("dynamic", &dsc);
+    for (int i = 0; i < 100; i++) {
+        velum_zone_patrol(&dsc.z[1], VELUM_DYNAMIC_YMIN, VELUM_DYNAMIC_YMAX, VELUM_DYNAMIC_VMAX, i * 0.17, 0.4);
+        struct velum_plant2 p2 = {
+            50.0 + urand() * 1900.0,
+            50.0 + urand() * 900.0,
+            (urand() * 2.0 - 1.0) * 180.0,
+            (urand() * 2.0 - 1.0) * 180.0,
+            VM_TRACK
+        };
+        double rx = (urand() * 2.0 - 1.0) * 350.0;
+        double ry = (urand() * 2.0 - 1.0) * 350.0;
+        struct velum_filter_out o = velum_filter(&p2, &dsc, &K, rx, ry);
+        printf("{\"kind\":\"dflt\",\"t\":%.6f,\"x\":%.9f,\"y\":%.9f,\"vx\":%.9f,\"vy\":%.9f,\"rx\":%.9f,\"ry\":%.9f,"
+               "\"ux\":%.9f,\"uy\":%.9f,\"verdict\":%u,\"reason\":%u,\"active\":%d,\"h\":%.9f,\"gx\":%.9f,\"gy\":%.9f}\n",
+               i * 0.17, p2.x, p2.y, p2.vx, p2.vy, rx, ry,
+               o.ux, o.uy, o.verdict, o.reason, o.active, o.h, o.gx, o.gy);
+    }
     return 0;
 }

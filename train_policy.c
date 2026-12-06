@@ -28,7 +28,7 @@ static struct sim_task random_task(void)
     for (;;) {
         t.sc.nzones = urand() < 0.7 ? 1 : 2;
         for (int i = 0; i < t.sc.nzones; i++)
-            t.sc.z[i] = (struct velum_zone){ urange(650, 1350), urange(250, 750), urange(110, 240) };
+            t.sc.z[i] = (struct velum_zone){ urange(650, 1350), urange(250, 750), urange(110, 240), 0.0, 0.0 };
         t.sx = urange(120, 320); t.sy = urange(150, 850);
         t.bx = urange(1680, 1880); t.by = urange(150, 850);
         struct velum_plant2 a = { t.sx, t.sy, 0, 0, VM_TRACK }, b = { t.bx, t.by, 0, 0, VM_TRACK };
