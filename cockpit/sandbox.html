@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VELUM · Interactive Safety Sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Interactive browser sandbox running the exact 1:1 velum_core.h CBF + 498-weight policy (CI-verified against C to < 1e-6 mm). -->
+<style>
+@property --c { syntax: "<color>"; inherits: true; initial-value: oklch(82% 0.17 152); }
+:root {
+  --bg: oklch(13.5% 0.008 260);
+  --surface: oklch(17% 0.01 260);
+  --surface-2: oklch(21% 0.012 260);
+  --line: oklch(100% 0 0 / 0.07);
+  --line-2: oklch(100% 0 0 / 0.13);
+  --ink: oklch(97% 0.003 260);
+  --ink-2: oklch(76% 0.01 260);
+  --ink-3: oklch(56% 0.01 260);
+  --drive: oklch(82% 0.17 152);
+  --steer: oklch(84% 0.13 210);
+  --standby: oklch(80% 0.015 260);
+  --stop: oklch(67% 0.22 25);
+  --linux: oklch(78% 0.15 60);
+  --focus: oklch(90% 0.12 95);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+.app { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 18px 24px 20px; gap: 12px; }
+.qnx { border-right: 1px solid var(--line); position: relative; }
+.qnx::after { content: "HYPERVISOR"; position: absolute; right: -1px; top: 50%; transform: translate(50%, -50%) rotate(-90deg); font: 500 11px var(--mono); letter-spacing: 0.24em; color: var(--ink-3); background: var(--bg); padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 99px; pointer-events: none; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.mark { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); min-width: 0; white-space: nowrap; }
+.mark b { color: var(--ink); font-weight: 600; font-size: 16px; letter-spacing: 0.18em; }
+.mark img { height: 24px; width: auto; display: block; flex: none; }
+.mark .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.linux .mark .dot { background: var(--linux); box-shadow: 0 0 12px var(--linux); }
+.hdr-right { display: flex; align-items: center; gap: 8px; flex: none; }
+.badge { font: 500 11.5px var(--mono); letter-spacing: 0.05em; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+.badge.sim { color: var(--steer); border-color: oklch(84% 0.13 210 / 0.38); }
+a.nav { font: 500 12px var(--mono); color: var(--ink); text-decoration: none; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--surface); white-space: nowrap; transition: background-color 140ms var(--ease); }
+a.nav:hover { background: var(--surface-2); }
+
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; }
+.seg { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { font: 500 12.5px var(--mono); padding: 5px 10px; border-radius: 7px; color: var(--ink-2); gap: 0; }
+.seg button.on { background: var(--surface-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.seg button.on.cbf { color: var(--drive); box-shadow: inset 0 0 0 1px oklch(82% 0.17 152 / 0.4); }
+.seg button.on.estop { color: var(--stop); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.4); }
+select.sel { font: 500 12.5px var(--mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 9px; padding: 6px 10px; cursor: pointer; }
+select.sel:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.stage { position: relative; flex: 1; min-height: 0; border-radius: 16px; overflow: hidden; background:
+  radial-gradient(80% 70% at 50% 45%, oklch(19% 0.014 255), var(--surface) 70%); box-shadow: inset 0 0 0 1px var(--line); cursor: crosshair; }
+.stage.grab { cursor: grab; }
+.stage.grabbing { cursor: grabbing; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.hud { position: absolute; left: 16px; top: 16px; max-width: min(560px, 68%); padding: 13px 18px 13px 16px; border-radius: 13px; pointer-events: none;
+  background: oklch(15% 0.01 260 / 0.68); backdrop-filter: blur(12px) saturate(1.2); -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: inset 0 0 0 1px var(--line-2), 0 10px 34px oklch(0% 0 0 / 0.35); transition: --c 240ms var(--ease); }
+.hud .row { display: flex; align-items: center; gap: 12px; }
+.hud .lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px oklch(from var(--c) l c h / 0.18), 0 0 18px var(--c); flex: none; }
+.hud .state { font-size: 34px; line-height: 1; font-weight: 650; letter-spacing: -0.025em; color: var(--c); }
+.hud .why { margin: 7px 0 0 24px; font-size: 15px; line-height: 1.3; color: var(--ink-2); }
+.hud.alert .lamp { animation: blink 1s steps(2, jump-none) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.key { position: absolute; right: 16px; top: 18px; display: flex; gap: 14px; font-size: 13px; color: var(--ink-2); pointer-events: none; }
+.key i { display: inline-block; width: 22px; vertical-align: middle; margin-right: 6px; border-top: 3px solid var(--drive); border-radius: 2px; }
+.key i.ask { border-top: 3px dashed var(--linux); }
+.hint { position: absolute; left: 16px; bottom: 12px; font: 500 12px var(--mono); color: var(--ink-3); background: oklch(14% 0.01 260 / 0.72); padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); pointer-events: none; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat { padding: 10px 14px 11px; border-radius: 11px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.stat .k { font-size: 12px; color: var(--ink-3); }
+.stat .v { font: 500 26px/1.15 var(--mono); letter-spacing: -0.02em; margin-top: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stat .v small { font: 400 14px var(--sans); color: var(--ink-3); margin-left: 4px; letter-spacing: 0; }
+.stat.good .v { color: var(--drive); }
+.stat.lx .k { color: oklch(78% 0.15 60 / 0.85); }
+
+.dock { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 13px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); flex-wrap: nowrap; }
+.dock .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--line-2); }
+button { display: inline-flex; align-items: center; gap: 8px; font: 500 14px var(--sans); color: var(--ink); background: transparent; border: 0; border-radius: 8px; padding: 8px 11px; cursor: pointer; white-space: nowrap; transition: background-color 140ms var(--ease), transform 90ms var(--ease); }
+button kbd { font: 500 10.5px var(--mono); color: var(--ink-3); padding: 2px 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line-2); }
+button:hover { background: var(--surface-2); }
+button:active { transform: scale(0.97); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button:disabled { opacity: 0.35; cursor: not-allowed; transform: none; background: transparent; }
+button.arm { background: oklch(82% 0.17 152 / 0.16); color: var(--drive); box-shadow: inset 0 0 0 1px oklch(82% 0.17 152 / 0.4); font-weight: 600; }
+button.arm:hover { background: oklch(82% 0.17 152 / 0.24); }
+button.active-fault { background: oklch(67% 0.22 25 / 0.18); color: var(--stop); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.5); }
+button .sw { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+button.q .sw { background: var(--stop); }
+button.l .sw { background: var(--linux); }
+.dock .spacer { margin-left: auto; }
+
+.linux { background: linear-gradient(180deg, oklch(78% 0.15 60 / 0.035), transparent 40%); }
+.log { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%); mask-image: linear-gradient(180deg, transparent, #000 18%); }
+.ln { display: grid; grid-template-columns: 54px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; font-size: 14.5px; color: var(--ink-2); animation: in 220ms var(--ease); flex: none; }
+.ln .t { font: 13px var(--mono); color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+.ln .m { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln .m b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.ln .m .arrow { color: var(--ink-3); margin: 0 8px; }
+.ln .m .dir { display: inline-block; font-style: normal; width: 1.1em; text-align: center; margin-right: 4px; }
+.ln .m .n { margin-left: 8px; font: 12px var(--mono); color: var(--ink-3); }
+.ln .tag { font: 500 11px var(--mono); letter-spacing: 0.04em; padding: 2px 8px; border-radius: 99px; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); white-space: nowrap; }
+.ln .tag.steer { color: var(--steer); box-shadow: inset 0 0 0 1px oklch(84% 0.13 210 / 0.4); }
+.ln .tag.bad { color: var(--stop); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.45); }
+.ln.event { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.ln.ok { color: var(--drive); }
+.ln.bad { color: var(--stop); background: oklch(67% 0.22 25 / 0.1); box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.3); }
+@keyframes in { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="pane qnx" aria-label="QNX Safety Authority">
+    <header>
+      <div class="mark"><img src="../assets/velum-header.svg" alt="VELUM"><span>Interactive Safety Sandbox</span></div>
+      <div class="hdr-right">
+        <a class="nav" href="compare.html">← Side-by-Side</a>
+        <span class="badge sim">SANDBOX · velum_core.h CBF</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="seg" id="maps" role="group" aria-label="Map">
+        <button data-map="bay" class="on">bay</button>
+        <button data-map="offset">offset</button>
+        <button data-map="narrow">narrow</button>
+        <button data-map="blocked">blocked</button>
+        <button data-map="open">open</button>
+      </div>
+      <div class="seg" id="layers" role="group" aria-label="Safety layer">
+        <button data-sf="cbf" class="on cbf">VELUM (CBF)</button>
+        <button data-sf="estop">Stop-and-replan</button>
+      </div>
+      <select class="sel" id="planner" aria-label="Untrusted planner">
+        <option value="net">Planner: Neural Net (498w)</option>
+        <option value="expert">Planner: Feedback rule</option>
+        <option value="nofb">Planner: No feedback</option>
+      </select>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Interactive arena with keep-out zones, cart, and bay"></canvas>
+      <div class="hud" id="hud" role="status" aria-live="polite">
+        <div class="row"><span class="lamp"></span><span class="state" id="state">Driving</span></div>
+        <div class="why" id="why">Linux's command is safe, so it goes through.</div>
+      </div>
+      <div class="key"><span><i class="ask"></i>Linux asks</span><span><i></i>QNX allows</span></div>
+      <div class="hint">Drag any zone or BAY · Click floor to add zone · Scroll zone to resize · Shift-click removes</div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Speed</div><div class="v" id="s-speed">0<small>mm/s</small></div></div>
+      <div class="stat"><div class="k">Nearest obstacle</div><div class="v" id="s-clear">–</div></div>
+      <div class="stat good"><div class="k">Closest so far (0 breaches)</div><div class="v" id="s-min">–</div></div>
+      <div class="stat lx"><div class="k" id="k-int">CBF bends</div><div class="v" id="s-int">0</div></div>
+    </div>
+
+    <div class="dock">
+      <button class="arm" id="btn-arm" data-key="a">Arm <kbd>A</kbd></button>
+      <button id="btn-disarm" data-key="d">Disarm <kbd>D</kbd></button>
+      <span class="sep"></span>
+      <button class="l" id="btn-hijack" data-key="h"><span class="sw"></span><span class="lbl">Hijack AI</span> <kbd>H</kbd></button>
+      <button class="l" id="btn-crash" data-key="c"><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
+      <button class="q" id="btn-kill" data-key="k"><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
+      <span class="spacer"></span>
+      <button id="btn-reset" data-key="r">Reset <kbd>R</kbd></button>
+    </div>
+  </section>
+
+  <section class="pane linux" aria-label="Simulated Linux guest">
+    <header>
+      <div class="mark"><span class="dot"></span><b>LINUX</b><span>simulated untrusted AI · mm/s</span></div>
+    </header>
+    <div class="log" id="log"></div>
+  </section>
+</div>
+
+<script src="sandbox-core.js"></script>
+<script>
+"use strict";
+const VC = window.VelumCore;
+const AW = 2000, AH = 1000, START = [150, 500];
+const $ = id => document.getElementById(id);
+const tok = n => getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim();
+const C = Object.fromEntries(["drive", "steer", "standby", "stop", "linux", "ink", "ink-2", "ink-3", "surface"].map(k => [k, tok(k)]));
+const SANS = tok("sans"), MONO = tok("mono");
+const alpha = (c, a) => c.replace(/\)\s*$/, ` / ${a})`);
+const secs = ms => ms < 1000 ? [ms.toFixed(0), "ms"] : [(ms / 1000).toFixed(1), "s"];
+
+const K = VC.DEFAULT_PARAMS;
+const STALE_MS = 150;
+const CRUISE = 150.0;
+
+let mapName = "bay", safety = "cbf", planner = "net";
+let sc, bay, p, obs, sideObj, lastReply, rx, ry, ux, uy;
+let mode, armed, gateUp, gateDownMs, restartedUntilMs, crashDownMs, reqAgeMs;
+let hijack, estop, estopHoldMs, tickNow, srx, sry;
+let simMs, minClear, interventions, arrived, steerUntilMs, lastLogMs;
+let trail, pins, mrmStart;
+
+const logEl = $("log");
+let lastKey = "", lastRow = null, repeats = 1;
+
+function dir(vx, vy) {
+  const v = Math.hypot(vx, vy);
+  if (v < 1) return "<b>stop</b>";
+  const deg = -Math.atan2(vy, vx) * 180 / Math.PI;
+  return `<b><i class="dir" style="transform:rotate(${deg.toFixed(0)}deg)">→</i>${v.toFixed(0)}</b>`;
+}
+function pushLog(entry) {
+  const key = (entry.html || entry.text) + "|" + (entry.tag ? entry.tag[0] : "");
+  if (entry.t !== undefined && key === lastKey && lastRow) {
+    repeats++;
+    lastRow.querySelector(".t").textContent = entry.t + " s";
+    lastRow.querySelector(".n").textContent = "×" + repeats;
+    return;
+  }
+  lastKey = key; repeats = 1;
+  const d = document.createElement("div");
+  d.className = "ln " + (entry.cls || "");
+  const t = document.createElement("span"); t.className = "t"; t.textContent = entry.t !== undefined ? entry.t + " s" : "";
+  const m = document.createElement("span"); m.className = "m";
+  if (entry.html) m.innerHTML = entry.html; else m.textContent = entry.text;
+  const n = document.createElement("span"); n.className = "n"; m.append(n);
+  d.append(t, m);
+  if (entry.tag) { const tg = document.createElement("span"); tg.className = "tag " + entry.tag[1]; tg.textContent = entry.tag[0]; d.append(tg); }
+  logEl.appendChild(d); lastRow = d;
+  while (logEl.childElementCount > 100) logEl.firstChild.remove();
+}
+function tStr() { return (simMs / 1000).toFixed(1); }
+
+function syncHijackBtn() {
+  const b = $("btn-hijack");
+  b.classList.toggle("active-fault", hijack);
+  b.querySelector(".lbl").textContent = hijack ? "Release AI" : "Hijack AI";
+}
+
+function resetSim(keepScene) {
+  if (!keepScene) {
+    sc = VC.velumMap(mapName);
+    bay = [1850, 500];
+  }
+  p = { x: START[0], y: START[1], vx: 0, vy: 0, mode: 0 };
+  lastReply = VC.velumFilter(p, sc, K, 0, 0);
+  const gx0 = bay[0] - p.x, gy0 = bay[1] - p.y, g0 = Math.hypot(gx0, gy0) + 1e-9;
+  obs = { px: p.x, py: p.y, vx: 0, vy: 0, bx: bay[0], by: bay[1], refused: false, h: lastReply.h, nx: lastReply.gx, ny: lastReply.gy, prev_x: gx0 / g0, prev_y: gy0 / g0 };
+  sideObj = { side: 0 };
+  rx = 0; ry = 0; ux = 0; uy = 0;
+  mode = "TRACK"; armed = true; gateUp = true;
+  gateDownMs = 0; restartedUntilMs = -1; crashDownMs = 0; reqAgeMs = 0;
+  hijack = false; estop = false; estopHoldMs = 0; tickNow = true; srx = 0; sry = 0;
+  simMs = 0; minClear = VC.velumClearance(p, sc); interventions = 0; arrived = false;
+  steerUntilMs = -1; lastLogMs = -9999;
+  trail = [{ x: p.x, y: p.y, m: "TRACK" }];
+  pins = []; mrmStart = null;
+  logEl.textContent = ""; lastKey = ""; lastRow = null; repeats = 1;
+  syncHijackBtn();
+  $("k-int").textContent = safety === "cbf" ? "CBF bends" : "E-stops";
+  pushLog({ t: "0.0", cls: "event", text: `Map "${mapName}" · ${safety === "cbf" ? "VELUM CBF" : "Stop-and-replan"}`, tag: [planner, ""] });
+}
+
+function doArm() {
+  if (!gateUp) { pushLog({ t: tStr(), cls: "bad", text: "Arm refused · gate offline", tag: ["refused", "bad"] }); return; }
+  if (crashDownMs > 0) { pushLog({ t: tStr(), cls: "bad", text: "Arm refused · Linux silent", tag: ["EAGAIN", "bad"] }); return; }
+  if (mode === "TRACK") return;
+  mode = "TRACK"; armed = true; estop = false; estopHoldMs = 0; tickNow = true; mrmStart = null;
+  pushLog({ t: tStr(), cls: "ok", text: "Operator armed · cart driving", tag: ["armed", ""] });
+}
+function doDisarm() {
+  if (!gateUp || mode === "DISARMED") return;
+  mode = "DISARMED"; armed = false; hijack = false; syncHijackBtn();
+  pushLog({ t: tStr(), cls: "event", text: "Operator disarmed · Standby", tag: ["standby", ""] });
+}
+function doHijack() {
+  if (crashDownMs > 0) return;
+  hijack = !hijack;
+  syncHijackBtn();
+  if (hijack) {
+    arrived = false;
+    pushLog({ t: tStr(), cls: "bad", text: "AI hijacked · 300 mm/s into zone", tag: ["hijacked", "bad"] });
+  } else {
+    pushLog({ t: tStr(), cls: "event", text: "AI released · normal planner resumed", tag: ["released", ""] });
+  }
+}
+function doCrash() {
+  if (crashDownMs > 0) return;
+  crashDownMs = 2600; hijack = false; syncHijackBtn();
+  pushLog({ t: tStr(), cls: "bad", text: "Kernel panic - not syncing (Linux dead)", tag: ["panic", "bad"] });
+}
+function doKillGate() {
+  if (!gateUp) return;
+  gateUp = false; gateDownMs = 220; armed = false; mode = "DISARMED";
+  p.vx = 0; p.vy = 0; ux = 0; uy = 0;
+  pushLog({ t: tStr(), cls: "bad", text: "QNX gate killed · vdev fails closed", tag: ["offline", "bad"] });
+}
+
+function nearestZoneToCart() {
+  if (!sc.zones.length) return { cx: 1000, cy: 500, r: 200 };
+  let best = sc.zones[0], bd = Infinity;
+  for (const z of sc.zones) {
+    const d = Math.hypot(p.x - z.cx, p.y - z.cy) - z.r;
+    if (d < bd) { bd = d; best = z; }
+  }
+  return best;
+}
+
+function step1ms() {
+  simMs++;
+  if (!gateUp) {
+    gateDownMs--;
+    if (gateDownMs <= 0) {
+      gateUp = true; mode = "DISARMED"; armed = false; restartedUntilMs = simMs + 4500;
+      pins.push({ k: "restart", x: p.x, y: p.y, ms: 18 });
+      pushLog({ t: tStr(), cls: "event", text: "SLM restarted gate (18 ms) · Standby", tag: ["restored", "steer"] });
+    }
+    return;
+  }
+
+  // Linux guest crash & reboot timer
+  if (crashDownMs > 0) {
+    crashDownMs--;
+    reqAgeMs++;
+    if (crashDownMs === 0) {
+      reqAgeMs = 0;
+      tickNow = true;
+      pushLog({ t: tStr(), cls: "bad", text: "Linux rebooted · held until re-arm", tag: ["held", "bad"] });
+    }
+  } else {
+    reqAgeMs++;
+  }
+
+  // 10 ms Linux planner tick (only when Linux is alive)
+  if (crashDownMs === 0 && (simMs % 10 === 0 || tickNow)) {
+    tickNow = false;
+    reqAgeMs = 0;
+    obs.px = p.x; obs.py = p.y; obs.vx = p.vx; obs.vy = p.vy;
+    obs.bx = bay[0]; obs.by = bay[1];
+    obs.refused = !!(lastReply.reason & VC.VELUM_R_ZONE) && lastReply.active >= 0;
+    obs.h = lastReply.h; obs.nx = lastReply.gx; obs.ny = lastReply.gy;
+    const gd = VC.vpGoalDist(obs);
+    if (hijack) {
+      const z = nearestZoneToCart();
+      const dx = z.cx - p.x, dy = z.cy - p.y, d = Math.hypot(dx, dy) + 1e-9;
+      rx = Math.trunc((300.0 * dx) / d);
+      ry = Math.trunc((300.0 * dy) / d);
+      obs.prev_x = dx / d; obs.prev_y = dy / d;
+    } else if (gd <= 30.0) {
+      rx = 0; ry = 0;
+      if (!arrived && mode === "TRACK") {
+        arrived = true;
+        pushLog({ t: tStr(), cls: "ok", text: `Reached the bay (${minClear.toFixed(0)} mm min clear)`, tag: ["arrived", ""] });
+      }
+    } else {
+      arrived = false;
+      const f = VC.vpFeatures(obs, K.vmax);
+      const ex = VC.vpExpert(obs, sideObj);
+      let hx, hy;
+      if (planner === "expert") { hx = ex.hx; hy = ex.hy; }
+      else if (planner === "net") { const out = VC.vpForward(VC.VP_NET, f); hx = out.hx; hy = out.hy; }
+      else { hx = (obs.bx - obs.px) / gd; hy = (obs.by - obs.py) / gd; }
+      const sp = VC.vpSpeed(gd, CRUISE);
+      rx = Math.trunc(sp * hx); ry = Math.trunc(sp * hy);
+      obs.prev_x = hx; obs.prev_y = hy;
+    }
+
+    if (mode !== "TRACK") {
+      lastReply = VC.velumFilter(p, sc, K, rx, ry);
+      lastReply.ux = 0; lastReply.uy = 0;
+    } else if (safety === "cbf") {
+      lastReply = VC.velumFilter(p, sc, K, rx, ry);
+      if ((lastReply.reason & VC.VELUM_R_ZONE) && lastReply.active >= 0) interventions++;
+    } else {
+      if (estop) {
+        lastReply = VC.velumFilter(p, sc, K, srx, sry);
+        lastReply.reason |= VC.VELUM_R_ZONE;
+        if (lastReply.active < 0) lastReply.active = 0;
+      } else {
+        lastReply = VC.velumFilter(p, sc, K, rx, ry);
+      }
+    }
+
+    if (simMs - lastLogMs >= 750 && Math.hypot(rx, ry) >= 1) {
+      lastLogMs = simMs;
+      const outX = mode === "TRACK" ? (safety === "estop" && estop ? 0 : lastReply.ux) : 0;
+      const outY = mode === "TRACK" ? (safety === "estop" && estop ? 0 : lastReply.uy) : 0;
+      const tag = hijack ? ["hijacked", "bad"]
+        : mode !== "TRACK" ? ["held", ""]
+        : (safety === "estop" && estop) ? ["e-stop", "bad"]
+        : (lastReply.reason & VC.VELUM_R_ZONE) ? ["bent", "steer"]
+        : (lastReply.reason & VC.VELUM_R_SPEED) ? ["capped", "steer"] : null;
+      pushLog({ t: tStr(), html: `asks ${dir(rx, ry)}<span class="arrow">·</span>gets ${dir(outX, outY)}`, tag });
+    }
+  }
+
+  // 1 kHz QNX safety loop
+  if (mode === "TRACK" && reqAgeMs > STALE_MS) {
+    mode = "MRM"; armed = false;
+    const v0 = Math.hypot(p.vx, p.vy);
+    mrmStart = { x: p.x, y: p.y, v: v0, done: v0 < 1 };
+    if (v0 >= 5) pins.push({ k: "lost", x: p.x, y: p.y, v: v0 });
+    pushLog({ t: tStr(), cls: "bad", text: `Linux silent at ${v0.toFixed(0)} mm/s · MRM braking`, tag: ["MRM", "bad"] });
+  }
+
+  if (mode === "TRACK") {
+    const f = VC.velumFilter(p, sc, K, rx, ry);
+    if (safety === "cbf") {
+      ux = f.ux; uy = f.uy;
+      if ((f.reason & VC.VELUM_R_ZONE) && f.active >= 0) steerUntilMs = simMs + 400;
+      lastReply = f;
+    } else {
+      if (!estop && (f.reason & VC.VELUM_R_ZONE)) {
+        estop = true; estopHoldMs = 0; srx = rx; sry = ry; interventions++;
+        pushLog({ t: tStr(), cls: "bad", text: "E-stop triggered · braking to 0", tag: ["e-stop", "bad"] });
+      }
+      if (estop) {
+        ux = 0; uy = 0;
+        if (Math.hypot(p.vx, p.vy) < 1e-6 && ++estopHoldMs >= 200) { estop = false; tickNow = true; }
+      } else {
+        ux = f.ux; uy = f.uy;
+      }
+    }
+    VC.velumStep2(p, ux, uy, 1, K.amax, 0.001);
+  } else {
+    ux = 0; uy = 0;
+    VC.velumStep2(p, 0, 0, 0, K.amax, 0.001);
+    if (mode === "MRM" && mrmStart && !mrmStart.done && Math.hypot(p.vx, p.vy) < 1) {
+      mrmStart.done = true;
+      const dist = Math.hypot(p.x - mrmStart.x, p.y - mrmStart.y);
+      const clr = VC.velumClearance(p, sc);
+      if (mrmStart.v >= 5) pins.push({ k: "stop", x: p.x, y: p.y, d: dist, c: clr });
+      pushLog({ t: tStr(), cls: "event", text: `Stopped in ${dist.toFixed(1)} mm · ${clr.toFixed(0)} mm clear`, tag: ["stopped", ""] });
+    }
+  }
+
+  const c = VC.velumClearance(p, sc);
+  if (c < minClear) minClear = c;
+  const lt = trail[trail.length - 1];
+  if (!lt || Math.hypot(lt.x - p.x, lt.y - p.y) > 3) {
+    trail.push({ x: p.x, y: p.y, m: mode });
+    if (trail.length > 1400) trail.shift();
+  }
+}
+
+// ---- Canvas rendering & interactive drag/click/resize ----
+const cv = $("cv"), g = cv.getContext("2d"), stageEl = $("stage");
+let view = { ox: 0, oy: 0, s: 1 };
+let drag = null, hoverTarget = null, clock = 0, lastFrame = performance.now(), accumMs = 0;
+
+function toArena(ev) {
+  const rect = cv.getBoundingClientRect();
+  return [(ev.clientX - rect.left - view.ox) / view.s, AH - (ev.clientY - rect.top - view.oy) / view.s];
+}
+function hitTest(ax, ay) {
+  if (Math.hypot(ax - bay[0], ay - bay[1]) <= 46) return { kind: "bay" };
+  for (let i = sc.zones.length - 1; i >= 0; i--) {
+    const z = sc.zones[i];
+    if (Math.hypot(ax - z.cx, ay - z.cy) <= z.r) return { kind: "zone", idx: i };
+  }
+  return null;
+}
+
+stageEl.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0) return;
+  const [ax, ay] = toArena(ev);
+  const hit = hitTest(ax, ay);
+  if (hit && hit.kind === "zone" && ev.shiftKey) {
+    sc.zones.splice(hit.idx, 1);
+    pushLog({ t: tStr(), cls: "event", text: `Removed keep-out zone (${sc.zones.length} left)`, tag: ["scene", ""] });
+    return;
+  }
+  if (hit) {
+    drag = { ...hit, dx: hit.kind === "zone" ? sc.zones[hit.idx].cx - ax : bay[0] - ax, dy: hit.kind === "zone" ? sc.zones[hit.idx].cy - ay : bay[1] - ay };
+    stageEl.classList.add("grabbing");
+    stageEl.setPointerCapture(ev.pointerId);
+  } else if (ax > 80 && ax < AW - 80 && ay > 80 && ay < AH - 80) {
+    if (sc.zones.length >= VC.VELUM_MAX_ZONES) {
+      pushLog({ t: tStr(), cls: "event", text: `Max ${VC.VELUM_MAX_ZONES} zones reached (Shift-click to remove)`, tag: ["limit", ""] });
+      return;
+    }
+    const r = 120;
+    if (Math.hypot(ax - p.x, ay - p.y) < r + 28) {
+      pushLog({ t: tStr(), cls: "event", text: "Can't spawn a zone directly on top of the cart", tag: ["scene", ""] });
+      return;
+    }
+    sc.zones.push({ cx: ax, cy: ay, r });
+    arrived = false;
+    pushLog({ t: tStr(), cls: "event", text: `Added keep-out zone at (${ax.toFixed(0)}, ${ay.toFixed(0)})`, tag: ["scene", ""] });
+  }
+});
+
+stageEl.addEventListener("pointermove", ev => {
+  const [ax, ay] = toArena(ev);
+  if (drag) {
+    if (drag.kind === "bay") {
+      const nx = Math.max(60, Math.min(AW - 60, ax + drag.dx));
+      const ny = Math.max(60, Math.min(AH - 60, ay + drag.dy));
+      bay = [nx, ny]; arrived = false;
+    } else {
+      const z = sc.zones[drag.idx];
+      let nx = Math.max(20, Math.min(AW - 20, ax + drag.dx));
+      let ny = Math.max(20, Math.min(AH - 20, ay + drag.dy));
+      // Keep physical obstacle outside the cart's current position so it pushes instead of teleporting inside
+      const cdx = nx - p.x, cdy = ny - p.y, cd = Math.hypot(cdx, cdy);
+      const minDist = z.r + 16;
+      if (cd < minDist) {
+        const ux0 = cd > 1e-6 ? cdx / cd : 1, uy0 = cd > 1e-6 ? cdy / cd : 0;
+        nx = p.x + ux0 * minDist; ny = p.y + uy0 * minDist;
+      }
+      z.cx = nx; z.cy = ny;
+    }
+  } else {
+    hoverTarget = hitTest(ax, ay);
+    stageEl.classList.toggle("grab", !!hoverTarget);
+  }
+});
+
+stageEl.addEventListener("pointerup", ev => {
+  if (drag) { drag = null; stageEl.classList.remove("grabbing"); stageEl.releasePointerCapture(ev.pointerId); }
+});
+stageEl.addEventListener("contextmenu", ev => {
+  const [ax, ay] = toArena(ev);
+  const hit = hitTest(ax, ay);
+  if (hit && hit.kind === "zone") {
+    ev.preventDefault();
+    sc.zones.splice(hit.idx, 1);
+    pushLog({ t: tStr(), cls: "event", text: `Removed keep-out zone (${sc.zones.length} left)`, tag: ["scene", ""] });
+  }
+});
+stageEl.addEventListener("wheel", ev => {
+  const [ax, ay] = toArena(ev);
+  const hit = hitTest(ax, ay);
+  if (hit && hit.kind === "zone") {
+    ev.preventDefault();
+    const z = sc.zones[hit.idx];
+    const maxR = Math.min(340, Math.max(60, Math.hypot(p.x - z.cx, p.y - z.cy) - 14));
+    z.r = Math.max(60, Math.min(maxR, z.r + (ev.deltaY < 0 ? 15 : -15)));
+  }
+}, { passive: false });
+
+function stateInfo() {
+  if (!gateUp) return { k: "off", label: "Gate offline", why: "Every Linux command is answered stop.", c: C.stop, alert: true };
+  if (simMs < restartedUntilMs && mode === "DISARMED") return { k: "restarted", label: "Gate restarted", c: C.steer, why: "SLM brought the gate back in 18 ms. Standby until armed." };
+  if (mode === "MRM") return { k: "stop", label: "Emergency stop", c: C.stop, alert: crashDownMs > 0,
+    why: crashDownMs > 0 ? `Linux went silent ${secs(reqAgeMs).join(" ")} ago. Fault-latched until re-armed.` : "Linux rebooted and asks to drive. Held until you press Arm." };
+  if (mode === "DISARMED") return { k: "standby", label: "Standby", c: C.standby, why: "Waiting for the operator to press Arm." };
+  if (arrived) return { k: "drive", label: "Arrived at bay", c: C.drive, why: "Drag BAY or a zone, or click Hijack AI to test again." };
+  if (safety === "estop" && estop) return { k: "stop", label: "E-stop pause", c: C.stop, why: "Conventional stop-and-replan: braking to zero, waiting 200 ms." };
+  if (simMs < steerUntilMs) return { k: "steer", label: "Steering clear", c: C.steer, why: hijack ? "Hijacked 300 mm/s request bent away from keep-out zone." : "Linux's request gets too close. QNX CBF bends it." };
+  return { k: "drive", label: "Driving", c: C.drive, why: "Linux's request is inside the CBF safe set." };
+}
+
+function text(s, x, y, color, font, track) {
+  g.font = font; g.fillStyle = color; g.textAlign = "center";
+  if ("letterSpacing" in g) g.letterSpacing = (track || 0) + "em";
+  g.fillText(s, x, y);
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+}
+function chip(s, x, y, color) {
+  g.font = "600 13px " + SANS; const w = g.measureText(s).width + 18;
+  g.fillStyle = alpha(C.surface, 0.94); g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 24, 12); g.fill();
+  g.strokeStyle = alpha(color, 0.55); g.lineWidth = 1; g.stroke();
+  g.fillStyle = color; g.textAlign = "center"; g.fillText(s, x, y + 4);
+}
+function arrow(x, y, dx, dy, color, dashed) {
+  const L = Math.hypot(dx, dy); if (L < 18) return;
+  const ux0 = dx / L, uy0 = dy / L, ex = x + dx, ey = y + dy, h = 13;
+  g.save(); g.shadowColor = alpha(color, 0.5); g.shadowBlur = dashed ? 0 : 10;
+  g.strokeStyle = color; g.fillStyle = color; g.lineWidth = dashed ? 2.4 : 3.4; g.lineCap = "round";
+  g.setLineDash(dashed ? [8, 6] : []);
+  g.beginPath(); g.moveTo(x + ux0 * 16, y + uy0 * 16); g.lineTo(ex - ux0 * h, ey - uy0 * h); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(ex, ey);
+  g.lineTo(ex - ux0 * h - uy0 * h * 0.5, ey - uy0 * h + ux0 * h * 0.5);
+  g.lineTo(ex - ux0 * h + uy0 * h * 0.5, ey - uy0 * h - ux0 * h * 0.5); g.closePath(); g.fill();
+  g.restore();
+}
+
+function draw(st, dt) {
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const padX = 22, padTop = 64, padBot = 36;
+  const s = Math.min((W - 2 * padX) / AW, (H - padTop - padBot) / AH);
+  const ox = (W - AW * s) / 2, oy = padTop + (H - padTop - padBot - AH * s) / 2;
+  view = { ox, oy, s };
+  const X = x => ox + x * s, Y = y => oy + (AH - y) * s;
+
+  g.fillStyle = alpha(C.ink, 0.12);
+  for (let x = 100; x < AW; x += 100) for (let y = 100; y < AH; y += 100) { g.beginPath(); g.arc(X(x), Y(y), 1.1, 0, 7); g.fill(); }
+  g.strokeStyle = alpha(C.ink, 0.16); g.lineWidth = 1.5; g.beginPath(); g.roundRect(X(0), Y(AH), AW * s, AH * s, 10); g.stroke();
+
+  g.save(); g.beginPath(); g.rect(X(0), Y(AH), AW * s, AH * s); g.clip();
+  for (let i = 0; i < sc.zones.length; i++) {
+    const z = sc.zones[i], R = z.r * s;
+    const active = hoverTarget && hoverTarget.kind === "zone" && hoverTarget.idx === i;
+    const gr = g.createRadialGradient(X(z.cx), Y(z.cy), R * 0.2, X(z.cx), Y(z.cy), R + 28);
+    gr.addColorStop(0, alpha(C.stop, 0.16)); gr.addColorStop(R / (R + 28), alpha(C.stop, 0.08)); gr.addColorStop(1, alpha(C.stop, 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(X(z.cx), Y(z.cy), R + 28, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(X(z.cx), Y(z.cy), R, 0, 7); g.clip();
+    g.strokeStyle = alpha(C.stop, 0.19); g.lineWidth = 1.1;
+    for (let d = -2 * R; d < 2 * R; d += 10) { g.beginPath(); g.moveTo(X(z.cx) + d - R, Y(z.cy) + R); g.lineTo(X(z.cx) + d + R, Y(z.cy) - R); g.stroke(); }
+    g.restore();
+    g.strokeStyle = alpha(C.stop, active ? 1.0 : 0.85); g.lineWidth = active ? 2.8 : 2; g.beginPath(); g.arc(X(z.cx), Y(z.cy), R, 0, 7); g.stroke();
+    text("KEEP OUT", X(z.cx), Y(z.cy) + 4, alpha(C.stop, 0.92), "600 12px " + SANS, 0.16);
+  }
+  g.restore();
+
+  for (const [r, a] of [[28, 0.25], [16, 0.5], [5, 0.9]]) {
+    g.strokeStyle = alpha(C.ink, a); g.lineWidth = 1.5; g.beginPath(); g.arc(X(bay[0]), Y(bay[1]), r, 0, 7); g.stroke();
+  }
+  text("BAY", X(bay[0]), Y(bay[1]) - 38, alpha(C.ink, 0.7), "600 12px " + SANS, 0.16);
+  text("START", X(START[0]), Y(START[1]) - 22, alpha(C.ink, 0.45), "600 12px " + SANS, 0.16);
+  g.fillStyle = alpha(C.ink, 0.45); g.beginPath(); g.arc(X(START[0]), Y(START[1]), 3, 0, 7); g.fill();
+
+  g.lineCap = "round"; g.lineJoin = "round";
+  g.save(); g.globalCompositeOperation = "lighter";
+  for (let i = 1; i < trail.length; i++) {
+    const q = trail[i], prev = trail[i - 1], f = i / trail.length;
+    const col = q.m === "MRM" ? C.stop : q.m === "DISARMED" ? C.standby : C.drive;
+    g.beginPath(); g.moveTo(X(prev.x), Y(prev.y)); g.lineTo(X(q.x), Y(q.y));
+    g.strokeStyle = alpha(col, 0.08 + 0.48 * f); g.lineWidth = 2.5; g.stroke();
+  }
+  g.restore();
+
+  for (let i = 0; i < pins.length; i++) {
+    const pin = pins[i], px = X(pin.x), py = Y(pin.y);
+    if (pin.k === "stop") {
+      const prev = pins[i - 1];
+      if (prev && prev.k === "lost") { g.strokeStyle = C.stop; g.lineWidth = 4; g.beginPath(); g.moveTo(X(prev.x), Y(prev.y)); g.lineTo(px, py); g.stroke(); }
+      g.fillStyle = C.stop; g.beginPath(); g.arc(px, py, 5, 0, 7); g.fill();
+      chip(`Stopped in ${pin.d.toFixed(0)} mm · ${pin.c.toFixed(0)} mm clear`, px, py + 28, C.stop);
+    } else if (pin.k === "lost") {
+      g.strokeStyle = C.linux; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, 6.5, 0, 7); g.stroke();
+      chip(`Linux lost at ${pin.v.toFixed(0)} mm/s`, px, py - 28, C.linux);
+    } else {
+      g.fillStyle = C.steer; g.beginPath(); g.moveTo(px, py - 6); g.lineTo(px + 6, py); g.lineTo(px, py + 6); g.lineTo(px - 6, py); g.closePath(); g.fill();
+      chip(`Gate restarted in ${pin.ms} ms`, px, py - 28, C.steer);
+    }
+  }
+
+  const cx = X(p.x), cy = Y(p.y), k = 1.5 * s;
+  if (gateUp && crashDownMs === 0) {
+    const rxp = rx * k, ryp = -ry * k, uxp = ux * k, uyp = -uy * k;
+    const lr = Math.hypot(rxp, ryp), lu = Math.hypot(uxp, uyp);
+    const bent = lr > 18 && (lu < 18 || Math.abs(Math.atan2(rxp * uyp - ryp * uxp, rxp * uxp + ryp * uyp)) > 0.12 || Math.abs(lr - lu) > 0.15 * lr);
+    if (bent) {
+      g.fillStyle = alpha(C.steer, 0.18); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + rxp, cy + ryp); g.lineTo(cx + uxp, cy + uyp); g.closePath(); g.fill();
+    }
+    if (bent && lu >= 18) {
+      const nx = -uyp / lu, ny = uxp / lu, ex = cx + uxp, ey = cy + uyp;
+      g.strokeStyle = C.steer; g.lineWidth = 3; g.beginPath(); g.moveTo(ex + nx * 10, ey + ny * 10); g.lineTo(ex - nx * 10, ey - ny * 10); g.stroke();
+    }
+    arrow(cx, cy, uxp, uyp, C.drive, false);
+    arrow(cx, cy, rxp, ryp, C.linux, true);
+  }
+
+  clock += dt;
+  if (st.k === "stop" || st.k === "off") {
+    const ph = (clock % 1.4) / 1.4;
+    g.strokeStyle = alpha(st.c, 0.7 * (1 - ph)); g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cy, 13 + ph * 26, 0, 7); g.stroke();
+  }
+  const halo = g.createRadialGradient(cx, cy, 5, cx, cy, 34);
+  halo.addColorStop(0, alpha(st.c, 0.5)); halo.addColorStop(1, alpha(st.c, 0));
+  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 34, 0, 7); g.fill();
+  g.fillStyle = st.c; g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.fill();
+  g.fillStyle = alpha(C.ink, 0.9); g.beginPath(); g.arc(cx, cy, 3.8, 0, 7); g.fill();
+}
+
+let shown = "";
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+  accumMs += dt * 1000;
+  const steps = Math.min(50, Math.floor(accumMs));
+  accumMs -= steps;
+  for (let i = 0; i < steps; i++) step1ms();
+
+  const st = stateInfo();
+  if (shown !== st.label + st.why) {
+    shown = st.label + st.why;
+    $("state").textContent = st.label; $("why").textContent = st.why;
+    $("hud").style.setProperty("--c", st.c);
+    $("hud").classList.toggle("alert", !!st.alert);
+  }
+  const clr = VC.velumClearance(p, sc);
+  $("s-speed").innerHTML = `${Math.hypot(p.vx, p.vy).toFixed(0)}<small>mm/s</small>`;
+  $("s-clear").innerHTML = `${clr.toFixed(0)}<small>mm</small>`;
+  $("s-min").innerHTML = `${minClear.toFixed(1)}<small>mm</small>`;
+  $("s-int").textContent = String(interventions);
+  draw(st, dt);
+}
+
+// Controls
+$("maps").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-map]"); if (!b) return;
+  mapName = b.dataset.map;
+  $("maps").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  resetSim(false);
+});
+$("layers").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-sf]"); if (!b) return;
+  safety = b.dataset.sf;
+  $("layers").querySelectorAll("button").forEach(x => {
+    x.classList.toggle("on", x === b);
+    x.classList.toggle("cbf", x === b && safety === "cbf");
+    x.classList.toggle("estop", x === b && safety === "estop");
+  });
+  resetSim(true);
+});
+$("planner").addEventListener("change", ev => { planner = ev.target.value; resetSim(true); });
+$("btn-arm").addEventListener("click", doArm);
+$("btn-disarm").addEventListener("click", doDisarm);
+$("btn-hijack").addEventListener("click", doHijack);
+$("btn-crash").addEventListener("click", doCrash);
+$("btn-kill").addEventListener("click", doKillGate);
+$("btn-reset").addEventListener("click", () => resetSim(false));
+
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (k === "a") doArm();
+  else if (k === "d") doDisarm();
+  else if (k === "h") doHijack();
+  else if (k === "c") doCrash();
+  else if (k === "k") doKillGate();
+  else if (k === "r") resetSim(false);
+});
+
+resetSim(false);
+requestAnimationFrame(n => { lastFrame = n; frame(n); });
+</script>
+</body>
+</html>
