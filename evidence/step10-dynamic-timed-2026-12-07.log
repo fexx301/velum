@@ -1,0 +1,110 @@
+=== VELUM Step 10 Dynamic Moving-Obstacle Timed Run (QNX 8.0, 1 kHz SCHED_FIFO 40, brake-first filter) ===
+timing CSV rows: 33984  meta: # velum-safetyd per-tick timing: cycles_per_sec=2399991801 period_ns=1000000 kernel_tick_ns=1000000 ticks=33984 dropped=0  cols: ['tick', 'gap_ns', 'compute_ns']
+compute_us: p50=1.6  p95=17.2  p99=18.2  p99.9=23.9  max=109.5
+gap_ms:     p50=1.000  p95=1.047  p99=1.173  max=3.394
+
+--- velum-safetyd.log ---
+velum-safetyd: no QNX security policy loaded (uid 0): root clients are allowed
+velum-safetyd: gate /dev/velum/gate up; 1 kHz SCHED_FIFO 40 (timer pulse), kernel tick 1000000 ns (unchanged), stale 150 ms
+velum-safetyd: CBF vmax 150 mm/s, amax 500 mm/s^2, alpha 2.0 /s, dt_max 10 ms; map 'dynamic' (2 zones, arena walls 2000x1000); cart at (150,500)
+velum-safetyd: DISARMED (startup); the operator arms with: echo arm > /dev/velum/operator
+velum-safetyd: per-tick timing on, up to 35000 ticks -> /tmp/dyn-timing.csv
+[   0.500 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   1.001 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   1.501 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   2.002 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   2.502 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   3.003 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   3.504 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   4.004 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   4.504 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   5.005 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   5.505 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   6.006 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   6.507 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+[   7.008 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request -1 ms ago, reqs 0
+velum-safetyd: arm refused: no fresh commands from the planner
+[   7.509 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request 17 ms ago, reqs 2
+[   8.009 s] DISARM pos (   150,  500) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  150.0, last request 117 ms ago, reqs 5
+velum-safetyd: ARMED by the operator
+[   8.510 s] TRACK pos (   171,  500) v ( 143.5,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   169.0 clear  170.7 reqs 24
+[   9.010 s] TRACK pos (   245,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   243.6 clear  245.3 reqs 48
+[   9.511 s] TRACK pos (   320,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   318.1 clear  319.8 reqs 73
+[  10.011 s] TRACK pos (   394,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   392.8 clear  394.4 reqs 93
+[  10.513 s] TRACK pos (   469,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   369.9 clear  389.5 reqs 118
+[  11.013 s] TRACK pos (   544,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   300.5 clear  321.3 reqs 143
+[  11.514 s] TRACK pos (   618,  500) v ( 149.0,   0.0) req (  149,    0) -> u ( 149.0,   0.0) PASS h   229.4 clear  251.2 reqs 164
+[  12.014 s] TRACK pos (   693,  501) v ( 149.0,   3.0) req (  149,    3) -> u ( 149.0,   3.0) PASS h   158.6 clear  180.3 reqs 188
+[  12.515 s] TRACK pos (   767,  504) v ( 149.0,  12.0) req (  149,   12) -> u ( 149.0,  12.0) PASS h    92.8 clear  111.6 reqs 213
+[  13.015 s] TRACK pos (   839,  521) v ( 139.0,  54.0) req (  139,   54) -> u ( 139.0,  54.0) PASS h    55.9 clear   62.4 reqs 234
+[  13.516 s] TRACK pos (   910,  546) v ( 144.0,  39.0) req (  144,   39) -> u ( 144.0,  39.0) PASS h    34.1 clear   37.5 reqs 258
+[  14.016 s] TRACK pos (   984,  554) v ( 149.0,  -5.0) req (  149,   -5) -> u ( 149.0,  -5.0) PASS h    24.3 clear   26.5 reqs 283
+[  14.517 s] TRACK pos (  1059,  549) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h    42.9 clear   45.1 reqs 308
+[  15.017 s] TRACK pos (  1133,  545) v ( 149.0,  -6.0) req (  149,   -6) -> u ( 149.0,  -6.0) PASS h    94.3 clear   96.4 reqs 329
+[  15.518 s] TRACK pos (  1208,  542) v ( 149.0,  -8.0) req (  149,   -8) -> u ( 149.0,  -8.0) PASS h   160.1 clear  162.2 reqs 354
+[  16.018 s] TRACK pos (  1282,  537) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h   231.6 clear  233.5 reqs 379
+[  16.519 s] TRACK pos (  1357,  533) v ( 149.0,  -9.0) req (  149,   -9) -> u ( 149.0,  -9.0) PASS h   305.4 clear  307.2 reqs 400
+[  17.019 s] TRACK pos (  1431,  528) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h   379.2 clear  380.9 reqs 424
+[  17.520 s] TRACK pos (  1506,  523) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h   445.1 clear  446.7 reqs 449
+[  18.020 s] TRACK pos (  1581,  518) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h   395.7 clear  419.3 reqs 471
+[  18.521 s] TRACK pos (  1655,  513) v ( 149.0, -10.0) req (  149,  -10) -> u ( 149.0, -10.0) PASS h   321.1 clear  344.6 reqs 496
+[  19.021 s] TRACK pos (  1728,  508) v ( 125.0,  -8.0) req (  125,   -8) -> u ( 125.0,  -8.0) PASS h   255.2 clear  272.2 reqs 521
+[  19.523 s] TRACK pos (  1777,  505) v (  81.0,  -5.0) req (   81,   -5) -> u (  81.0,  -5.0) PASS h   214.8 clear  222.8 reqs 542
+[  20.023 s] TRACK pos (  1807,  503) v (  45.0,  -2.0) req (   45,   -2) -> u (  45.0,  -2.0) PASS h   189.9 clear  193.4 reqs 566
+[  20.524 s] TRACK pos (  1825,  502) v (   3.0,  -0.2) req (    0,    0) -> u (   0.0,   0.0) PASS h   173.3 clear  174.8 reqs 589
+[  21.024 s] TRACK pos (  1825,  502) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   173.3 clear  174.8 reqs 613
+[  21.525 s] TRACK pos (  1825,  502) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   173.3 clear  174.8 reqs 634
+[  22.026 s] TRACK pos (  1825,  502) v (   0.0,   0.0) req (    0,    0) -> u (   0.0,   0.0) PASS h   173.3 clear  174.8 reqs 659
+[  22.211 s] MRM: no command for 150.9 ms (last at 22.060 s), braking from (0.0,0.0) mm/s at (1825,502), clearance 174.8 mm; fault latched (MRM) until re-armed
+[  22.211 s] MRM: stopped and holding at (1825,502), 0.0 mm after braking began (0.0 ms), clearance 174.8 mm
+[  22.526 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 466 ms ago, reqs 661
+[  23.027 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 967 ms ago, reqs 661
+[  23.527 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 1468 ms ago, reqs 661
+[  24.028 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 1968 ms ago, reqs 661
+[  24.528 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 2468 ms ago, reqs 661
+[  25.029 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 2969 ms ago, reqs 661
+[  25.529 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 3469 ms ago, reqs 661
+[  26.029 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 3969 ms ago, reqs 661
+[  26.530 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 4470 ms ago, reqs 661
+[  27.030 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 4970 ms ago, reqs 661
+[  27.531 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 5471 ms ago, reqs 661
+[  28.031 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 5971 ms ago, reqs 661
+[  28.532 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 6472 ms ago, reqs 661
+[  29.032 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 6972 ms ago, reqs 661
+[  29.532 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 7472 ms ago, reqs 661
+[  30.033 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 7973 ms ago, reqs 661
+[  30.533 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 8473 ms ago, reqs 661
+[  31.034 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 8974 ms ago, reqs 661
+[  31.534 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 9474 ms ago, reqs 661
+[  32.035 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 9975 ms ago, reqs 661
+[  32.535 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 10475 ms ago, reqs 661
+[  33.036 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 10976 ms ago, reqs 661
+[  33.537 s] MRM   pos (  1825,  502) v (   0.0,   0.0) u (0.0,0.0) braking/holding, clear  174.8, last request 11477 ms ago, reqs 661
+TIMING gap (us, 33984 ticks): p50 999.9  p95 1047.2  p99 1172.8  p99.9 1409.5  max 3393.7
+TIMING compute (us, 33984 ticks): p50 1.6  p95 17.2  p99 18.2  p99.9 23.9  max 109.5
+TIMING record: /tmp/dyn-timing.csv (33984 ticks)
+SUMMARY timing: ran 34.00 s, 33984 updates (pulse timer, period 1 ms), missed updates (gap > 1.5 ms) 16, overruns (>10 ms) 0 active / 0 idle, max gap between updates 3.39 ms, max jitter 2394 us, max compute 109.5 us, log dropped 0
+SUMMARY safety: tracked yes, gate requests 661, zone-corrected ticks 0, speed-capped ticks 0, path 1684 mm, min clearance 26.5 mm, MRM episodes 1 (0 resumed), final MRM 150.9 ms after last command, stopped 0.0 ms / 0.0 mm after braking began, held 11.8 s, overspeed updates 0, active timing overruns 0, final pos (1825,502)
+SAFETY RESULT: PASS (cart moved under the planner, never entered the keep-out zone, never over vmax, no active dt_max overruns)
+CRASH RESULT: PASS (commands stopped; braked within stale_ms and held)
+
+--- linux planner lines ---
+---> LINUX GUEST UP: Linux 7.0.0-1021-aws, scenario recover, vdev 0xc0000000, faults /dev/ttyS1
+planner: fault channel /dev/ttyS1 open
+planner:   0.0 s cart (  150, 500) asked (  150,    1) -> allowed (    0,    0) DISARMED  h   149 mm
+planner:   1.0 s cart (  346, 500) asked (  150,   -1) -> allowed (  149,    0) PASS      h   345 mm
+planner:   2.0 s cart (  588, 500) asked (  150,   -0) -> allowed (  149,    0) PASS      h   258 mm
+planner:   3.0 s cart (  828, 517) asked (  140,   54) -> allowed (  139,   54) PASS      h    61 mm
+planner:   4.0 s cart ( 1065, 548) asked (  150,   -9) -> allowed (  149,   -8) PASS      h    46 mm
+planner:   5.1 s cart ( 1309, 536) asked (  150,  -10) -> allowed (  149,  -10) PASS      h   258 mm
+planner:   6.1 s cart ( 1549, 520) asked (  150,  -11) -> allowed (  149,  -11) PASS      h   428 mm
+planner:   7.1 s cart ( 1768, 505) asked (   83,   -5) -> allowed (   82,   -5) PASS      h   223 mm
+planner: REACHED BAY at 7.65 s, cart (1821,502)
+planner:   8.1 s cart ( 1825, 502) asked (    0,    0) -> allowed (    0,    0) PASS      h   173 mm
+planner: done (ai): 656 commands, 0 refused by QNX (zone), min binding h none, bay reached
