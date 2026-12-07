@@ -5,7 +5,11 @@
 
 # VELUM (QNX Global Hackathon 2026)
 
-VELUM lets an untrusted Linux AI planner drive a robot or clinical delivery platform while QNX 8.0 keeps it safe.
+VELUM lets an untrusted AI planner drive a hospital or warehouse delivery robot while a separate QNX safety layer keeps it out of keep-out zones — even if the AI is hijacked or Linux crashes.
+
+<img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="720">
+
+**Same start, same planner** *(simulation using the same safety core)*. Stop-and-replan stops 205 times and never arrives; VELUM arrives in 17.4 s — both stay safe. Replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/) or open [`cockpit/compare.html`](cockpit/compare.html).
 
 The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends is trapped by a custom virtual device (`vdev-velum.so`) and forwarded over QNX message passing to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine: it bends unsafe commands around keep-out zones with a 1 kHz control barrier function (CBF), tells the planner what it changed and why, and brakes to a fault-latched stop if Linux freezes, attacks, or kernel-panics.
 
@@ -13,12 +17,16 @@ The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends
 |---|---|
 | **Track & Bonus** | **Robotics and Medical** · **Best Use of QNX-specific Technologies** |
 | **Target Domain** | Mixed-criticality autonomous mobile robots (AMRs) & hospital/clinical delivery platforms |
-| **QNX 8.0 Stack** | Custom Hypervisor MMIO `vdev` (`vdev-velum.so`), `devctl` + `10 ms` `TimerTimeout`, `1 kHz` `SCHED_FIFO` 40 loop, `SLM`, enforcing `secpol` + non-root `UID 1008` + locked `procmgr_ability`, `SHM_ANON` + `shm_create_handle(NOFD)` + `mmap_handle()`, `TraceEvent` / `tracelogger` |
+| **QNX 8.0 Stack** | Custom hypervisor device, QNX message passing, 1 kHz real-time loop, auto-restart (SLM), enforced security policy, and anonymous shared memory (no filesystem path) ([full QNX primitive breakdown](#load-bearing-qnx-80-primitives)) |
 | **Targets & License** | `x86_64` live on QNX Hypervisor 8.0 · `aarch64le` cross-compiled (`-Werror`) · [MIT License](LICENSE) |
-| **Verified Results** | `0 / 1,000` zone breaches (`50/50` vs `33/50` tight pass) · `0` breaches across `286k` moving-obstacle steps & live QNX `dynamic` corridor · `15–19 ms` SLM restart · `22 mm` panic stop · `18/18` fresh-boot `secpol` checks (`exit 0`, even `root` cannot kill gate) |
+| **Verified Results** | `0 / 1,000` zone breaches · `50/50` vs `33/50` tight pass · `22 mm` panic stop · `18/18` `secpol` checks (even `root` can't kill the gate) |
 | **Honest Scope** | Simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS (not hardware timing claims) |
 
 **[Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-06-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
+
+## Why it matters
+
+Autonomous robots in hospitals and warehouses need modern AI planners to navigate cluttered spaces, but neural networks and Linux stacks are very hard to safety-certify, and they can stall, misjudge, or crash. Conventional safety fixes rely on hard emergency stops that halt the robot on every close call and leave it stuck in tight corridors. VELUM isolates an unverifiable Linux AI behind a small, deterministic QNX safety layer that keeps the robot moving smoothly around static and moving obstacles while guaranteeing it stays out of restricted zones regardless of what Linux does.
 
 ## What sets VELUM apart
 
@@ -71,12 +79,6 @@ Everything below runs in 15 seconds to 2 minutes on macOS or Linux with just a b
 <img src="assets/demo/dynamic.gif" alt="Moving obstacle: a patrolling zone sweeps vertically across the corridor at 65 mm/s; QNX bends the planner's command beneath it with 20 mm clearance and the cart reaches the bay" width="720">
 
 **Moving obstacle (`dynamic` map, enforcing `secpol` + `UID 1008` + `SHM_ANON`).** A patrolling keep-out zone sweeps vertically across the corridor at up to 65 mm/s. Right as it rises into the cart's path, QNX's velocity-aware CBF bends the command beneath it (`Steering clear`, `20 mm` min clearance) and the cart reaches the bay as the moving zone sweeps back across its trail (`1.5×` speed).
-
-**Simulation.** It uses the same safety code as the QNX gate.
-
-<img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="720">
-
-**Same start, same planner.** Only the safety layer differs. Stop-and-replan stops 205 times and never arrives. VELUM arrives in 17.4 s. You can replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/), or open [`cockpit/compare.html`](cockpit/compare.html).
 
 ## How it fits together
 
