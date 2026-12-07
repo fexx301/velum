@@ -600,5 +600,5 @@ mount_point 1007:1007 { u::rw } /dev/velum/operator;
 # VELUM (hand-added): the gate node is open at the Unix layer; who may reach it is decided by velum:request
 # (enforced on both open() and devctl()).
 mount_point 0:0 { u::rw g::rw o::rw } /dev/velum/gate;
-# VELUM (hand-added): read-only sealed SHM_ANON telemetry handle dispenser; gated by velum:telemetry.
+# VELUM (hand-added): read-only SHM_ANON telemetry handle dispenser; gated by velum:telemetry.
 mount_point 0:0 { u::r g::r o::r } /dev/velum/telemetry;

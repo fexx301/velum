@@ -137,10 +137,10 @@ static int g_fault;                  /* 1 = latched fault (MRM); cleared by arm 
 static int g_restore_fault;          /* 1 = corrupt or out-of-scene actuator state on startup: refuse arm */
 static int g_shutting_down;          /* 1 = control loop exited: refuse drive commands immediately */
 static int g_patrol;                 /* 1 = smooth moving-human patrol active (default on 'dynamic' map) */
-static int g_tel_fd = -1;            /* anonymous SHM_ANON telemetry fd (sealed handles only; no /dev/shmem path) */
+static int g_tel_fd = -1;            /* anonymous SHM_ANON telemetry fd (read-only NOFD handles only; no /dev/shmem path) */
 
 /* QNX security policy: the policy, not this code, decides which client types may arm/disarm (velum:arm),
- * send cart commands (velum:request), and obtain read-only sealed telemetry handles (velum:telemetry).
+ * send cart commands (velum:request), and obtain read-only telemetry handles (velum:telemetry).
  * With no policy loaded (a dev host), root is allowed, as before.
  * The object type is this process's own type, so a rule reads "allow X velum_gate_t:velum { arm };". */
 static secpol_permission_t *g_perm_arm, *g_perm_request, *g_perm_telemetry;
@@ -233,7 +233,7 @@ static int io_devctl(resmgr_context_t *ctp, io_devctl_t *msg, iofunc_ocb_t *ocb)
     return _RESMGR_PTR(ctp, &msg->o, sizeof msg->o + sizeof *r);
 }
 
-/* ---- sealed telemetry handle dispenser: /dev/velum/telemetry ---- */
+/* ---- read-only telemetry handle dispenser: /dev/velum/telemetry ---- */
 
 static int io_open_telemetry(resmgr_context_t *ctp, io_open_t *msg, RESMGR_HANDLE_T *handle, void *extra)
 {
@@ -408,7 +408,7 @@ static int start_gate(void)
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &tcfuncs, _RESMGR_IO_NFUNCS, &tiofuncs);
     tcfuncs.open = io_open_telemetry;
     tiofuncs.devctl = io_devctl_telemetry;
-    iofunc_attr_init(&tattr, S_IFCHR | 0444, NULL, NULL);       /* read-only sealed handle dispenser */
+    iofunc_attr_init(&tattr, S_IFCHR | 0444, NULL, NULL);       /* read-only handle dispenser */
     if (secpol_resmgr_attach(NULL, dpp, NULL, VELUM_TELEMETRY_DEV, _FTYPE_ANY, 0, &tcfuncs, &tiofuncs, &tattr, NULL) == -1) {
         perror("resmgr_attach " VELUM_TELEMETRY_DEV);
         return -1;

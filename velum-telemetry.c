@@ -1,12 +1,12 @@
 /*
  * velum-telemetry: QNX-host reader for velum-safetyd's anonymous shared-memory telemetry block.
  * Connects to /dev/velum/telemetry (gated by QNX secpol velum:telemetry), requests a PID-scoped,
- * read-only, non-fd-convertible QNX 8.0 sealed handle via DCMD_VELUM_TELEM_HANDLE
+ * read-only, non-fd-convertible QNX 8.0 handle via DCMD_VELUM_TELEM_HANDLE
  * (shm_create_handle(..., SHM_CREATE_HANDLE_OPT_NOFD)), and maps it directly with mmap_handle().
  * No named /dev/shmem/velum-telemetry file exists on the system.
  *
  * If velum-safetyd is killed and restarted by SLM, velum-telemetry emits gate_up:false and
- * transparently acquires a fresh sealed handle from the restarted gate.
+ * transparently acquires a fresh read-only handle from the restarted gate.
  * Usage: velum-telemetry [hz=20] [seconds=0 (forever)]
  */
 #include <devctl.h>
@@ -55,7 +55,7 @@ int main(int argc, char **argv)
         int ok = (t != NULL && velum_telemetry_read(t, &s) == 0);
         double age_ms = ok ? (now - s.t_ns / 1e9) * 1e3 : 9999.0;
         if (!ok || age_ms >= 50.0) {
-            /* Gate may have restarted with a new anonymous SHM_ANON block: try to re-acquire a fresh sealed handle. */
+            /* Gate may have restarted with a new anonymous SHM_ANON block: try to re-acquire a fresh read-only handle. */
             const struct velum_telemetry *nt = acquire_telem();
             if (nt != NULL) {
                 struct velum_telemetry ns;

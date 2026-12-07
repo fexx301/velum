@@ -194,7 +194,7 @@ assert_refused "13. root attempts to shrink keep-out zone 0 live" "refused by ve
   'Operation not permitted|Permission denied' '^resized$' \
   "${ROOT[@]}" 'echo "zone 0 100" > /dev/velum/operator && echo resized'
 
-assert_accepted "14. operator resizes keep-out zone 0 live (reflected in sealed telemetry)" \
+assert_accepted "14. operator resizes keep-out zone 0 live (reflected via read-only telemetry handle)" \
   "telemetry reflects updated radius 180 mm" \
   '"zones":\[\[1000,500,180\]\]' \
   "${OPER[@]}" 'echo "zone 0 180" > /dev/velum/operator && /data/velum/velum-telemetry 10 0.3 | tail -1'
