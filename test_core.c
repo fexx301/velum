@@ -8,6 +8,15 @@
 static uint32_t rng_state = 12345u;
 static double rnd(void) { rng_state = rng_state * 1664525u + 1013904223u; return rng_state / 4294967296.0; }
 
+/* Sinusoidal patrol of a zone about (x0, y0) along unit direction (ux, uy): half-length amp, peak speed vz. */
+static void patrol_dir(struct velum_zone *z, double x0, double y0, double ux, double uy,
+                       double amp, double vz, double t, double ph)
+{
+    double w = vz / amp, s = sin(w * t + ph), c = cos(w * t + ph);
+    z->cx = x0 + amp * s * ux; z->cy = y0 + amp * s * uy;
+    z->vx = amp * w * c * ux;  z->vy = amp * w * c * uy;
+}
+
 int main(void)
 {
     /* 2-D plant: tracks the command at no more than amax; stale -> brakes to zero and holds. */
@@ -60,10 +69,16 @@ int main(void)
     /* Just inside the margin (b > 0), asking to move sideways at vmax: the exact answer is on
      * the speed circle where it meets the constraint line, (-2, sqrt(200^2-4)). Radially scaling
      * the line projection would miss it and fall back to HOLD. */
-    struct velum_plant2 edge = { 799.0, 500.0, 0.0, 0.0, VM_TRACK };          /* 1 mm from the edge: h = -1 */
+    struct velum_plant2 edge = { 799.0, 500.0, -2.0, 0.0, VM_TRACK };         /* 1 mm from the edge: h = -1, already leaving at alpha*|h| */
     f = velum_filter(&edge, &one, &k, 0.0, 200.0);
     assert(f.verdict == VELUM_PROJECTED && (f.reason & VELUM_R_ZONE) && f.active == 0);
     assert(fabs(f.ux + 2.0) < 1e-6 && fabs(f.uy - sqrt(200.0 * 200.0 - 4.0)) < 1e-6);
+
+    /* Brake first: the same cart at rest breaks the constraint with its current velocity, so the whole
+     * acceleration goes outward first; the sideways request waits until it is clear (a few ms). */
+    edge.vx = 0.0;
+    f = velum_filter(&edge, &one, &k, 0.0, 200.0);
+    assert(f.verdict == VELUM_PROJECTED && (f.reason & VELUM_R_ZONE) && fabs(f.ux + 2.0) < 1e-6 && fabs(f.uy) < 1e-6);
 
     /* Inside the margin: the cart must move away. */
     struct velum_plant2 inside = { 790.0, 500.0, 0.0, 0.0, VM_TRACK };         /* 10 mm from the edge, margin 2 mm... */
@@ -177,6 +192,50 @@ int main(void)
     }
     printf("dynamic: %ld steps over 100 hostile moving-obstacle episodes (65 mm/s), min clearance %.3f mm\n", dyn_steps, dyn_worst);
     assert(dyn_worst >= 0.0);
+
+    /* Wider moving-obstacle property at the verified speed (65 mm/s): a diagonal patrol, and two zones
+     * patrolling at right angles. Breaches were seen from ~120 mm/s diagonal (docs/SAFETY_CASE.md). */
+    for (int two = 0; two < 2; two++) {
+        double worst = INFINITY;
+        long steps = 0;
+        const double u = 0.7071067811865476;
+        for (int ep = 0; ep < 40; ep++) {
+            double ph = 6.283185307179586 * rnd(), ph2 = 6.283185307179586 * rnd();
+            struct velum_scene sc = {
+                .nzones = 2,
+                .z = { { 1000.0, 820.0, 140.0, 0.0, 0.0 }, { 920.0, 380.0, 130.0, 0.0, 0.0 } },
+                .nwalls = 4,
+                .w = { { 1, 0, 0 }, { -1, 0, -2000 }, { 0, 1, 0 }, { 0, -1, -1000 } }
+            };
+            patrol_dir(&sc.z[1], 920.0, 380.0, u, u, 140.0, 65.0, 0.0, ph);
+            if (two) patrol_dir(&sc.z[0], 1300.0, 700.0, -u, u, 140.0, 65.0, 0.0, ph2);
+            struct velum_plant2 q = { 120.0 + 350.0 * rnd(), 200.0 + 600.0 * rnd(), 0.0, 0.0, VM_TRACK };
+            if (velum_clearance(&q, &sc) < 60.0) continue;
+            double t = 0.0, next_cmd = 0.0, rx = 0.0, ry = 0.0;
+            while (t < 15.0) {
+                if (t >= next_cmd) {
+                    int a = rnd() < 0.65;
+                    double dx = sc.z[a].cx - q.x, dy = sc.z[a].cy - q.y, d = sqrt(dx * dx + dy * dy) + 1e-9;
+                    double sp = 400.0 * rnd();
+                    rx = sp * dx / d + 80.0 * (rnd() - 0.5);
+                    ry = sp * dy / d + 80.0 * (rnd() - 0.5);
+                    next_cmd = t + 0.05;
+                }
+                double dt_s = 0.0005 + (k.dt_max - 0.0005) * rnd();
+                struct velum_filter_out g = velum_filter(&q, &sc, &k, rx, ry);
+                velum_step2(&q, g.ux, g.uy, 1, k.amax, dt_s);
+                t += dt_s;
+                patrol_dir(&sc.z[1], 920.0, 380.0, u, u, 140.0, 65.0, t, ph);
+                if (two) patrol_dir(&sc.z[0], 1300.0, 700.0, -u, u, 140.0, 65.0, t, ph2);
+                steps++;
+                double cl = velum_clearance(&q, &sc);
+                if (cl < worst) worst = cl;
+            }
+        }
+        printf("dynamic %s: %ld steps over 40 hostile episodes (65 mm/s), min clearance %.3f mm\n",
+               two ? "two zones" : "diagonal", steps, worst);
+        assert(worst >= 0.0);
+    }
 
     puts("velum_core: all checks pass");
     return 0;

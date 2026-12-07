@@ -30,7 +30,7 @@ Autonomous robots in hospitals and warehouses need modern AI planners to navigat
 
 ## What sets VELUM apart
 
-1. **Keeps the machine moving — even around moving obstacles.** Across 1,000 static benchmark runs (`0` zone breaches), VELUM completes **50/50** tight-pass runs where stop-and-replan stalls out (**33/50**). Its velocity-aware CBF (`velum_barrier` / `velum_filter`) also clears a `65 mm/s` moving obstacle live on QNX 8.0 (`26.5 mm` min clearance, `p99 8.7 µs` compute across `33,975` ticks) and holds `0` breaches across `286,131` hostile moving-obstacle test steps.
+1. **Keeps the machine moving — even around moving obstacles.** Across 1,000 static benchmark runs (`0` zone breaches), VELUM completes **50/50** tight-pass runs where stop-and-replan stalls out (**33/50**). Its velocity-aware CBF (`velum_barrier` / `velum_filter`) also clears a `65 mm/s` moving obstacle live on QNX 8.0 (`26.5 mm` min clearance, `p99 8.7 µs` compute across `33,975` ticks) and holds `0` breaches across `514,633` hostile moving-obstacle test steps (vertical, diagonal and two crossing zones at `65 mm/s`; a host stress sweep is breach-free for any obstacle slower than the cart, see [H1a](docs/SAFETY_CASE.md#hazard-traceability-matrix-h1--h7)).
 2. **Survives Linux panics and gate kills automatically.** A Linux kernel panic at `149 mm/s` brakes in **22 mm** and fault-latches (`MRM`) across a full guest reboot; killing `velum-safetyd` fails closed immediately and SLM restores it in **15–19 ms**.
 3. **Kernel-enforced QNX 8.0 isolation blocks even `root`.** `velum-safetyd` drops to dedicated non-root `velumgate` (`UID 1008`), locks its own abilities via `procmgr_ability()`, serves telemetry over QNX 8.0 anonymous shared memory (`SHM_ANON` + `SHM_CREATE_HANDLE_OPT_NOFD` + `mmap_handle()`, no `/dev/shmem/velum-telemetry` path), and passes **18/18** fresh-boot `secpol` checks — blocking `root` from arming, resizing zones, `su`, `on -T`, spoofing the gate, remounting `/system`, or even `slay -f velum-safetyd` (`Operation not permitted`).
 
@@ -131,12 +131,12 @@ Linux Guest (untrusted AI planner)
 | Safety property (host) | 1.14M steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 3.2 mm. A mutant without the gap margin breaches it | [`test_core.c`](test_core.c) |
 
 ## Comparison (step 5): VELUM vs a conventional stop-and-replan layer
-[`bench.c`](bench.c) (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps ([`velum_maps.h`](velum_maps.h)), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: [`evidence/step5-bench-run3-2026-11-23.md`](evidence/step5-bench-run3-2026-11-23.md). Times are the mean over runs that reached the bay; the full table also gives a mean with timeouts counted as 60 s.
+[`bench.c`](bench.c) (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps ([`velum_maps.h`](velum_maps.h)), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: [`evidence/step10-bench-brakefirst-2026-12-07.md`](evidence/step10-bench-brakefirst-2026-12-07.md) (current filter; pre-change record: [`step5-bench-run3`](evidence/step5-bench-run3-2026-11-23.md)). Times are the mean over runs that reached the bay; the full table also gives a mean with timeouts counted as 60 s.
 
 | map | stop-and-replan | VELUM, no feedback | VELUM + feedback rule | VELUM + network |
 |---|---|---|---|---|
-| bay (demo) | 50/50, 13.72 s, 1 stop/run | 50/50, 14.99 s; head-on **deadlocks** | 50/50, 13.16 s, never stops | 50/50, 13.16 s, never stops |
-| offset (tight pass) | **33/50**, 14.9 s stopped/run (30.70 s with timeouts) | 50/50, 13.35 s | 50/50, 15.73 s | 50/50, **12.79 s** |
+| bay (demo) | 50/50, 13.72 s, 1 stop/run | 50/50, 15.75 s; head-on **deadlocks** | 50/50, 13.16 s, never stops | 50/50, 13.17 s, never stops |
+| offset (tight pass) | **33/50**, 14.9 s stopped/run (30.70 s with timeouts) | 50/50, 13.49 s | 50/50, 15.40 s | 50/50, **12.79 s** |
 | narrow (gap on route) | 50/50, 12.43 s | 50/50, 12.16 s | 50/50, 12.29 s | 50/50, 12.18 s |
 | open | all 50/50, 12.14 s | | | |
 | blocked (unreachable) | holds safely | holds safely | holds safely | holds safely |
@@ -267,6 +267,7 @@ To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519
 - The vdev defaults to `0xc0000000` (configurable via `VELUM_BASE` / `velum.base=`), because `0xe0000000` is taken in the x86 guest layout. In the dev-host `run-scenario.sh` setup the kernel and initrd load from `/dev/shmem`, because that host image's data partition is small; the boot-to-demo image loads them from `/data/velum`.
 - Not yet run on ARM (the aarch64 builds compile with `-Werror`) or on real hardware, and there are no hardware timing claims.
 - While the gate is down, the simulated cart simply holds its last position (restored with v = 0 after seqlock and scene-clearance checks). A real actuator needs an independent hardware watchdog / brake-on-lost-heartbeat covering the 15–19 ms restart window.
+- Moving obstacles assume QNX knows the zone's position and velocity exactly, and that the obstacle is slower than the cart (a faster one can't be escaped). The brake-first fix to the filter (2026-12-07, [H1a](docs/SAFETY_CASE.md#hazard-traceability-matrix-h1--h7)) postdates the live QNX `step9` recordings, which ran the previous filter.
 - The network imitates a hand-written rule, so it isn't smarter than the rule; it's the untrusted component QNX has to contain.
 - The comparison table is host simulation on the same core (1 ms plant, 10 ms planner, fixed timing); the QNX runs are single runs in a noisy VM.
 - Earlier evidence logs (before step 2) came from a 1-D clamp and a shared-memory version. One of them reported "40,000/40,000 steps", which didn't prove on-time execution; step 1 corrected that.

@@ -225,6 +225,40 @@
     }
 
     if (bestD < Infinity) {
+      // Brake first (mirrors velum_core.h): while the current velocity breaks a constraint, keep its
+      // tangential part and change only the normal part, so all of amax brakes.
+      let wv = -1;
+      let worst = -eps;
+      for (let i = 0; i < n; i++) {
+        const s = anx[i] * p.vx + any[i] * p.vy - b[i];
+        if (s < worst) {
+          worst = s;
+          wv = i;
+        }
+      }
+      if (wv >= 0) {
+        const nx = anx[wv];
+        const ny = any[wv];
+        const un = nx * bestX + ny * bestY;
+        const vn = nx * p.vx + ny * p.vy;
+        let tx = p.vx - vn * nx;
+        let ty = p.vy - vn * ny;
+        const tl = Math.sqrt(tx * tx + ty * ty);
+        const tmax = V * V > un * un ? Math.sqrt(V * V - un * un) : 0.0;
+        if (tl > tmax) {
+          tx *= tmax / tl;
+          ty *= tmax / tl;
+        }
+        const ux = un * nx + tx;
+        const uy = un * ny + ty;
+        let ok = true;
+        for (let i = 0; i < n && ok; i++) ok = anx[i] * ux + any[i] * uy >= b[i] - eps;
+        if (ok) {
+          bestX = ux;
+          bestY = uy;
+          bestD = (ux - rx) * (ux - rx) + (uy - ry) * (uy - ry);
+        }
+      }
       o.ux = bestX;
       o.uy = bestY;
       o.verdict = bestD > 1e-9 ? VELUM_PROJECTED : VELUM_PASS;

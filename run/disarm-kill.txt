@@ -1,0 +1,7 @@
+# Step 6 audit check: operator disarm while moving (standby, not an MRM), re-arm, gate kill mid-route (planner
+# polls through GATE_DOWN), restarted gate restores the cart before serving, re-arm, finish.
+11 op arm
+13 op disarm
+15 op arm
+18 gate kill
+21 op arm

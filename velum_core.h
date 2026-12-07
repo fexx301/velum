@@ -157,6 +157,31 @@ static inline struct velum_filter_out velum_filter(const struct velum_plant2 *p,
         if (d < best_d) { best_d = d; best_x = ux; best_y = uy; }
     }
     if (best_d < INFINITY) {
+        /* Brake first. The braking term in h assumes the full amax goes into the normal direction, but the
+         * plant accelerates along (u - v): a command that also swings the tangential velocity leaves less
+         * than amax to brake, and the cart drifts in (seen as ~2 mm breaches beside a zone sweeping past).
+         * While the current velocity breaks a constraint, keep its tangential part and change only the
+         * normal part, so all of amax brakes. shortcut: handles the worst-broken constraint only. */
+        int wv = -1;
+        double worst = -eps;
+        for (int i = 0; i < n; i++) {
+            double s = an[i][0] * p->vx + an[i][1] * p->vy - b[i];
+            if (s < worst) { worst = s; wv = i; }
+        }
+        if (wv >= 0) {
+            double nx = an[wv][0], ny = an[wv][1];
+            double un = nx * best_x + ny * best_y, vn = nx * p->vx + ny * p->vy;
+            double tx = p->vx - vn * nx, ty = p->vy - vn * ny, tl = sqrt(tx * tx + ty * ty);
+            double tmax = V * V > un * un ? sqrt(V * V - un * un) : 0.0;
+            if (tl > tmax) { tx *= tmax / tl; ty *= tmax / tl; }
+            double ux = un * nx + tx, uy = un * ny + ty;
+            int ok = 1;
+            for (int i = 0; i < n && ok; i++) ok = an[i][0] * ux + an[i][1] * uy >= b[i] - eps;
+            if (ok) {
+                best_x = ux; best_y = uy;
+                best_d = (ux - rx) * (ux - rx) + (uy - ry) * (uy - ry);
+            }
+        }
         o.ux = best_x; o.uy = best_y;
         o.verdict = best_d > 1e-9 ? VELUM_PROJECTED : VELUM_PASS;
     } else {                                                   /* no feasible point: escape the worst zone */

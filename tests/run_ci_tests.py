@@ -53,7 +53,7 @@ def test_c_builds_and_safety(tmp):
     run([cc, "-O2", "-Wall", "-Wextra", "-Werror", "test_core.c", "-lm", "-o", bin_core])
     r = run([bin_core])
     assert "velum_core: all checks pass" in r.stdout, r.stdout
-    assert "min clearance 3." in r.stdout, r.stdout
+    assert "(zones and walls), min clearance 2." in r.stdout, r.stdout
 
     # test_core.c under ASan + UBSan
     bin_san = os.path.join(tmp, "test_core_san")
