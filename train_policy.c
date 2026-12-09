@@ -7,11 +7,14 @@
  * writes velum_policy_weights.h.
  *
  * Build: cc -O2 -o train_policy train_policy.c -lm && ./train_policy [velum_policy_weights.h]
+ * Feedback ablation: ./train_policy --blind [out.h] trains the same way, but the network never sees
+ * QNX's refusal flag, h or normal; it writes weights only if given a path.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "velum_sim.h"
+#include "velum_maps.h"
 
 static const struct velum_params K = { .vmax = 150.0, .amax = 500.0, .alpha = 2.0, .dt_max = 0.010 };
 static const double CRUISE = 150.0;
@@ -153,6 +156,39 @@ static void evaluate(const char *label, uint64_t seed, int n)
     rng = saved;
 }
 
+/* The network just trained on bench.c's maps: the same 50 starts per map (y = 500 +/- 150, same seeds) plus head-on. */
+static void evaluate_maps(void)
+{
+    uint64_t saved = rng;
+    const char *maps[] = { "open", "bay", "narrow", "offset", "blocked" };
+    printf("benchmark maps, network (bench.c's 50 starts + head-on):\n");
+    printf("| map | reached | mean time, reached (s) | zone refusals / run | stopped (s / run) | min clearance (mm) | head-on (y=500) |\n|---|---|---|---|---|---|---|\n");
+    for (int mi = 0; mi < 5; mi++) {
+        rng = 0x9E3779B97F4A7C15ull + (uint64_t)mi;                  /* bench.c's seed for this map */
+        int ok = 0, refusals = 0;
+        double tsum = 0, stopped = 0, worst = INFINITY;
+        char head[64];
+        for (int i = 0; i <= 50; i++) {
+            struct sim_task t;
+            memset(&t, 0, sizeof t);
+            velum_map(maps[mi], &t.sc);
+            t.sx = 150.0; t.sy = i < 50 ? 500.0 + (urand() * 2 - 1) * 150.0 : 500.0; t.bx = 1850.0; t.by = 500.0;
+            struct sim_result r = sim_run(SIM_NET, SAFETY_CBF, &net, &t, &K, CRUISE, 60.0, NULL, 1);
+            if (r.min_clear < worst) worst = r.min_clear;
+            if (i == 50) {
+                if (r.reached) snprintf(head, sizeof head, "reached, %.1f s", r.time_s);
+                else snprintf(head, sizeof head, "held (%.1f s stopped)", r.stopped_s);
+            } else {
+                ok += r.reached; refusals += r.interventions; stopped += r.stopped_s;
+                if (r.reached) tsum += r.time_s;
+            }
+        }
+        printf("| %s | %d/50 | %.2f | %.1f | %.2f | %.1f | %s |\n", maps[mi], ok, ok ? tsum / ok : 0.0, refusals / 50.0,
+               stopped / 50.0, worst, head);
+    }
+    rng = saved;
+}
+
 static void put_vec(FILE *fp, const float *v, int n, const char *indent)
 {
     fprintf(fp, "%s{ ", indent);
@@ -188,7 +224,11 @@ static void write_weights(const char *path)
 
 int main(int argc, char **argv)
 {
-    const char *out = argc > 1 ? argv[1] : "velum_policy_weights.h";
+    int a = 1;
+    if (argc > 1 && strcmp(argv[1], "--blind") == 0) { sim_blind_feedback = 1; a = 2; }
+    const char *out = argc > a ? argv[a] : sim_blind_feedback ? NULL : "velum_policy_weights.h";
+    if (getenv("VELUM_SEED")) rng = strtoull(getenv("VELUM_SEED"), NULL, 0);   /* another training seed (ablation repeats) */
+    if (sim_blind_feedback) printf("FEEDBACK ABLATION: the network does not see QNX's refusal flag, h or normal\n");
     init_net();
     for (int i = 0; i < 300; i++) { struct sim_task t = random_task(); rollout(SIM_EXPERT, &net, &t, 1, 3); }
     printf("DAgger 0: %ld expert samples, loss %.4f\n", DN, train(15, 3e-3));
@@ -197,6 +237,8 @@ int main(int argc, char **argv)
         printf("DAgger %d: %ld samples, loss %.4f\n", it, DN, train(8, 1e-3));
     }
     evaluate("evaluation", 12345u, 200);
+    evaluate_maps();
+    if (!out) return 0;                                             /* ablation: keep the shipped weights */
     write_weights(out);
     printf("weights written to %s (%d parameters)\n", out, NP);
     return 0;

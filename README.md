@@ -9,7 +9,7 @@ VELUM lets an untrusted AI planner drive a hospital or warehouse delivery robot 
 
 <img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="720">
 
-**Same start, same planner** *(simulation using the same safety core)*. Stop-and-replan stops 205 times and never arrives; VELUM arrives in 17.4 s — both stay safe. Replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/) or open [`cockpit/compare.html`](cockpit/compare.html).
+**Same start, same planner** *(simulation using the same safety core)*. Stop-and-replan stops 205 times and never arrives; VELUM arrives in 17.4 s — both stay safe. Replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/cockpit/compare.html) or open [`cockpit/compare.html`](cockpit/compare.html).
 
 The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends is trapped by a custom virtual device (`vdev-velum.so`) and forwarded over QNX message passing to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine: it bends unsafe commands around keep-out zones with a 1 kHz control barrier function (CBF), tells the planner what it changed and why, and brakes to a fault-latched stop if Linux freezes, attacks, or kernel-panics.
 
@@ -22,38 +22,69 @@ The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends
 | **Verified Results** | `0 / 1,000` zone breaches · `50/50` vs `33/50` tight pass · `22 mm` panic stop · `18/18` `secpol` checks (even `root` can't kill the gate) |
 | **Honest Scope** | Simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS (not hardware timing claims) |
 
-**[Side-by-Side Replay](https://fexx301.github.io/velum/)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
+**[▶ 2:46 Demo Video](https://youtu.be/YOUTUBE_ID)** · **[Side-by-Side Replay](https://fexx301.github.io/velum/cockpit/compare.html)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
 
 ## Why it matters
 
 Autonomous robots in hospitals and warehouses need modern AI planners to navigate cluttered spaces, but neural networks and Linux stacks are very hard to safety-certify, and they can stall, misjudge, or crash. Conventional safety fixes rely on hard emergency stops that halt the robot on every close call and leave it stuck in tight corridors. VELUM isolates an unverifiable Linux AI behind a small, deterministic QNX safety layer that keeps the robot moving smoothly around static and moving obstacles while keeping it out of restricted zones regardless of what Linux does.
 
+**Picture a hospital tug carrying medication down a corridor full of patients.** A planner glitch must never put it into a person, but an e-stop on every close call means it never delivers.
+
+**Why QNX, not Linux with a guardrail.** A guardrail inside Linux shares the kernel it guards: a panic, an OOM or a root compromise takes both down, and PREEMPT_RT makes Linux faster, not isolated. VELUM rests on three things QNX 8.0 gives in one stack: a hypervisor trap the guest kernel can't route around, a microkernel where the safety authority is a small user-space process that SLM restarts in 15–19 ms while the vdev answers "stop", and a kernel-enforced security policy that even `root` can't override. QNX OS for Safety 8.0 and QNX Hypervisor for Safety 8.0 are pre-certified (ISO 26262 ASIL D, IEC 61508 SIL 3, IEC 62304 Class C), so this architecture has a path to certification instead of a rewrite.
+
 ## What sets VELUM apart
 
-1. **Keeps the machine moving — even around moving obstacles.** On the tight pass, VELUM arrives **50/50** times where stop-and-replan stalls out (**33/50**), with `0` zone breaches across 1,000 benchmark runs. Live on QNX 8.0, its velocity-aware CBF steers around a `65 mm/s` moving obstacle: `26.5 mm` min clearance on the timed run (`p99 18.2 µs` compute over `33,984` ticks), and `8.2 mm` on the enforcing-`secpol` cockpit take (`41` zone refusals). In host tests it holds `0` breaches across `514,633` hostile moving-obstacle steps, and a stress sweep is breach-free for any obstacle slower than the cart ([H1a](docs/SAFETY_CASE.md#hazard-traceability-matrix-h1--h7)).
-2. **Survives Linux panics and gate kills automatically.** A Linux kernel panic at `149 mm/s` brakes in **22 mm** and fault-latches (`MRM`) across a full guest reboot; killing `velum-safetyd` fails closed immediately and SLM restores it in **15–19 ms**.
-3. **Kernel-enforced QNX 8.0 isolation blocks even `root`.** `velum-safetyd` drops to dedicated non-root `velumgate` (`UID 1008`), locks its own abilities via `procmgr_ability()`, serves telemetry over QNX 8.0 anonymous shared memory (`SHM_ANON` + `SHM_CREATE_HANDLE_OPT_NOFD` + `mmap_handle()`, no `/dev/shmem/velum-telemetry` path), and passes **18/18** fresh-boot `secpol` checks — blocking `root` from arming, resizing zones, `su`, `on -T`, spoofing the gate, remounting `/system`, or even `slay -f velum-safetyd` (`Operation not permitted`).
+1. **Keeps the machine moving, even around moving obstacles.** On the tight pass VELUM arrives **50/50** times; stop-and-replan stalls out (**33/50**). `0` zone breaches in 1,000 benchmark runs and 1.6M hostile simulated steps. Live on QNX 8.0 it steers around a `65 mm/s` moving obstacle at `p99 18.2 µs` per tick ([details](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws), [H1a](docs/SAFETY_CASE.md#hazard-traceability-matrix-h1--h7)).
+2. **Tells the AI *why*, and the AI learns from it.** Every QNX reply carries the refusal, the safety margin `h` and the direction it pushed. The planner network takes those as inputs and was trained (DAgger) through the real filter, so it learned to slide along QNX's boundaries instead of fighting them. Hide those inputs and the same network, trained the same way, is refused 2.5–5× as often and is slower, on all four training seeds tried ([ablation](evidence/step11-feedback-ablation-2026-12-09.md)). A planner that ignores the feedback entirely deadlocks head-on.
+3. **Survives Linux panics and gate kills automatically.** A Linux kernel panic at `149 mm/s` brakes in **22 mm** and fault-latches (`MRM`) across a full guest reboot; killing `velum-safetyd` fails closed immediately and SLM restores it in **15–19 ms**.
+4. **Kernel-enforced QNX 8.0 isolation blocks even `root`.** `velum-safetyd` drops to dedicated non-root `velumgate` (`UID 1008`), locks its own abilities via `procmgr_ability()`, serves telemetry over QNX 8.0 anonymous shared memory (`SHM_ANON` + `SHM_CREATE_HANDLE_OPT_NOFD` + `mmap_handle()`, no `/dev/shmem/velum-telemetry` path), and passes **18/18** fresh-boot `secpol` checks — blocking `root` from arming, resizing zones, `su`, `on -T`, spoofing the gate, remounting `/system`, or even `slay -f velum-safetyd` (`Operation not permitted`).
+
+## A shift with VELUM
+
+What the operator of a hospital or warehouse robot does, and what QNX guarantees at each step. QNX's guarantees in every row were recorded live on QNX 8.0; the incident report is computed from that recorded telemetry.
+
+| Step | The operator | QNX guarantees | Proven in |
+|---|---|---|---|
+| **Power on** | Boots the robot | SLM starts the gate and the Linux guest; nothing moves until a human arms | [`step6-boot-demo-final`](evidence/step6-boot-demo-final-2026-11-23.log) |
+| **Set up the site** | Resizes a keep-out zone for today's ward (`200 → 180 mm`) | Only the operator login may change zones; `root` is refused | [`step9-tier2-secpol-18`](evidence/step9-tier2-secpol-18-2026-12-06.log) |
+| **Start the shift** | Arms | The AI drives; QNX bends every unsafe command, around static and moving obstacles | [`step10-dynamic-timed`](evidence/step10-dynamic-timed-2026-12-07.log) |
+| **Something goes wrong** | Nothing: Linux panics at 149 mm/s, or the gate itself is killed | Stops in 22 mm and holds through the Linux reboot; a dead gate fails closed and is back in 15–19 ms | [`step6-boot-demo-final`](evidence/step6-boot-demo-final-2026-11-23.log) |
+| **Review and resume** | Reviews the incident report (**R**, built from this recording), then re-arms | Driving resumes only on a human's decision; the cart finishes at the bay | [`step9-tier2-telemetry`](evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz) |
+
+The incident report comes from the 1 kHz loop's own measurements. Try it on the recorded live run: `python3 cockpit/server.py --replay evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz --console evidence/step9-tier2-console-2026-12-06.log --speed 1.5`, open http://127.0.0.1:8077/, and press **R** once the cart reaches the bay. It reads: *Linux lost at 148 mm/s … Stopped in 22.0 mm … held until the operator decided … Operator re-armed (held 17.7 s).*
+
+## For judges: where each criterion is proven
+
+| Criterion | 30-second proof |
+|---|---|
+| Technological Implementation | Custom Hypervisor 8.0 vdev → resource manager/devctl → 1 kHz SCHED_FIFO CBF, live on QNX 8.0; CI on every push ([primitives](#load-bearing-qnx-80-primitives), [results](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws)) |
+| Design | [An operator's whole shift](#a-shift-with-velum), from boot to incident report to re-arm; operator cockpit; [browser sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html); replays of live runs |
+| Potential Impact | Hospital/warehouse AMRs keep moving where e-stops stall; [why QNX](#why-it-matters); [put VELUM on your robot](#put-velum-in-front-of-your-robot); [safety case](docs/SAFETY_CASE.md) |
+| Innovation & AI Creativity | QNX returns *why* it refused, and the network depends on it: hidden, it is refused 2.5–5× as often ([ablation](evidence/step11-feedback-ablation-2026-12-09.md)). A red-team attack search (122,880 attacks) pushes the cart only to the 1.50 mm design margin, never past it, and catches a filter that ignores obstacle motion on its first round ([red team](evidence/step11-redteam-2026-12-09.md)) |
+| Best Use of QNX-specific Tech | Message passing, resource managers, microkernel restart, boot customization (SLM image), real-time services, security policies, each load-bearing ([table](#load-bearing-qnx-80-primitives)) |
 
 ## Verify instantly (no QNX SDK required)
 
 Everything below runs in 15 seconds to 2 minutes on macOS or Linux with just a browser, `cc`, `node`, and standard-library `python3` (also verified automatically on every push in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
 
 1. **Try VELUM live in your browser (15 s, zero install):**
-   - **[Side-by-Side Comparison](https://fexx301.github.io/velum/)** ([`cockpit/compare.html`](cockpit/compare.html)): watch the identical planner on stop-and-replan (`205 stops`, never arrives) vs VELUM (`17.4 s`, `0` stops).
+   - **[Side-by-Side Comparison](https://fexx301.github.io/velum/cockpit/compare.html)** ([`cockpit/compare.html`](cockpit/compare.html)): watch the identical planner on stop-and-replan (`205 stops`, never arrives) vs VELUM (`17.4 s`, `0` stops).
    - **[Interactive Safety Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** ([`cockpit/sandbox.html`](cockpit/sandbox.html)): drag/add/resize keep-out zones live, switch to the **`dynamic`** moving-human corridor, click **Hijack AI**, **Crash Linux**, or **Kill QNX Gate**, and compare `VELUM (CBF)` vs `Stop-and-replan` (runs a 1:1 port of [`velum_core.h`](velum_core.h) + the 498-weight network, CI-verified against compiled C to `< 1e-6 mm` across both static and moving obstacles).
 2. **Run the full host CI suite in one command (~15 s):**
    ```bash
    python3 tests/run_ci_tests.py
-   # runs test_core.c (-O2 + ASan/UBSan, incl. 514k moving-obstacle steps), bench.c (0/1,000 breaches & offset 33/50 vs 50/50),
+   # runs test_core.c (-O2 + ASan/UBSan, incl. 514k moving-obstacle steps), bench.c (0/1,000 breaches & offset 33/50 vs 50/50), the red team (--quick),
    # C <-> JS sandbox equivalence (< 1e-6 mm, static + moving), Python/ROS 2 guest bridge tests,
    # cockpit CSRF/auth security tests, run-scenario.sh / secpol-check.sh checks, and Markdown link verification
    ```
-3. **Or run the standalone C proofs directly (~5 s):**
+3. **Or run the standalone C proofs directly (~20 s):**
    ```bash
    cc -O2 test_core.c -lm && ./a.out
    # expected: 1.14M static + 514k moving-obstacle hostile steps, 0 breaches / velum_core: all checks pass
    cc -O2 bench.c -lm && ./a.out
    # expected: 0 zone entries across 1,000 runs; offset: 33/50 (stop-and-replan) vs 50/50 (VELUM network, 12.79 s)
+   cc -O2 -I. tools/redteam.c -lm && ./a.out
+   # expected: closest approach 1.500 mm in all 4 scenes (no breach); both mutant filters exploited; RED TEAM RESULT: PASS
    ```
 4. **Replay recorded live QNX 8.0 runs in the cockpit (~25 s at `1.5×`, zero dependencies):**
    ```bash
@@ -128,7 +159,9 @@ Linux Guest (untrusted AI planner)
 | Crash mid-route | Linux is killed while the cart slides past the zone at 148.8 mm/s, 71.7 mm from its edge. MRM comes 150.5 ms after the last command; the cart stops in 22.1 mm (v²/2a) and holds 74.7 mm clear | [`step3b-scenario-crash`](evidence/step3b-scenario-crash-2026-11-23.log) |
 | Feedback vs none | Hand-written feedback rule: 1 zone refusal, 65.3 mm clearance. Ignoring the corrections: 32% slower, 354 refusals, 1.5 mm. Exactly head-on, no feedback deadlocks (host simulation) | [`step3b-scenario-deliver`](evidence/step3b-scenario-deliver-2026-11-23.log), [`step3b-scenario-nofeedback`](evidence/step3b-scenario-nofeedback-2026-11-23.log) |
 | Gate down | With `velum-safetyd` not running, every command is answered "stop" (`GATE_DOWN`) | [`step2-gate-down-run-b`](evidence/step2-gate-down-run-b-2026-11-23.log), [`step2-audit-gate-down-run-b2`](evidence/step2-audit-gate-down-run-b2-2026-11-23.log) |
-| Safety property (host) | 1.14M static + 514,633 moving-obstacle steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 2.46 mm (static) / 2.07 mm (moving). A mutant without the gap margin breaches it | [`test_core.c`](test_core.c) |
+| Safety property (host) | 1.14M static + 514,633 moving-obstacle steps of hostile commands (up to 2× v_max, aimed at the zones and past the walls), random update gaps up to 10 ms: min clearance 2.46 mm (static) / 2.07 mm (moving). With the update-gap margin removed from the filter it still stays out (0.52 mm, re-checked 12-09): at this approach gain the margin is defence in depth | [`test_core.c`](test_core.c) |
+| Red team (host) | A cross-entropy optimizer picks the start, patrol phase, hostile commands (up to 2× v_max) and update gaps (up to 10 ms) to get closest: 122,880 attacks on 4 scenes, closest approach 1.500 mm, exactly the `v_max · dt_max` margin, never past it. The same search breaches a filter that ignores obstacle motion (~25 mm, within 25–54 attacks) and drives a no-margin filter to 0.05 mm | [`step11-redteam`](evidence/step11-redteam-2026-12-09.md), [`tools/redteam.c`](tools/redteam.c) |
+| Feedback ablation (host) | The planner network trained identically but without QNX's refusal, `h` and normal as inputs: refused 2.5–5.3× as often (about 20% of commands vs 3.7–8.1%) and slower on all 4 training seeds; on the tight pass 393 refusals/run vs 2.7. It still arrives, inferring part of the correction from its own velocity | [`step11-feedback-ablation`](evidence/step11-feedback-ablation-2026-12-09.md) |
 
 ## Comparison (step 5): VELUM vs a conventional stop-and-replan layer
 [`bench.c`](bench.c) (host simulation on the same core; `cc -O2 bench.c -lm && ./a.out`, about 3 s) runs four controllers on five maps ([`velum_maps.h`](velum_maps.h)), 50 jittered starts each plus the exact head-on start. All four get the same information (the goal and the safety layer's replies, no map), the same limits and the same starts. **Stop-and-replan** uses the same planner rule but a conventional e-stop layer: an unsafe request brakes the cart to zero, it pauses 200 ms to replan, then resumes. Full table: [`evidence/step10-bench-brakefirst-2026-12-07.md`](evidence/step10-bench-brakefirst-2026-12-07.md) (current filter; pre-change record: [`step5-bench-run3`](evidence/step5-bench-run3-2026-11-23.md)). Times are the mean over runs that reached the bay; the full table also gives a mean with timeouts counted as 60 s.
@@ -150,12 +183,13 @@ What this shows, and what it doesn't:
 
 In QNX, end to end, the network threads the offset pass to the bay ([`step5-qnx-ai-offset`](evidence/step5-qnx-ai-offset-2026-11-23.log): 1 refusal, 49 mm clearance) and holds on the blocked map without entering a zone ([`step5-qnx-ai-blocked`](evidence/step5-qnx-ai-blocked-2026-11-23.log)).
 
-**The small AI.** A neural network with 11 inputs, two hidden layers of 16 and 2 outputs (498 weights), trained in C by imitation with DAgger on simulated runs through the same safety filter ([`train_policy.c`](train_policy.c), about 10 s). On 200 held-out random maps it reaches 198/200 bays at the expert's speed. It makes about 8× more moves that QNX has to refuse (2.3% of commands, against 0.3% for the expert and 26% with no feedback), and QNX catches every one. It's untrusted by design.
+**The small AI.** A neural network with 11 inputs, two hidden layers of 16 and 2 outputs (498 weights), trained in C by imitation with DAgger on simulated runs through the same safety filter ([`train_policy.c`](train_policy.c), about 10 s). On 200 held-out random maps it reaches 198/200 bays at the expert's speed. It makes about 8× more moves that QNX has to refuse (2.3% of commands, against 0.3% for the expert and 24% with no feedback), and QNX catches every one. It's untrusted by design. It uses QNX's feedback, not just has it: trained the same way with those inputs hidden, it is refused 2.5–5× as often ([`step11-feedback-ablation`](evidence/step11-feedback-ablation-2026-12-09.md)).
 
 Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap > 1.5 ms) range from 10 to 59 per 70 s in the step 3 and 4 scenario runs, but reached 719 in the 80 s faults run (with ssh injections running alongside). The max gap between updates was 2.2 to 5.5 ms in these runs (6.4 ms earlier). Max compute per tick is usually 25 to 90 µs, with one 1,074 µs tick in the faults run, likely VM preemption. None of this is a hardware claim. The guest's clock runs about 0.6× real time, so planner-printed times are guest times.
 
 ## Real QNX 8.0 traps we hit and fixed
 
+- **Our own stress sweep found a breach in our filter.** Up to 1.6 mm inside a moving zone at 120 mm/s on a diagonal: the braking term assumed all of `a_max` braked along the normal, but swinging the sideways velocity used it up. A brake-first step (keep the tangential part, change only the normal part) fixed it; the sweep is now breach-free for any obstacle slower than the cart, and the live QNX runs were re-recorded on the fixed code (`step10`).
 - **`mkqnximage` default user password bypassed key-only arming.** Our `secpol` audit found `operator`/`operator` still accepted password SSH logins and armed the gate. Fixed by locking `Match User operator` to `AuthenticationMethods publickey`, disabling password/kbd-interactive auth, setting a random password, and pinning the operator key to read-only `/system/etc/ssh/authorized_keys.operator` ([`step8a-secpol-hardening`](evidence/step8a-secpol-hardening-2026-11-24.log), [`step8a-secpol-credentials`](evidence/step8a-secpol-credentials-2026-11-24.log)).
 - **`secpolgenerate` missed post-restart guest reconnect, and `SLM:waitfor` calls `stat()` through `io_open`.** Resolved by unioning policy rehearsals, adding explicit `mount_point` lines in [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt), enforcing per-node `secpol` open checks only when `(_IO_FLAG_RD | _IO_FLAG_WR)` is requested (so `SLM:waitfor` metadata checks succeed while unauthorized `open()` fails with `EPERM`), and gating builds on 18 automated checks in [`tools/secpol-check.sh`](tools/secpol-check.sh).
 - **QNX 8.0 `muon` `Shutdown[0] S/C/F=8/1/8` under `-cpu host` on Intel Sapphire Rapids.** On newer AWS `m7i-flex` (`Xeon Platinum 8488C`) hosts, passing `-cpu host` exposes Sapphire Rapids CPUID extensions that fault the QNX 8.0 microkernel early in boot; parameterizing `QEMU_CPU="Cascadelake-Server,+vmx"` in [`run/run-host.sh`](run/run-host.sh) restores clean 4 s boots with nested VMX intact.
@@ -169,6 +203,7 @@ Timing in the nested VM, as logged in the runs above: missed 1 ms updates (gap >
 - [`velum_guest.h`](velum_guest.h), [`velum-linux-test.c`](velum-linux-test.c), [`velum-linux-planner.c`](velum-linux-planner.c): the Linux-guest side (register map, gate check, loading-bay planner with `ai` / `feedback` / `nofeedback` modes and the ttyS1 fault channel).
 - [`guest/`](guest/): drop-in Python MMIO client ([`velum_guest.py`](guest/velum_guest.py)) and ROS 2 `cmd_vel` bridge ([`velum_ros2_bridge.py`](guest/velum_ros2_bridge.py)) exposing `/velum/cmd_vel_safe` and structured `/velum/refusal` JSON across `vdev-velum`.
 - [`velum_policy.h`](velum_policy.h), [`velum_policy_weights.h`](velum_policy_weights.h), [`train_policy.c`](train_policy.c): the planner's shared decision logic (features, expert rule, network), the generated weights, and the trainer (`cc -O2 train_policy.c -lm && ./a.out`).
+- [`tools/redteam.c`](tools/redteam.c): the red team (cross-entropy attack search against the real filter, plus two mutant filters to prove it has teeth). [`train_policy.c`](train_policy.c) `--blind` runs the feedback ablation.
 - [`test_core.c`](test_core.c), [`tests/run_ci_tests.py`](tests/run_ci_tests.py), [`tests/verify_sandbox_equiv.c`](tests/verify_sandbox_equiv.c): host safety property self-check (static + moving obstacles) and automated CI suite ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 - [`velum_sim.h`](velum_sim.h), [`bench.c`](bench.c), [`velum_maps.h`](velum_maps.h): the shared host simulation (CBF and stop-and-replan safety layers), the comparison harness, and the 6 maps (`bay`, `offset`, `narrow`, `open`, `blocked`, `dynamic`) it and `velum-safetyd` share.
 - [`run/demo/velum-secpol.txt`](run/demo/velum-secpol.txt): the enforcing security policy (with `velum:request`, `velum:arm`, `velum:telemetry`, non-root `velumgate` UID 1008 abilities, and `mount_point` rules); [`run/demo/slm-secpol.custom`](run/demo/slm-secpol.custom): SLM config with policy types. [`tools/secpol-check.sh`](tools/secpol-check.sh), [`tools/velum-gate-probe.c`](tools/velum-gate-probe.c): 18-check policy verification suite.
@@ -200,7 +235,7 @@ gcc -O2 -static -Wall -Wextra -Werror -o velum-linux-planner velum-linux-planner
 - **Kernel trace markers.** On state transitions only, never per tick, `velum-safetyd` emits `TraceEvent()` user events: gate up, restore, arm, disarm, TRACK, zone projection begins and ends, MRM, stopped. `tracelogger` records them alongside the kernel's own events, and [`tools/trace-excerpt.py`](tools/trace-excerpt.py) turns a `traceprinter` dump into one time-ordered timeline. For example, the operator's `echo arm` is a `MsgSend` from `sh`, the gate's resource manager receives it and reads `"arm"`, then the ARM marker fires, 7.4 µs from `sh`'s send to the marker. The MRM marker comes from the 1 kHz loop thread (priority 40), which then blocks in `MsgReceivePulse` for its next timer pulse ([`step7-trace-excerpt`](evidence/step7-trace-excerpt-2026-11-23.txt), [`step7-audit-trace-excerpt`](evidence/step7-audit-trace-excerpt-2026-11-24.txt)). Tracing itself costs loop time (instrumented-kernel logging: max compute 283.6 µs in the traced run), so it stays off outside of evidence runs.
 
 ## Cockpit
-[`cockpit/`](cockpit/) is a live view of the run: the arena with Linux's request (dashed orange) against what QNX allows (green), one plain state (Driving, Steering clear, Standby, Emergency stop, Gate restarted, Gate offline), four numbers, and the Linux side as a plain-words log. The operator's controls sit under the arena, with keyboard shortcuts: **A** arm, **D** disarm, **K** kill the QNX gate, **C** crash Linux, **H** hijack the AI (press again to release).
+[`cockpit/`](cockpit/) is a live view of the run: the arena with Linux's request (dashed orange) against what QNX allows (green), one plain state (Driving, Steering clear, Standby, Emergency stop, Gate restarted, Gate offline), four numbers, and the Linux side as a plain-words log. The operator's controls sit under the arena, with keyboard shortcuts: **A** arm, **D** disarm, **K** kill the QNX gate, **C** crash Linux, **H** hijack the AI (press again to release), and **R** downloads the incident report (every emergency stop and gate restart, with speed, stopping distance, clearance, hold time and re-arm; works in replay too).
 
 ```bash
 # boot the demo image on the dev host (run/run-host.sh ~/vm/demo), pin its SSH host key once, then on your machine:
@@ -256,6 +291,14 @@ To build an enforcing image: generate the operator's key (`ssh-keygen -t ed25519
 
 ## Boot-to-demo image
 [`run/demo/build-demo-image.sh`](run/demo/build-demo-image.sh) `<image dir> <x86_64 build dir> <linux guest dir>` builds a QNX 8.0 image in which SLM starts `velum-safetyd` and the Linux guest (`qvm-vmx`) at boot and restarts either if it dies ([`run/demo/slm.custom`](run/demo/slm.custom)). The vdev is installed in `/system/lib/dll`, and everything else in `/data/velum` (on `SECPOL` images, `velum-safetyd`, `linux-velum.qvmconf`, and the operator's SSH key live on read-only `/system`). Boot it with [`run/run-host.sh`](run/run-host.sh) `<image dir>`, then replay the recovery demo with [`run/demo/demo-sequence.sh`](run/demo/demo-sequence.sh). The guest kernel uses `panic=1 reboot=t`, so after a crash it reboots via a triple fault, qvm exits, and SLM relaunches it.
+
+## Put VELUM in front of your robot
+
+Three steps. The QNX side (`vdev-velum.so`, the 1 kHz filter, SLM, the security policy) stays as it is.
+
+1. **Linux: point your planner at the gate.** Publish your planner's `geometry_msgs/Twist` on `/cmd_vel_raw` and run [`guest/velum_ros2_bridge.py`](guest/velum_ros2_bridge.py) in the guest. Each command crosses `vdev-velum.so`; the bridge publishes what QNX allowed on `/velum/cmd_vel_safe` and why on `/velum/refusal` (JSON: verdict, reasons, binding constraint, `h`, outward normal, true pose). Not on ROS 2? [`guest/velum_guest.py`](guest/velum_guest.py) is the same boundary as a Python class.
+2. **Site: describe your keep-out zones.** Zones are circles (centre, radius, optional velocity) inside the arena walls, defined in [`velum_maps.h`](velum_maps.h) and picked by `velum-safetyd`'s `map` argument. On shift, the operator resizes a zone live with `echo "zone 0 180" > /dev/velum/operator`; the security policy lets only the operator login do that.
+3. **Hardware: wire the four plant callbacks.** [`velum_plant.h`](velum_plant.h) defines `read_state`, `apply_velocity`, `engage_brake` and `heartbeat`, all bounded and called from the 1 kHz loop. Today `velum-safetyd` drives a simulated cart in-process; routing it through these callbacks to safety-rated encoders, scanners, motor controllers and a brake-on-lost-heartbeat is the first hardware step.
 
 ## From simulation to physical hardware
 - **Trusted sensing and actuation on QNX ([`velum_plant.h`](velum_plant.h)).** On a real mobile robot or clinical delivery platform, safety-rated wheel/joint encoders, 2-D safety LiDAR/ToF scanners, and motor controllers (with a hardware brake-on-lost-heartbeat covering the 15–19 ms gate-restart window) attach directly to the QNX host, while Linux runs untrusted perception and high-level planning. Only the 4-callback plant adapter (`read_state`, `apply_velocity`, `engage_brake`, `heartbeat`) changes; `vdev-velum.so`, the 1 kHz CBF core, SLM supervision, and the enforcing `secpol` architecture remain unchanged.

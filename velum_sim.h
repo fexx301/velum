@@ -49,6 +49,10 @@ typedef void (*sim_step_fn)(int ms, const struct velum_plant2 *p, double rx, dou
                             int interventions);
 static sim_step_fn sim_on_step = NULL;
 
+/* Feedback ablation (train_policy.c --blind): the planner's features lose QNX's refusal flag, h and
+ * normal (the expert, which labels the data, still sees them). 0 everywhere else. */
+static int sim_blind_feedback = 0;
+
 /* Called for every planner tick with the features and the expert's heading (for training). */
 typedef void (*sim_record_fn)(const double f[VP_IN], double ex, double ey);
 
@@ -75,6 +79,7 @@ static inline struct sim_result sim_run(enum sim_planner pl, enum sim_safety sf,
             if (gd <= 30.0) { r.reached = 1; r.time_s = ms / 1000.0; break; }
             double f[VP_IN], ex, ey, hx, hy;
             vp_features(&o, k->vmax, f);
+            if (sim_blind_feedback) f[3] = f[4] = f[5] = f[6] = 0.0;
             int prev_side = side;
             vp_expert(&o, &side, &ex, &ey);                        /* label / expert decision */
             if (prev_side != 0 && side != 0 && side != prev_side) r.side_flips++;

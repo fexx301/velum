@@ -4,7 +4,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [cockpit/compare.html, cockpit/opener-data.js, cockpit/sandbox.html, cockpit/sandbox-core.js, assets/velum-header.svg, .github/workflows/pages.yml]
+    paths: [index.html, cockpit/compare.html, cockpit/opener-data.js, cockpit/sandbox.html, cockpit/sandbox-core.js, assets/velum-header.svg, assets/demo/opener.gif, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,12 +18,13 @@ jobs:
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
-      - name: Assemble the site (same paths as the repo, so compare.html and sandbox.html need no edits)
+      - name: Assemble the site (same paths as the repo, so index.html, compare.html and sandbox.html need no edits)
         run: |
-          mkdir -p _site/cockpit _site/assets
+          mkdir -p _site/cockpit _site/assets/demo
+          cp index.html _site/
           cp cockpit/compare.html cockpit/opener-data.js cockpit/sandbox.html cockpit/sandbox-core.js _site/cockpit/
           cp assets/velum-header.svg _site/assets/
-          printf '<!doctype html><meta charset="utf-8"><title>VELUM</title><meta http-equiv="refresh" content="0; url=cockpit/compare.html"><a href="cockpit/compare.html">VELUM: side-by-side replay</a> · <a href="cockpit/sandbox.html">Interactive sandbox</a>\n' > _site/index.html
+          cp assets/demo/opener.gif _site/assets/demo/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }

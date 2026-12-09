@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VELUM · let an untrusted AI drive the robot, QNX keeps it safe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="VELUM: an untrusted Linux AI planner drives a hospital or warehouse robot while a QNX 8.0 safety layer keeps it out of keep-out zones, even if the AI is hijacked or Linux crashes.">
+<style>
+:root {
+  --bg: oklch(13.5% 0.008 260); --surface: oklch(17% 0.01 260); --line: oklch(100% 0 0 / 0.08); --line-2: oklch(100% 0 0 / 0.14);
+  --ink: oklch(97% 0.003 260); --ink-2: oklch(76% 0.01 260); --ink-3: oklch(58% 0.01 260);
+  --drive: oklch(82% 0.17 152); --steer: oklch(84% 0.13 210); --stop: oklch(67% 0.22 25); --linux: oklch(78% 0.15 60);
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 64px; }
+a { color: inherit; }
+.logo { height: 34px; width: auto; display: block; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.03em; margin: 36px 0 16px; font-weight: 680; max-width: 18em; }
+h1 em { font-style: normal; color: var(--drive); }
+.lede { font-size: 20px; color: var(--ink-2); max-width: 40em; margin: 0 0 28px; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 40px; }
+.cta a { text-decoration: none; padding: 11px 18px; border-radius: 11px; font-weight: 560; box-shadow: inset 0 0 0 1px var(--line-2); background: var(--surface); }
+.cta a:hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.cta a.primary { background: oklch(82% 0.17 152 / 0.16); color: var(--drive); box-shadow: inset 0 0 0 1px oklch(82% 0.17 152 / 0.45); }
+.cta a:focus-visible { outline: 2px solid var(--steer); outline-offset: 2px; }
+figure { margin: 0 0 44px; }
+figure img { width: 100%; height: auto; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line), 0 20px 60px oklch(0% 0 0 / 0.4); display: block; }
+figcaption { color: var(--ink-3); font-size: 15px; margin-top: 10px; }
+.proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 52px; }
+.proof div { background: var(--surface); border-radius: 14px; padding: 16px 18px; box-shadow: inset 0 0 0 1px var(--line); }
+.proof b { display: block; font: 600 28px/1.15 var(--mono); letter-spacing: -0.02em; }
+.proof span { color: var(--ink-2); font-size: 15px; }
+h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 18px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 52px; }
+.steps div { border-radius: 14px; padding: 18px 20px; box-shadow: inset 0 0 0 1px var(--line-2); }
+.steps .k { font: 600 13px var(--mono); letter-spacing: 0.12em; }
+.steps p { margin: 8px 0 0; color: var(--ink-2); }
+.k.l { color: var(--linux); } .k.q { color: var(--steer); } .k.s { color: var(--drive); }
+.scope { color: var(--ink-3); font-size: 15px; border-top: 1px solid var(--line); padding-top: 22px; }
+code { font: 14px var(--mono); }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="assets/velum-header.svg" alt="VELUM">
+  <h1>Let an untrusted AI drive the robot. <em>QNX keeps it safe.</em></h1>
+  <p class="lede">VELUM puts a hospital or warehouse robot's Linux AI planner behind a small QNX 8.0 safety layer. QNX bends unsafe commands around keep-out zones instead of halting, tells the AI why, and stops the robot safely if Linux is hijacked or crashes.</p>
+  <nav class="cta" aria-label="Try VELUM">
+    <a class="primary" href="https://youtu.be/YOUTUBE_ID">▶ Watch the 2:46 demo</a>
+    <a href="cockpit/sandbox.html">Try it in your browser</a>
+    <a href="cockpit/compare.html">Side-by-side replay</a>
+    <a href="https://github.com/fexx301/velum#put-velum-in-front-of-your-robot">Put VELUM on your robot</a>
+    <a href="https://github.com/fexx301/velum">Code and evidence</a>
+  </nav>
+
+  <figure>
+    <img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="960" height="470">
+    <figcaption>Same start, same planner, two safety layers (simulation using the same safety core). Stop-and-replan stops 205 times and never arrives; VELUM arrives in 17.4 s. Both stay safe.</figcaption>
+  </figure>
+
+  <section class="proof" aria-label="Results">
+    <div><b>50/50 <small style="font-size:16px;color:var(--ink-3)">vs 33/50</small></b><span>tight-pass arrivals against stop-and-replan, 0 zone breaches in 1,000 runs</span></div>
+    <div><b>22 mm</b><span>stop after a live Linux kernel panic at 149 mm/s, held until a human re-arms</span></div>
+    <div><b>15–19 ms</b><span>for QNX to restart a killed safety gate, which fails closed meanwhile</span></div>
+    <div><b>18/18</b><span>security-policy checks on a fresh boot: even <code>root</code> can't arm, resize zones or kill the gate</span></div>
+  </section>
+
+  <h2>How it works</h2>
+  <section class="steps">
+    <div><span class="k l">1 · LINUX PROPOSES</span><p>The AI planner runs in a Linux guest under QNX Hypervisor 8.0 and writes each velocity command to a virtual device.</p></div>
+    <div><span class="k q">2 · QNX TRAPS</span><p>A custom hypervisor device traps every command and sends it over QNX message passing to the safety authority. No answer means stop.</p></div>
+    <div><span class="k s">3 · QNX CORRECTS AND EXPLAINS</span><p>A 1 kHz real-time filter returns the closest safe command and why it changed, so the AI steers around obstacles instead of stalling.</p></div>
+  </section>
+
+  <p class="scope">Built for the QNX Global Hackathon 2026 · MIT licence. Honest scope: a simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS, so there are no hardware timing claims.</p>
+</main>
+</body>
+</html>

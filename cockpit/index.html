@@ -81,6 +81,7 @@ button.arm:hover { background: oklch(82% 0.17 152 / 0.24); }
 button .sw { width: 7px; height: 7px; border-radius: 50%; }
 button.q .sw { background: var(--stop); }
 button.l .sw { background: var(--linux); }
+button .cnt:not(:empty) { font: 600 12px var(--mono); color: var(--stop); padding: 1px 7px; border-radius: 99px; box-shadow: inset 0 0 0 1px oklch(67% 0.22 25 / 0.45); }
 .toast { margin-left: auto; padding-right: 8px; font: 14px var(--mono); color: var(--stop); }
 .toast.info { color: var(--ink-3); }
 
@@ -189,6 +190,8 @@ button.l .sw { background: var(--linux); }
       <button class="q" data-op="kill-gate" data-key="k" data-fault="1" disabled><span class="sw"></span>Kill QNX gate <kbd>K</kbd></button>
       <button class="l" data-op="crash" data-key="c" data-fault="1" disabled><span class="sw"></span>Crash Linux <kbd>C</kbd></button>
       <button class="l" data-op="attack" data-key="h" data-fault="1" id="hijack" disabled><span class="sw"></span><span class="lbl">Hijack AI</span> <kbd>H</kbd></button>
+      <span class="sep"></span>
+      <button id="report" data-key="r" title="Download a report of every emergency stop and gate restart">Incidents <span class="cnt" id="inc-n"></span> <kbd>R</kbd></button>
       <span class="toast" id="toast" aria-live="polite"></span>
     </div>
   </section>
@@ -229,9 +232,71 @@ function stateOf(t, now) {
   return { k: "drive", label: "Driving", c: C.drive, why: "Linux's command is safe, so it goes through." };
 }
 
+// ---- Incident report: emergency stops and gate restarts, from the 1 kHz loop's own numbers ----
+// incidents:begin (tests/run_ci_tests.py runs this block on recorded QNX telemetry)
+function newIncidents() { return { list: [], open: null, t0: null, seenMrm: 0, prevUpd: 0, prevT: 0, minClear: Infinity }; }
+function trackIncidents(s, t, staleMs) {
+  if (t.updates === undefined) return;                                   // gate-down heartbeat: nothing new
+  if (s.prevT && t.t < s.prevT - 0.5) Object.assign(s, newIncidents());  // replay wrapped or QNX rebooted
+  if (s.t0 === null) s.t0 = t.t;
+  const at = t.t - s.t0;
+  if (!t.gate_up) { if (t.updates >= s.prevUpd) s.prevT = Math.max(s.prevT, t.t); return; }   // the dead gate's last frame
+  if (s.prevT && t.updates < s.prevUpd) {                                // a new gate counts its updates from zero
+    s.list.push({ k: "restart", at, ms: Math.max(1, ((t.t - t.updates / 1000) - s.prevT) * 1000) });
+    s.seenMrm = 0; s.open = null;
+  }
+  s.prevUpd = t.updates; s.prevT = t.t;
+  if (t.x === undefined) return;
+  if (t.min_clear !== undefined) s.minClear = Math.min(s.minClear, t.min_clear);
+  if (t.mrm_n > s.seenMrm) {                                             // braking began: exact point and speed
+    s.seenMrm = t.mrm_n;
+    const atBay = Math.hypot(t.mrm[0] - 1850, t.mrm[1] - 500) <= 40;     // the planner exiting at the bay is not an incident
+    if (t.mrm[2] >= 5 && !atBay) s.list.push(s.open = { k: "mrm", at, v: t.mrm[2], x: t.mrm[0], y: t.mrm[1] });
+  }
+  const o = s.open;
+  if (!o) return;
+  if (o.stop === undefined && t.stop_mm >= 0 && Math.hypot(t.vx, t.vy) < 1) { o.stop = t.stop_mm; o.clear = t.clear; }
+  if (t.mode === "MRM" && o.stop !== undefined && o.back === undefined && t.req_age_ms >= 0 && t.req_age_ms <= staleMs) o.back = at;
+  if (t.mode === "TRACK") { o.rearm = at; s.open = null; }
+}
+function incidentReport(s, meta) {
+  const f = n => n.toFixed(1) + " s", L = ["# VELUM incident report", "",
+    `- Source: ${meta.source}${meta.map ? ` · map \`${meta.map}\`` : ""}`, `- Generated: ${meta.when}`,
+    `- Closest approach to a keep-out zone or wall: ${isFinite(s.minClear) ? s.minClear.toFixed(1) + " mm" : "unknown"}`,
+    "- Times are seconds since this cockpit started receiving QNX telemetry.", ""];
+  if (!s.list.length) L.push("No emergency stops or gate restarts.", "");
+  s.list.forEach((i, n) => {
+    if (i.k === "mrm") {
+      L.push(`## ${n + 1}. Emergency stop at ${f(i.at)}`,
+        `- Linux lost at ${i.v.toFixed(0)} mm/s, at (${i.x.toFixed(0)}, ${i.y.toFixed(0)}) mm. QNX began braking on its own.`,
+        i.stop !== undefined ? `- Stopped in ${i.stop.toFixed(1)} mm, ${i.clear.toFixed(0)} mm from the nearest obstacle.` : "- Still braking.");
+      if (i.back !== undefined) L.push(`- Linux was back at ${f(i.back)}; QNX held the cart until the operator decided.`);
+      L.push(i.rearm !== undefined ? `- Operator re-armed at ${f(i.rearm)} (held ${(i.rearm - i.at).toFixed(1)} s).` : "- Not re-armed yet.");
+    } else {
+      L.push(`## ${n + 1}. Safety gate restarted at ${f(i.at)}`,
+        `- velum-safetyd was down ${i.ms.toFixed(0)} ms; meanwhile every Linux command was answered "stop".`,
+        "- It came back in Standby: nothing drives until the operator arms.");
+    }
+    L.push("");
+  });
+  return L.join("\n");
+}
+// incidents:end
+let inc = newIncidents();
+function saveReport() {
+  const md = incidentReport(inc, { source: $("source").textContent, map: tel && tel.map, when: new Date().toLocaleString() });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
+  a.download = `velum-incidents-${new Date().toISOString().slice(0, 19).replace(/:/g, "")}.md`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function onTel(raw) {
   const now = performance.now();
   let restarted = false;
+  trackIncidents(inc, raw, staleMs);
+  const nInc = inc.list.length ? String(inc.list.length) : "";
+  if ($("inc-n").textContent !== nInc) $("inc-n").textContent = nInc;
   if (raw.updates !== undefined) {                                      // raw frame: a heartbeat merged below would carry stale counters
     if (prevT && raw.t < prevT - 0.5) { prevUpd = prevT = 0; trail = []; pins = []; disp.x = null; seenMrm = 0; if (!isLive && !hasConsole) resetReplayLog(); }  // replay wrap or QNX rebooted
     if (raw.gate_up) {
@@ -249,7 +314,7 @@ function onTel(raw) {
   if (restarted) pins.push({ k: "restart", x: t.x, y: t.y, ms: restartMs });
   if (t.gate_up && t.mrm_n > seenMrm) {                                 // exact braking start and speed from the 1 kHz loop
     seenMrm = t.mrm_n;
-    if (t.mrm[2] >= 5) pins.push({ k: "lost", x: t.mrm[0], y: t.mrm[1], v: t.mrm[2] });
+    if (t.mrm[2] >= 5 && Math.hypot(t.mrm[0] - BAY[0], t.mrm[1] - BAY[1]) > 40) pins.push({ k: "lost", x: t.mrm[0], y: t.mrm[1], v: t.mrm[2] });
   }
   const lp = pins[pins.length - 1];
   if (lp && lp.k === "lost" && !lp.done && t.stop_mm >= 0 && Math.hypot(t.vx, t.vy) < 1) {
@@ -668,10 +733,11 @@ async function act(b) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { m.textContent = ""; }, 4000);
 }
 document.querySelectorAll("button[data-op]").forEach(b => b.addEventListener("click", () => act(b)));
+$("report").addEventListener("click", saveReport);
 addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
   const b = document.querySelector(`button[data-key="${e.key.toLowerCase()}"]`);
-  if (b) { e.preventDefault(); act(b); }
+  if (b) { e.preventDefault(); b.dataset.op ? act(b) : b.click(); }
 });
 requestAnimationFrame(frame);
 </script>

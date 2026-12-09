@@ -85,7 +85,13 @@ def test_c_builds_and_safety(tmp):
     ]:
         out = os.path.join(tmp, os.path.basename(src).replace(".c", ""))
         run([cc, "-O2", "-Wall", "-Wextra", "-Werror", src, *extra, "-o", out])
-    print("    PASS: test_core (-O2 + ASan/UBSan), bench (0/1,000 breaches), all host/guest C builds")
+
+    # tools/redteam.c (quick budget): no breach of the real filter, and the search still breaks both mutants
+    bin_rt = os.path.join(tmp, "redteam")
+    run([cc, "-O2", "-Wall", "-Wextra", "-Werror", "-I.", "tools/redteam.c", "-lm", "-o", bin_rt])
+    rr = run([bin_rt, "--quick"], check=False)
+    assert rr.returncode == 0 and "RED TEAM RESULT: PASS" in rr.stdout, rr.stdout
+    print("    PASS: test_core (-O2 + ASan/UBSan), bench (0/1,000 breaches), red team (no breach, mutants broken), all host/guest C builds")
 
 
 def test_sandbox_c_js_equivalence(tmp):
@@ -366,7 +372,24 @@ def test_cockpit_security_and_replay():
     finally:
         p2.terminate()
         p2.wait(timeout=5)
-    print("    PASS: replay + live token/CSRF/Origin/Host/CSP/fault-gating/SSH checks")
+
+    # 4e. Incident report (cockpit/index.html) on recorded live QNX telemetry
+    js_inc = r"""
+const fs = require("fs"), zlib = require("zlib"), assert = require("assert");
+const m = fs.readFileSync("cockpit/index.html", "utf8").match(/\/\/ incidents:begin[^\n]*\n([\s\S]*?)\/\/ incidents:end/);
+const { newIncidents, trackIncidents, incidentReport } = new Function(m[1] + "; return { newIncidents, trackIncidents, incidentReport };")();
+const run = f => { const s = newIncidents(); for (const l of zlib.gunzipSync(fs.readFileSync(f)).toString().split("\n")) if (l) trackIncidents(s, JSON.parse(l), 150); return s; };
+const a = run("evidence/step9-tier2-telemetry-2026-12-06.jsonl.gz");   // panic at 148 mm/s, held, re-armed; bay exit is not an incident
+assert.strictEqual(a.list.length, 1); const i = a.list[0];
+assert(i.k === "mrm" && Math.abs(i.stop - 22.0) < 0.05 && Math.abs(i.v - 148.4) < 0.05 && i.back > i.at && i.rearm > i.back);
+assert(incidentReport(a, { source: "REPLAY", when: "-" }).includes("Stopped in 22.0 mm"));
+const b = run("evidence/step7-audit-telemetry-2026-11-24.jsonl.gz");    // one gate kill and restart
+assert(b.list.length === 1 && b.list[0].k === "restart" && b.list[0].ms > 0);
+assert.strictEqual(run("evidence/step10-dynamic-telemetry-2026-12-07.jsonl.gz").list.length, 0);
+"""
+    rn = subprocess.run([shutil.which("node"), "-e", js_inc], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert rn.returncode == 0, rn.stderr
+    print("    PASS: replay + live token/CSRF/Origin/Host/CSP/fault-gating/SSH checks + incident report on QNX telemetry")
 
 
 def test_scripts_and_markdown_links(tmp):
