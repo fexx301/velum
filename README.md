@@ -7,22 +7,23 @@
 
 VELUM lets an untrusted AI planner drive a hospital or warehouse delivery robot while a separate QNX safety layer keeps it out of keep-out zones — even if the AI is hijacked or Linux crashes.
 
+**[▶ Watch the 2:46 demo](https://youtu.be/Akv-lJ7aZHM)** · **[Try it in your browser](https://fexx301.github.io/velum/cockpit/sandbox.html)**
+
 <img src="assets/demo/opener.gif" alt="Side by side: stop-and-replan makes 205 stops and never arrives; VELUM arrives in 17.4 s; both stay safe" width="720">
 
 **Same start, same planner** *(simulation using the same safety core)*. Stop-and-replan stops 205 times and never arrives; VELUM arrives in 17.4 s — both stay safe. Replay it in your browser at [fexx301.github.io/velum](https://fexx301.github.io/velum/cockpit/compare.html) or open [`cockpit/compare.html`](cockpit/compare.html).
 
 The planner runs inside a QNX Hypervisor 8.0 Linux guest. Every command it sends is trapped by a custom virtual device (`vdev-velum.so`) and forwarded over QNX message passing to a QNX-side safety authority (`velum-safetyd`). That authority owns the machine: it bends unsafe commands around keep-out zones with a 1 kHz control barrier function (CBF), tells the planner what it changed and why, and brakes to a fault-latched stop if Linux freezes, attacks, or kernel-panics.
 
-| | |
-|---|---|
 | **Track & Bonus** | **Robotics and Medical** · **Best Use of QNX-specific Technologies** |
+|:---|:---|
 | **Target Domain** | Mixed-criticality autonomous mobile robots (AMRs) & hospital/clinical delivery platforms |
 | **QNX 8.0 Stack** | Custom hypervisor device, QNX message passing, 1 kHz real-time loop, auto-restart (SLM), enforced security policy, and anonymous shared memory (no filesystem path) ([full QNX primitive breakdown](#load-bearing-qnx-80-primitives)) |
 | **Targets & License** | `x86_64` live on QNX Hypervisor 8.0 · `aarch64le` cross-compiled (`-Werror`) · [MIT License](LICENSE) |
 | **Verified Results** | `0 / 1,000` zone breaches · `50/50` vs `33/50` tight pass · `22 mm` panic stop · `18/18` `secpol` checks (even `root` can't kill the gate) |
 | **Honest Scope** | Simulated 2-D cart; all QNX timing comes from a nested x86 VM on AWS (not hardware timing claims) |
 
-**[▶ 2:46 Demo Video](https://youtu.be/YOUTUBE_ID)** · **[Side-by-Side Replay](https://fexx301.github.io/velum/cockpit/compare.html)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
+**[▶ 2:46 Demo Video](https://youtu.be/Akv-lJ7aZHM)** · **[Side-by-Side Replay](https://fexx301.github.io/velum/cockpit/compare.html)** · **[Interactive Sandbox](https://fexx301.github.io/velum/cockpit/sandbox.html)** · **[Verify Instantly](#verify-instantly-no-qnx-sdk-required)** · **[QNX 8.0 Primitives](#load-bearing-qnx-80-primitives)** · **[Architecture](#how-it-fits-together)** · **[Results](#results-2026-11-23-to-12-07-nested-x86-vm-on-aws)** · **[Safety Case](docs/SAFETY_CASE.md)** · **[Security Policy](#qnx-security-policy)**
 
 ## Why it matters
 
