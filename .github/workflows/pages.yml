@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read # deploy-pages@v4 lists the run's artifacts with this
   pages: write
   id-token: write
 concurrency: { group: pages, cancel-in-progress: true }
