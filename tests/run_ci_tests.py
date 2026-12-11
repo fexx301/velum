@@ -412,18 +412,22 @@ def test_scripts_and_markdown_links(tmp):
     rs = run(["bash", "tools/secpol-check.sh", "127.0.0.1"], check=False)
     assert rs.returncode != 0
 
-    # Check all relative file links and #anchors in README.md and docs/SAFETY_CASE.md
+    # Check all relative file links and #anchors (same-file and into other .md files) in the docs
     def gh_slug(h):
         s = h.strip().lower()
         s = re.sub(r"[^\w\s-]", "", s)
-        return re.sub(r"\s+", "-", s)
+        return re.sub(r"\s", "-", s)  # GitHub maps each space to '-', so "H1 – H7" becomes "h1--h7"
 
-    for rel_md in ("README.md", "docs/SAFETY_CASE.md"):
+    def md_slugs(path):
+        with open(path) as f:
+            return {gh_slug(m.group(1)) for m in re.finditer(r"^#{1,6}\s+(.+)$", f.read(), re.M)}
+
+    for rel_md in ("README.md", "docs/SAFETY_CASE.md", "docs/DETAILS.md"):
         full = os.path.join(ROOT, rel_md)
         base_dir = os.path.dirname(full)
         with open(full) as f:
             md = f.read()
-        slugs = {gh_slug(m.group(1)) for m in re.finditer(r"^#{1,6}\s+(.+)$", md, re.M)}
+        slugs = md_slugs(full)
         for m in re.finditer(r"\[[^\]]+\]\(([^)]+)\)", md):
             target = m.group(1).strip()
             if target.startswith(("http://", "https://", "mailto:")):
@@ -431,8 +435,11 @@ def test_scripts_and_markdown_links(tmp):
             if target.startswith("#"):
                 assert target[1:] in slugs, f"{rel_md}: broken anchor {target}"
             else:
-                path_part = target.split("#")[0]
-                assert os.path.exists(os.path.join(base_dir, path_part)), f"{rel_md}: missing file {target}"
+                path_part, _, anchor = target.partition("#")
+                dest = os.path.join(base_dir, path_part)
+                assert os.path.exists(dest), f"{rel_md}: missing file {target}"
+                if anchor and dest.endswith(".md"):
+                    assert anchor in md_slugs(dest), f"{rel_md}: broken anchor {target}"
     print("    PASS: scripts validated, 0 broken Markdown links/anchors")
 
 
