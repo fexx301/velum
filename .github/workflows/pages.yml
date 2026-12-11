@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Assemble the site (same paths as the repo, so index.html, compare.html and sandbox.html need no edits)
@@ -29,5 +29,12 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
+      # shortcut: the artifact listing lags the upload (actions/deploy-pages#451), so one retry after 30 s; drop once that issue is fixed
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
